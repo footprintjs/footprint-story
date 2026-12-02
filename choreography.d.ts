@@ -70,7 +70,8 @@ export interface ChoreographyMeasure { readonly who: string | null; readonly val
 export interface ChoreographyFinding { readonly critic: ChoreographyCriticName; readonly who: string | null; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string }
 export interface ChoreographyCheck {
   readonly findings: readonly ChoreographyFinding[];
-  /** The critics that judged nothing, and why: "not run: the kit marks nothing (owned(…))" for a record with no marks. */
+  /** The critics that judged nothing, and why: "not run: the kit marks nothing (owned(…))" for a record with no marks. At
+   *  most CHOREOGRAPHY.mostFindings findings a critic are listed; one closing finding (who null) says how many more. */
   readonly notRun: readonly { readonly critic: ChoreographyCriticName; readonly message: string }[];
   readonly measures: { readonly [critic in ChoreographyCriticName]: readonly ChoreographyMeasure[] | null };
 }
@@ -78,10 +79,16 @@ export interface ChoreographyCheck {
 export function checkChoreography(input: ChoreographyInput): ChoreographyCheck;
 
 export type ChoreographyCriticName = 'quiet-stage' | 'labels-clear' | 'rest-beside' | 'route-shape' | 'owner-alpha' | 'stray-after-hide' | 'home-frame' | 'hero-size' | 'keyword-hold' | 'rests';
-/** A critic: `measure` gives one entry per thing judged (null: nothing to judge, so `not run` with `idle`); `finding` words one entry, or null within the limit. */
+/**
+ * A critic: `measure` gives one entry per thing judged (null: nothing to judge, so `not run` with `idleFor(input)`, its
+ * `idle` words unless its reasons differ by input); `finding` words one entry — a warning, or a note for something it
+ * could not judge — or null within the limit. An entry {who: null, basis: {unlisted: n}} says n more findings were found
+ * past CHOREOGRAPHY.mostFindings. `options.count` is a test's counter, called once per box comparison.
+ */
 export interface ChoreographyCritic<N extends ChoreographyCriticName = ChoreographyCriticName> {
   readonly name: N; readonly limit: number; readonly idle: string;
-  measure(input: ChoreographyInput): readonly ChoreographyMeasure[] | null;
+  idleFor(input: ChoreographyInput): string;
+  measure(input: ChoreographyInput, options?: { readonly count?: () => void }): readonly ChoreographyMeasure[] | null;
   finding(value: number, who: string | null, basis: ChoreographyMeasure['basis']): { readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string } | null;
 }
 /** R1: one mover at a time — nothing else changes (box, alpha or sig) from a mover's first moving frame until it settles. */

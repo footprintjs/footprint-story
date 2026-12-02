@@ -483,7 +483,8 @@ const drawnFrames: DrawnFrame[] = [{ t: 0, view: { z: 1, tx: 0, ty: 0 }, marks: 
 const choreoPlan: ChoreographyPlan = { reactions: [{ of: 'hero', mark: 'b1', because: 'lights as it lands' }], groups: '(a b)', plannedRests: [{ at: 3, why: 'a beat' }], routes: [{ id: 'a→b', from: 'a.out', to: 'b.in', points: [[0, 0], [100, 0]], width: 3 }], film: 'drill-down' };
 const choreoCheck: ChoreographyCheck = checkChoreography({ drawn: readDrawn(drawnFrames), plan: choreoPlan, framings: { home: { z: 1, tx: 0, ty: 0 } } });
 const choreoCritics: ChoreographyCritic[] = [quietStage, labelsClear, restBeside, routeShape, ownerAlpha, strayAfterHide, homeFrame, heroSize, keywordHold, rests];
-const choreoMeasures: readonly ChoreographyMeasure[] | null = quietStage.measure({ drawn: drawnFrames });
+const choreoMeasures: readonly ChoreographyMeasure[] | null = quietStage.measure({ drawn: drawnFrames }, { count: () => {} });
+export const choreoIdle: string = keywordHold.idleFor({ drawn: drawnFrames });
 export const choreography: unknown[] = [CHOREOGRAPHY.settle.value + CHOREOGRAPHY.safe.value[0], CHOREOGRAPHY.moving.basis, DRAWN_ROLES[0], DRAWN_KINDS[3], choreoCheck.findings[0]?.fix, choreoCheck.notRun[0]?.critic,
   choreoCheck.measures['quiet-stage'], choreoCritics.map((c) => c.finding(0, null, {})?.message), choreoMeasures?.[0]?.value];
 runChoreographyCheck({ drawn: drawnFrames }, { recorders: [] }).then(({ result, snapshot }) => result.findings.length + Object.keys(snapshot.sharedState).length);

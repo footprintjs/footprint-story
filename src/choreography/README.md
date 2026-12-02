@@ -35,7 +35,8 @@ will be pinned to pass these critics, or say why.
 | `ways.js` | a route's way: length, bends, folds, crossings, how far it runs inside a box (`src/plane/slab.js`) |
 | `marks.js` | marks across frames: by name, up their owners, compared between two samples |
 | `flights.js` | when each mover travels, from its first moving frame to its settle |
-| `nearest.js` | the nearest clear side, the fix a label or a resting piece is offered |
+| `index.js` | a box index: the boxes meeting a box, from a sort, so a frame's pairs cost n log n plus the pairs that meet |
+| `nearest.js` | the nearest clear side, the fix a label or a resting piece is offered — found from the edges, not by trying pixels |
 | `words.js` | numbers as messages say them, one rule each |
 | `finding.js` | a critic's finding checked |
 | `critics/` | one critic a file (`critic.js` their shape, `all.js` their order) |
@@ -45,23 +46,30 @@ will be pinned to pass these critics, or say why.
 
 | critic | rule (design §4) | judges | not run when |
 |---|---|---|---|
-| `quiet-stage` | R1: from a mover's first moving frame until it settles (0.15 s after), nothing else changes — box, alpha or sig — but its own marks and parts, the camera, and declared reactions | every flight; every change inside one | one frame |
+| `quiet-stage` | R1: from a mover's first moving frame until it settles (0.15 s after), nothing else changes — box, alpha or sig — but its own marks and parts, the camera, and declared reactions | every flight; every change inside one (a note when the record ends before the mover settles) | one frame |
 | `labels-clear` | R2: a label's plate (its box + 6 px) keeps clear of devices, the hero, stops, the legend and other plates; inside the safe area; under 0.3 alpha it is not yet a label | every label against what it lies over, at its worst frame | no label or key word |
 | `rest-beside` | R3: a resting piece leaves its stop and the stop's badges each 90 % visible | every resting piece against each stop it covers | no piece rests while a stop is drawn |
 | `route-shape` | R4: at most one bend, no fold, detour ≤ 1.25, stroke ≥ 3 px at 1080p, under no device, crossing no route, a plug at each end | each route of `plan.routes` | no routes in the plan |
-| `owner-alpha` | R5: a part's alpha ≤ its owner's + 0.02 | every owned mark drawn beside its owner | no such mark |
-| `stray-after-hide` | R5: when an owner hides, its marks go, nothing unowned stays in its last box, nothing in that box changes as it fades | every hide | no owner is drawn |
-| `home-frame` | R6: every stop inside the safe area under `framings.home`; an overview leaves home only on a named moment; a drill-down starts home and comes back | each stop; each stretch away from home | no `framings.home` |
+| `owner-alpha` | R5: a part's alpha ≤ its owner's + 0.02 | every owned mark drawn beside its owner (a note for an owner drawn in no frame) | no owned mark; or none drawn in a frame with its owner |
+| `stray-after-hide` | R5: when an owner hides, its marks go, nothing unowned stays in its last box, nothing in that box changes as it fades | every hide (a note for an owner drawn in no frame) | no mark has an owner |
+| `home-frame` | R6: every stop inside the safe area under `framings.home`; an overview leaves home only on a named moment; a drill-down starts home and comes back | each stop; each stretch away from home (a note when no stop is drawn) | no `framings.home`; or no stop drawn and the camera never leaves home |
 | `hero-size` | R7: the hero at least 170 px wide at 1080p | each hero, at its narrowest | no hero |
-| `keyword-hold` | R7: a key word held by the reading law, 0.3 s a word and at least 1 s, from whole to leaving | each showing | no key word |
+| `keyword-hold` | R7: a key word held by the reading law, 0.3 s a word and at least 1 s, from whole to leaving | each showing (a note for one cut by the record's ends) | no key word; or every showing cut by the record's ends |
 | `rests` | R9: a planned rest ≤ 1.0 s, an unplanned stillness ≤ 0.5 s, none in the opening 6 s | each still stretch | one frame |
 
 A record with **no marks** gives `not run: the kit marks nothing (owned(…))` from every critic, never a pass (case 34).
 A critic that had something to judge and found it clear says so in `measures` (a quiet stage with no flight, labels
-that lie over nothing), so "passed" and "never looked" are never the same answer.
+that lie over nothing). What a critic **could not judge** is never passed in silence: a key word cut by the record's end,
+an owner drawn in no frame, a record that ends before a mover settles are each a `note` finding naming what and why; when
+nothing at all could be judged the critic is `not run` with its true reason (`idleFor`). So "passed", "could not tell"
+and "never looked" are three different answers.
+
+**At most 100 findings a critic** (`CHOREOGRAPHY.mostFindings`). Past them one closing finding says exactly how many more
+were found (`998900 more quiet-stage findings not listed (the first 100 are)`), their fixes are not worked out and their
+measures are dropped: a frame of a thousand pieces moving at once is a list a person can read, and a check that ends.
 
 **The critic shape** is StoryReel's and footprint-story/human's (`src/human/critics/contact.js`): `{name, limit, idle,
-measure(input), finding(value, who, basis)}`. One difference, on purpose: `measure` gives a **list**, one entry
+idleFor(input), measure(input, {count?}), finding(value, who, basis)}` (`count`: a test's counter of box comparisons). One difference, on purpose: `measure` gives a **list**, one entry
 `{who, value, basis}` per thing judged, where a human critic gives one number for one move. A drawn record holds many
 subjects — every label, every route — and one entry each keeps "which one, and how far over" in the record. Each critic
 is exported by name and may be called alone (`quietStage.measure({drawn})`): the input is read first.
@@ -88,8 +96,11 @@ Where the design leaves a choice, this is the reading taken — the one that rep
   (box only); a change after the last moving frame and before the settle says `… 0.05 s after "hero" stops; it may
   enter at 11.15 s` (case 4).
 - **Unowned marks** have no name to follow: they are paired in the order drawn, and one more or fewer is one entering
-  or leaving.
-- **A named mark has a role** (null only for an unowned one); **ownership is a tree** — a ring of owners is refused.
+  or leaving. So one unowned mark entering ahead of N others reads as each of the N changing: it **over-reports, never
+  under-reports** — the fix is the same, draw them inside `owned(…)`.
+- **A named mark has a role** (null only for an unowned one) and **keeps it** through the record (a role that changes is
+  refused, naming both frames); **ownership is a tree** — a ring of owners is refused. Anything thrown while reading (a
+  Proxy's trap) is refused as this door's own refusal, naming the frame and the mark.
   Mark `kind` is a closed list (`path`, `text`, `image`, `opaque`), as roles are; `note` is optional words.
 - **labels-clear** keeps plates clear of devices, the hero, stops and the legend (the rule names the first three; the
   inputs name stops and the legend too, so all are kept clear) and of other plates, and keeps plates inside the safe
@@ -97,32 +108,47 @@ Where the design leaves a choice, this is the reading taken — the one that rep
   a device. A label's text and pointer are not seen in a box, so pointers are not checked.
 - **rest-beside**: a piece rests at every frame outside its flights; "its stop" is every stop it covers; a stop's
   badges are the `badge` marks it owns. The fix's room means no other device, stop, badge, piece, label or legend under
-  the moved piece, inside the safe area. Both nearest-side fixes try up, right, down, left, a whole pixel at a time.
+  the moved piece, inside the safe area. Both nearest-side fixes are the least whole-pixel move toward up, right, down
+  or left (ties in that order), found from the edges of what lies in the way (`nearest.js`). A fix is worked out at the
+  frame where the fault is worst; when the label (or piece) or what it lies over moves in the record, the fix says so
+  (`… where it lies over most (6.0 s) — it moves, so check again`).
 - **route-shape** reads each way from the plan (`routes: [{id, from, to, points, width}]`, world px): the drawn record
-  holds boxes, not ways. A bend is a turn whose cosine is at most 0.99 (the reading of isometric/hairpins.js). A
+  holds boxes, not ways. **Bends are counted by turning, not by corner points**: the turns are summed along a run of
+  them (a straight stretch longer than `CHOREOGRAPHY.bendGap`, 40 px, ends a run), a run is cut where the turning changes
+  hand, and each piece turning at least `bendTurn` (8.1°, the cosine 0.99 isometric/hairpins.js reads stretches by) is a
+  bend; a run that weaves both ways in turns too small to count but turns that much in all is one bend. So one rounded
+  corner drawn as an arc of 4 or 64 stretches is one bend, an S two, ten 7° turns one. A
   **fold** is measured per axis — how far the way runs back along x or y — because hairpins counts in tiles of the
   isometric grid. "Under" is a device drawn after the route in the frame. A plug is a `part` owned by the route whose
   box reaches the end, give or take 1 px. A route in the plan that is drawn in no frame is a finding of its own.
 - **home-frame**: a frame is at home when its view puts each corner of the frame within 0.2 px of where home puts it.
-  The fix zooms about the safe area's centre and rounds down. With no `plan.film` the film is an **overview** (the
+  The fix prints the **whole home view**, `home {z, tx, ty}`: the zoom about the safe area's centre that keeps every stop
+  inside, rounded down to a hundredth, its offsets to a hundredth, checked as printed (a zoom alone, with home's own
+  offsets, would zoom about the frame's corner and not clear the finding). With no `plan.film` the film is an **overview** (the
   stricter grammar); named moments are spans, `moments: [{at, until, why}]`.
 - **hero-size** judges every frame the hero is seen, an entrance that grows it from nothing included.
 - **keyword-hold**: "whole" is the showing's fullest — alpha within one level of its highest, box within 0.2 px of its
   widest and tallest. Words are counted from `plan.keywords[].text`; a key word the plan does not spell is held to the
-  least, 1 s, and named by its mark. A showing cut by an end of the record is kept, marked `cut`, and **not** judged:
-  its length is unknown and a finding would be a guess.
+  least, 1 s, and named by its mark. A showing cut by an end of the record (`cut`: `start`, `end` or `both`) is not
+  judged — its length is unknown — so it is a `note` naming the word and the end; when every showing is cut the critic is
+  `not run`.
 - **rests**: the screen changes when any mark enters, leaves, or changes alpha, sig or its frame box faster than 0.2 px
   a frame — a camera move is motion here. In the opening a stillness counts once it outlasts the settle gap (0.15 s),
-  planned or not; a planned rest is a still stretch that holds its `at`. A stretch that runs to the record's end is
+  planned or not; a planned rest is a still stretch that holds its `at`, listed in `plan.plannedRests` (named apart from
+  round 4's `rests`, where a resting piece stands). A stretch that runs to the record's end is
   judged as far as it is seen.
 - **The glossary** is read and kept; round 2's `one-name` critic judges it.
 
 ## Bounds
 
 At most 216,000 frames, 4,096 marks a frame and 4,000,000 in all (`CHOREOGRAPHY.mostFrames`, `mostMarks`,
-`mostAllMarks`). Owner chains are walked in time linear in a frame's marks (`owners.js`, counted in
-`test/choreography-owners.test.js`). Comparing two kinds of mark — labels against what they lie over, pieces against
-stops, routes against devices — is pairwise within a frame.
+`mostAllMarks`), and 100 findings a critic (`mostFindings`). Owner chains are walked in time linear in a frame's marks
+(`owners.js`). Pairs of marks — labels and what they lie over, pieces and stops — are found through a box index
+(`index.js`): n log n to sort, then the marks near each, so all n² only when every mark lies over every other, and each
+of those pairs is then a finding (counted, not listed past 100). The nearest side sweeps the edges in its way, never
+pixel by pixel. The changes inside one window of frames are found once, however many flights share it. All counted in
+box comparisons, never timed: `test/choreography-cost.test.js` (4,096 marks: at most 4·n·(k + 1), k the most marks one
+mark meets) and `test/choreography-owners.test.js`.
 
 ## Doors
 

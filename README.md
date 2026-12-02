@@ -639,14 +639,17 @@ with its fix:
 ```js
 import { checkChoreography } from 'footprint-story/choreography';
 
-checkChoreography({ drawn: frames, plan: { reactions: [{ of: 'hero', mark: 'b1', because: 'lights as it lands' }] }, framings: { home } }).findings;
-// [{ critic: 'labels-clear', who: 'L', level: 'warn', message: 'label "L" lies over device "D" (38 % of the plate)',
-//    fix: 'place it as a callout (callout: true), or move it 38 px left, the nearest clear side' }, …]
+checkChoreography({ drawn: [{ t: 0, view: { z: 1, tx: 0, ty: 0 }, marks: [
+  { id: 'box-2', owner: null, role: 'device', box: [144, 108, 260, 220], alpha: 1, kind: 'path', sig: 'b2' },
+  { id: 'name-2', owner: null, role: 'label', box: [100, 100, 188, 148], alpha: 1, kind: 'text', sig: 'n2' }] }] }).findings;
+// [{ critic: 'labels-clear', who: 'name-2', level: 'warn', message: 'label "name-2" lies over device "box-2" (38 % of the plate)',
+//    fix: 'place it as a callout (callout: true), or move it 46 px up, the nearest clear side' }]
 ```
 
 Ten critics (`quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`,
 `heroSize`, `keywordHold`, `rests`), every number in one table with its basis (`CHOREOGRAPHY`), a record with no marks
-`not run` from every critic — never a pass. Plain data in, plain data out: StoryReel records a kit's drawing and words
+`not run` from every critic — never a pass — and what a critic could not judge said as a note, at most 100 findings a
+critic with the exact count of the rest. Plain data in, plain data out: StoryReel records a kit's drawing and words
 the findings at their time. `footprint-story/choreographyflow` · `runChoreographyCheck` runs the same check as a
 footprintjs chart, so a check leaves a record. More in [src/choreography/README.md](src/choreography/README.md) and the
 design, [docs/design/2026-12-choreography.md](docs/design/2026-12-choreography.md).
