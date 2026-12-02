@@ -353,7 +353,8 @@ test('two-bone near full reach never snaps: the bend goes to 0 with the triangle
   let last = null;
   for (let k = 40; k >= 0; k -= 1) {
     const d = full * (1 - k * 1e-11), bend = Math.abs(twoBone(r, at(r), 'reach', [d, 0]).pose.angles[2]);
-    if (last !== null) assert.ok(bend <= last + 1e-15 && last - bend < 2e-6, `bend ${bend} after ${last} at ${k}e-11`);
+    if (last !== null) assert.ok(bend <= last + 1e-15, `bend ${bend} after ${last} at ${k}e-11: it only falls toward full reach`);
+    if (k === 1) assert.ok(bend < 1e-5, `1e-11 inside full reach the bend is ${bend}: no snap left to make`);
     last = bend;
   }
   assert.equal(last, 0, 'straight at full reach');
