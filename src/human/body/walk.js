@@ -13,13 +13,17 @@
  *   1. the hip rides an arc over the stance foot (an inverted pendulum, Cavagna, Heglund & Taylor 1977): over a foot in
  *      single support it rises toward the arc of radius `knee` about the ankle — the leg's reach with the knee bent
  *      KNEE_SOFT — and in double support it is held at the lowest height from which both planted ankles lie within that
- *      arc. So every planted knee is bent at least KNEE_SOFT while the body walks, and every planted ankle is in reach:
- *      a planted ankle is put where its footstep is, exactly, and holds (two-bone IK, closed form).
- *   2. a swinging foot travels to its next footstep by minimum jerk, lifted on a bow that peaks mid-swing (FOOT_LIFT): 16u²(1 − u)²,
- *      still at both ends, so a foot leaves the floor and sets down on it softly and the leg never snaps straight;
- *   3. each leg is solved by twoBone from the hip to its ankle, the rig's foot height above the footstep's place; the
- *      foot is laid flat while down (as far as the ankle's window lets it: at push-off the trailing heel may lift, the
- *      ankle holds) and pitches by minimum jerk, toe down and back to flat, in the swing (TOE_PITCH);
+ *      arc. So every planted knee is bent at least KNEE_SOFT while the body walks, and every planted ankle is in reach.
+ *   2. a planted foot lies flat on its footstep, its ankle held exactly (two-bone IK, closed form) — until its ankle would
+ *      bend past its window: then its planned pitch (`contactPitches`, found when the plan is made) turns it about the
+ *      point that holds — walking on, the heel lifts and the foot turns about its TOE to toe-off; stepping back, the foot
+ *      lands toe first and its toe lifts about the ankle at push-off. The toe never goes through the floor (0.41.0's
+ *      first cut clamped the foot about a pinned ankle and drove the toe 4 to 21 px under it).
+ *   3. a swinging foot travels from where it left the floor to where it sets down by minimum jerk, lifted 16u²(1 − u)² by
+ *      FOOT_LIFT, its path kept within the leg's reach — no further from the hip than at its two ends, and through
+ *      mid-swing no further than the leg with its knee bent SWING_KNEE — so the swing knee is never straighter than at its
+ *      ends, folds through mid-swing, and the ankle follows its path exactly; the toe pitches down and back (TOE_PITCH)
+ *      as far as the ankle's window holds it and never below the floor. Each leg is solved by twoBone from the hip;
  *   4. the arms swing opposite to the legs (ARM_SWING), each with its own side's leg; the torso leans into the walk by
  *      WALK_LEAN as the hip moves at the walk's speed.
  * The hip starts and stops at rest: it leaves the start pose's height and place over the first step and comes back to

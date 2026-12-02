@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { planIntents, sampleMove, sampleTrack } from '../human.js';
+import { planIntents, sampleMove, sampleTrack, checkMove } from '../human.js';
 import { humanRig } from '../body.js';
 
 const RUNS = Number(process.env.FC_RUNS) || 300;
@@ -53,13 +53,41 @@ function continuous(m, label) {
 test('a walk: the last foot lands on `to`, every planted ankle holds to 1e-9 px, and the pose is continuous in time', () => {
   fc.assert(fc.property(walkArb, (intent) => {
     const r = planIntents([intent], { bodies }), m = r.moves[0], rig = bodies.find((b) => b.name === intent.body), [an, af] = ankles(rig), to = intent.to ?? intent.path[1];
-    assert.deepEqual(r.findings, [], JSON.stringify(intent));
+    // nothing warns (a small body's quick cadence is a note: test/human-walk.test.js)
+    assert.deepEqual(r.findings.filter((f) => f.level === 'warn'), [], JSON.stringify(intent));
     const s = continuous(m, JSON.stringify(intent)), floor = 600 - rig.footHeight;
     for (const a of [an, af]) assert.ok(Math.hypot(s[s.length - 1].points[a][0] - to[0], s[s.length - 1].points[a][1] - floor) < 1e-9);
     for (const c of m.plan.contacts) {
       const a = c.foot === 'foot-n' ? an : af;
-      for (const x of s) if (x.t >= c.down[0] && x.t <= c.down[1]) assert.ok(Math.hypot(x.points[a][0] - c.place[0], x.points[a][1] - floor) < 1e-9, `${c.foot} at ${x.t}`);
+      // the toe holds the whole contact; the ankle while the foot lies flat
+      const toe = rig.parts.findIndex((p) => p.name === c.foot), Lf = rig.parts[toe].length, flatFrom = c.land ? c.land.to : c.down[0], flatTo = c.heel ? c.heel.from : c.down[1];
+      for (const x of s) if (x.t >= c.down[0] && x.t <= c.down[1]) {
+        assert.ok(Math.hypot(x.points[toe][0] - c.place[0] - Lf, x.points[toe][1] - floor) < 1e-9, `${c.foot}'s toe at ${x.t}`);
+        if (x.t >= flatFrom && x.t <= flatTo) assert.ok(Math.hypot(x.points[a][0] - c.place[0], x.points[a][1] - floor) < 1e-9, `${c.foot}'s ankle at ${x.t}`);
+      }
     }
+  }), { numRuns: Math.ceil(RUNS / 20) });
+});
+
+test('no part ever goes below the floor, the swing ankle follows its path and its knee folds — over heights 150 to 800 px and every pace', () => {
+  fc.assert(fc.property(fc.integer({ min: 150, max: 800 }), fc.constantFrom('stroll', 'walk', 'brisk'), fc.double({ min: 0.3, max: 4, noNaN: true }), (height, pace, steps) => {
+    const rig = humanRig({ name: 'h', height }), set = { bodies: [rig] }, m = planIntents([{ do: 'walk', body: 'h', from: [400, 600], to: [400 + steps * 0.45 * height, 600], pace }], set).moves[0];
+    const knees = ['shin-n', 'shin-f'].map((n) => rig.parts.findIndex((p) => p.name === n)), thighs = ['thigh-n', 'thigh-f'].map((n) => rig.parts.findIndex((p) => p.name === n));
+    for (const s of sampleTrack(m, { rate: 500, ...set }).samples) {
+      for (const q of s.points) assert.ok(q[1] <= 600 + 1e-9, `a part at y ${q[1]} at ${s.t}: ${height} px, ${pace}`);
+      [0, 1].forEach((j) => { if (!s.down[j]) assert.ok(s.points[knees[j]][1] <= 600 - rig.footHeight + 1e-9, `the swing ankle never below standing height (${s.t})`); });
+    }
+    // each swing: the knee never straighter than at its two ends (the leg never locks), folded SWING_KNEE at mid-swing,
+    // and the ankle on its path (the solve meets it: a miss past 1e-6 px would be refused)
+    const bend = (t, j) => { const q = sampleMove(m, t, set); return q.angles[knees[j]] - q.angles[thighs[j]]; };
+    for (const c of m.plan.contacts) {
+      const next = m.plan.contacts.find((d) => d.foot === c.foot && d.down[0] > c.down[1]), j = rig.feet.indexOf(c.foot);
+      if (!next) continue;
+      const ends = Math.min(bend(c.down[1], j), bend(next.down[0], j));
+      for (let k = 1; k < 20; k += 1) assert.ok(bend(c.down[1] + ((next.down[0] - c.down[1]) * k) / 20, j) >= ends - 1e-9, `${c.foot}'s swing straighter than its ends`);
+      assert.ok(bend((c.down[1] + next.down[0]) / 2, j) >= Math.min(1, ends) - 1e-9, `${c.foot}'s mid-swing knee`);
+    }
+    assert.equal(checkMove(m, set).measures.contact, 0); assert.equal(checkMove(m, set).measures['joint-limit'], 0);
   }), { numRuns: Math.ceil(RUNS / 20) });
 });
 
@@ -118,7 +146,9 @@ test('the corrective step: chosen only for a reach found off balance, its steps 
       const [an, af] = ankles(ana), samples = continuous(m, JSON.stringify(intent));
       for (const c of m.plan.contacts) {
         const a = c.foot === 'foot-n' ? an : af;
-        for (const q of samples) if (q.t >= c.down[0] && q.t <= c.down[1]) assert.ok(Math.abs(q.points[a][0] - c.place[0]) < 1e-9);
+        const toe = ana.parts.findIndex((p) => p.name === c.foot), Lf = ana.parts[toe].length;
+        // walking on, a foot holds at its toe; stepping back (its toe lifting about the ankle), at its ankle
+        for (const q of samples) if (q.t >= c.down[0] && q.t <= c.down[1]) assert.ok(Math.min(Math.abs(q.points[toe][0] - c.place[0] - Lf), Math.abs(q.points[a][0] - c.place[0])) < 1e-9, 'the foot holds');
       }
       const b = planIntents([flip(intent)], { bodies }).moves[0], sb = sampleTrack(b, { rate: 240, bodies }).samples;
       sampleTrack(m, { rate: 240, bodies }).samples.forEach((q, k) => assert.ok(mirrored(q, sb[k]) <= 1e-9));

@@ -4,7 +4,7 @@
 // and the refusals. Floats to 1e-6 where they are pinned (portable: CI is Linux).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planIntents, planMove, sampleMove, sampleTrack, checkMove, wrapBody, KNEE_SOFT, FOOT_LIFT, ARM_SWING, WALK_LEAN, TOE_PITCH, FOOT_SLIDE_MOST, STRATEGY_RULES, BACK_PACE, HUMAN_CRITICS, SWING_KNEE } from '../human.js';
+import { planIntents, planMove, sampleMove, sampleTrack, checkMove, wrapBody, KNEE_SOFT, FOOT_LIFT, ARM_SWING, WALK_LEAN, TOE_PITCH, FOOT_SLIDE_MOST, STRATEGY_RULES, BACK_PACE, HUMAN_CRITICS, SWING_KNEE, CADENCE_RANGE } from '../human.js';
 import { humanRig, placeParts } from '../body.js';
 import { footSlide } from '../src/human/critics/footSlide.js';
 import { contact } from '../src/human/critics/contact.js';
@@ -134,6 +134,21 @@ test('balance for a walk: at each heel strike the extrapolated centre of mass li
     const c = checkMove(m, { bodies });
     assert.equal(c.bases.balance.walk, true); assert.ok(c.measures.balance < 0); assert.deepEqual(c.findings, []);
   }
+});
+
+test('cadence: height is world size (200 px a metre) — a child steps quicker, near what children are measured at, and a cadence outside 90 to 140 is a note, with a fix checked against the gait', () => {
+  // a seven-year-old, 1.22 m (244 px): about 144 steps a minute measured (Sutherland, Olshen, Cooper & Woo 1980)
+  const child = humanRig({ name: 'kid', height: 244 }), r = planIntents([{ do: 'walk', body: 'kid', from: [400, 600], to: [900, 600] }], { bodies: [child] });
+  assert.ok(Math.abs(r['duration-0'].perMinute - 144) / 144 < 0.1, `${r['duration-0'].perMinute} steps a minute`);
+  const n = r.findings.find((f) => f.critic === 'cadence');
+  assert.equal(n.level, 'note');
+  assert.match(n.message, /^intents\[0\]: it walks 147 steps a minute, quicker than the 90 to 140 adults measure — a small body's steps$/);
+  assert.equal(n.fix, "pace: 'stroll'; or if it is an adult drawn small, hand in its rig at its world height (humanRig({height: 350}) for 1.75 m) — its height is world size (200 px a metre): 244 px is 1.22 m; a child steps this quickly");
+  // the pace offered brings it back
+  assert.equal(planIntents([{ do: 'walk', body: 'kid', from: [400, 600], to: [900, 600], pace: 'stroll' }], { bodies: [child] }).findings.length, 0);
+  // an adult at world size: none
+  assert.equal(planIntents([WALK], { bodies }).findings.length, 0);
+  assert.deepEqual(CADENCE_RANGE, [90, 140]);
 });
 
 test('refusals name the entry and the fix', () => {

@@ -158,20 +158,24 @@ test('wrappers near full reach: the hand\'s miss at every sample is measured, an
 test('balance and the corrective step (§11.3): an off-balance reach is found and stepped under — a named strategy, chosen by rule and recorded, never a silent change', () => {
   // 0.40.0 found this reach past the heels; the decider now takes a step back first (the one 0.40.0 plan that changes)
   const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [260, 320] }], { bodies }), s = r['strategy-0'], p = r.plans[0].plan;
-  assert.deepEqual(s, { strategy: 'corrective-step', rule: 'the reach leaves the support past the heels: a corrective step back first, the feet under it', over: s.over, side: 'heels', stepTo: [186, 600] });
+  assert.deepEqual(s, { strategy: 'corrective-step', rule: 'the reach leaves the support past the heels: a corrective step back first, the feet under it', over: s.over, side: 'heels', stepTo: [213, 600] });
   assert.ok(s.over > 0, 'found: the reach as written leaves the support');
   assert.deepEqual(r.findings, []);
-  assert.equal(p.kind, 'corrective-step'); assert.equal(p.step.steps.travel, -1); assert.equal(r['contacts-0'].back, true); assert.equal(r['contacts-0'].footsteps, 4);
-  assert.match(r.moves[0].reason, /^do: 'reach' → ik-reach, the usual for do: 'reach' — a corrective step first — 4 footsteps over 214 px/);
-  assert.equal(r['duration-0'].corrective, 'step back'); assert.equal(r['duration-0'].stepTo, 186);
+  assert.equal(p.kind, 'corrective-step'); assert.equal(p.step.steps.travel, -1); assert.equal(r['contacts-0'].back, true); assert.equal(r['contacts-0'].footsteps, 3);
+  assert.match(r.moves[0].reason, /^do: 'reach' → ik-reach, the usual for do: 'reach' — a corrective step first — 3 footsteps over 187 px/);
+  assert.equal(r['duration-0'].corrective, 'step back'); assert.equal(r['duration-0'].stepTo, 213);
   const end = sampleMove(r.moves[0], p.seconds, { bodies }), hand = ana.parts.findIndex((q) => q.name === 'forearm-n');
   assert.ok(Math.hypot(end.points[hand][0] - 260, end.points[hand][1] - 320) < 1e-9 * 116.2, 'the reach as written, from where the step ends');
   for (const k of ['strategy-0', 'contacts-0']) assert.ok(JSON.stringify(r[k]).length < 1000, k);
   // past the toes (a rig carrying a heavy hand): a step forward
   const bo = humanRig({ name: 'bo', height: 350 }), heavy = { ...bo, parts: bo.parts.map((q) => (q.name === 'hand-n' ? { ...q, mass: 0.25 } : q)) };
   const fwd = planIntents([{ do: 'reach', body: 'bo', from: [400, 600], to: [560, 380] }], { bodies: [heavy] });
-  assert.equal(fwd['strategy-0'].strategy, 'corrective-step'); assert.equal(fwd['strategy-0'].side, 'toes'); assert.deepEqual(fwd['strategy-0'].stepTo, [433, 600]);
+  assert.equal(fwd['strategy-0'].strategy, 'corrective-step'); assert.equal(fwd['strategy-0'].side, 'toes'); assert.deepEqual(fwd['strategy-0'].stepTo, [416, 600]);
   assert.deepEqual(fwd.findings, []);
+  // the shortest step that works (every eighth of a step tried), and never out of the frame: from x 10 in a frame
+  // 1600 wide no step back fits, so the reach is as written and its findings say so
+  const edge = planIntents([{ do: 'reach', body: 'ana', from: [10, 600], to: [-130, 320] }], { bodies, frame: [1600, 900] });
+  assert.equal(edge['strategy-0'].strategy, 'as-written'); assert.ok(warns(edge, 'balance').length > 0);
   // no step keeps it over the feet: planned as written, and the balance critic says so, with a fix that works
   const no = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [200, 200] }], { bodies }), f = warns(no, 'balance')[0];
   assert.equal(no['strategy-0'].strategy, 'as-written'); assert.equal(no['strategy-0'].rule, 'the reach leaves the support and no step within two steps (and the frame) keeps it over the feet: the balance critic says so');

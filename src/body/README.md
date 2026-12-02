@@ -167,6 +167,9 @@ src/geom/README.md). The window rule is 1A's (`limits.js · inWindow`), one copy
 
 ## Footsteps from a path (`steps.js`, 0.41.0)
 
+**A rig's height is its world size** — the package's 200 px a metre (`humanRig({height: 350})` is 1.75 m) — because the
+gait comes from the leg: a body drawn small walks with a small body's quick steps (cadence goes as L^−½).
+
 **Why:** a walk that slides, or steps to a rhythm no leg could keep, reads as wrong at once. So the step comes from the
 leg, by the laws gait studies measure, and the footsteps from the path — the walk model of the human door
 (`src/human/body/walk.js`) puts the feet there and holds them. Pure, testable alone: no intent, no pose, no drawing.

@@ -365,8 +365,15 @@ export const FOOT_LIFT: number;
 export const ARM_SWING: number;
 export const WALK_LEAN: number;
 export const TOE_PITCH: number;
+/** The swing knee's least bend at mid-swing (1 rad): the swing leg folds, its foot clears the floor, its ankle on its path. */
+export const SWING_KNEE: number;
 /** One footstep or standing contact of a walk: the foot, the place under its ankle on the floor, when it is down (s). */
-export interface WalkContact { readonly foot: string; readonly place: HumanPoint; readonly down: readonly [number, number] }
+export interface WalkPitch { readonly from: number; readonly to: number; readonly pitch: number }
+export interface WalkContact { readonly foot: string; readonly place: HumanPoint; readonly down: readonly [number, number];
+  /** Its planned pitches (rad, + toe-down about the toe, − toe-up about the ankle): set down pitched, and the rise to toe-off. */
+  readonly land?: WalkPitch; readonly heel?: WalkPitch;
+  /** Where its ankle is, and its pitch, as the foot sets down and leaves the floor. */
+  readonly on?: { readonly ankle: HumanPoint; readonly pitch: number }; readonly off?: { readonly ankle: HumanPoint; readonly pitch: number } }
 /** A walk plan (footsteps): the footsteps from the path (footprint-story/body · planSteps), the start and end poses. */
 export interface WalkPlan extends HumanPlan {
   readonly kind: 'walk'; readonly body: string; readonly rigDigest: string; readonly first: boolean; readonly start: Pose; readonly end: Pose;
@@ -427,6 +434,8 @@ export const JOINT_LIMIT_MOST: number;
 export const BALANCE_MOST: number;
 /** The most a planted foot may move while it is down (1 px). */
 export const FOOT_SLIDE_MOST: number;
+/** The steps a minute adults measure over slow to fast walking ([90, 140]): outside it, the cadence critic notes it (height is world size, 200 px a metre). */
+export const CADENCE_RANGE: readonly [number, number];
 export interface HumanFinding { readonly critic: string; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string; readonly basis: HumanBasis | null }
 export function checkMove(move: HumanMove, settings?: (HumanSettings & { readonly rate?: number }) | null): { readonly measures: Readonly<Record<string, number | null>>; readonly bases: Readonly<Record<string, HumanBasis | null>>; readonly findings: readonly HumanFinding[] };
 

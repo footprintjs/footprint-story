@@ -1,5 +1,6 @@
 /**
- * The fixes a walk's critics offer, each TRIED before it is offered (docs/design/2026-11-bodies.md §6 and round 1C's
+ * The fix a walk's balance offers, TRIED before it is offered (foot-slide and contact, which a planned walk never fires,
+ * name the model that holds the feet instead) (docs/design/2026-11-bodies.md §6 and round 1C's
  * rule: a fix that would not clear the finding is worse than none). The walk is planned again with the fix applied and
  * measured by the very numbers the critic reads, with half its limit to spare; when nothing works, the fix says so and why.
  *
