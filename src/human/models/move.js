@@ -92,7 +92,7 @@ export function planMove(intent, settings = undefined) {
   // first for a reach that leaves the support — named and kept on the move, never a silent change
   let strategy = null;
   if (rig && !model.name.includes(':') && isRecord(plan) && plan.rigDigest === rigDigest(rig)) {
-    const chosen = chooseStrategy(rig, plan, family, who);
+    const chosen = chooseStrategy(rig, plan, family, who, frame);
     strategy = chosen.strategy;
     if (chosen.plan !== plan) plan = plainCopy(chosen.plan, `${who}: the corrective step's plan`);
   }

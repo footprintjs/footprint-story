@@ -26,7 +26,8 @@
  * The plane is the side plane (§1): a walk goes along its floor, every point of the path on the start's floor (stairs and
  * slopes come later), each point no nearer the start than the one before along the way the body faces (a turn round
  * flips facing, a rig's own field: a later round) — or, with `back: true`, along the way behind it: steps backward, the
- * body still facing its way, as a corrective step back is taken (the walk's gait numbers kept, ours: one or two steps). Pure: the same rig, path and gait give the same plan, bit for bit.
+ * body still facing its way, as a corrective step back is taken (the walk's gait numbers kept, ours: the corrective step is the shortest walk that
+ works, at most two steps). Pure: the same rig, path and gait give the same plan, bit for bit.
  */
 import { finite, readList, readPoint, readRecord, refuse, shown, stored } from './read.js';
 import { infoOf, rigOf } from './rig.js';

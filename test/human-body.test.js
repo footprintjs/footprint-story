@@ -174,7 +174,7 @@ test('balance and the corrective step (§11.3): an off-balance reach is found an
   assert.deepEqual(fwd.findings, []);
   // no step keeps it over the feet: planned as written, and the balance critic says so, with a fix that works
   const no = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [200, 200] }], { bodies }), f = warns(no, 'balance')[0];
-  assert.equal(no['strategy-0'].strategy, 'as-written'); assert.equal(no['strategy-0'].rule, 'the reach leaves the support and no step keeps it over the feet: the balance critic says so');
+  assert.equal(no['strategy-0'].strategy, 'as-written'); assert.equal(no['strategy-0'].rule, 'the reach leaves the support and no step within two steps (and the frame) keeps it over the feet: the balance critic says so');
   assert.equal(no.plans[0].plan.kind, undefined, 'as written: the 0.40.0 plan');
   assert.match(f.message, /^intents\[0\]: at [\d.]+ s its centre of mass is [\d.]+ px past its heels — it would tip over$/);
   const to = f.fix.match(/reach nearer: to: \[(-?\d+), (-?\d+)\]/);

@@ -34,13 +34,14 @@ export const STRATEGY_RULES = Object.freeze([
   OPS_RULE({ offBalance: { eq: false } }, 'as-written', 'the move keeps its centre of mass over its feet'),
   OPS_RULE({ stepWorks: { eq: true }, side: { eq: 'toes' } }, 'corrective-step', 'the reach leaves the support past the toes: a corrective step forward first, the feet under it'),
   OPS_RULE({ stepWorks: { eq: true }, side: { eq: 'heels' } }, 'corrective-step', 'the reach leaves the support past the heels: a corrective step back first, the feet under it'),
-  OPS_RULE({}, 'as-written', 'the reach leaves the support and no step keeps it over the feet: the balance critic says so'),
+  OPS_RULE({}, 'as-written', 'the reach leaves the support and no step within two steps (and the frame) keeps it over the feet: the balance critic says so'),
 ]);
 
 /** The rate the decider reads a reach's balance at (a second, ours: the fixes' rate). */
 const RATE = 240;
-/** The steps forward tried, as shares of the body's step at a walk (ours): the least first, so the step is the shortest that works. */
-const STEP_SHARES = Object.freeze([0.25, 0.5, 0.75, 1, 1.5, 2]);
+/** The steps tried, as shares of the body's step at its pace (ours): every eighth of a step out to two steps, the least
+ *  first, so the step taken is the shortest of them that works. */
+const STEP_SHARES = Object.freeze(Array.from({ length: 16 }, (_, k) => (k + 1) / 8));
 /** A step back's pace (ours): a body stepping backward goes shorter and slower than it walks on, and its centre must stop
  *  over a heel, the short end of the foot. */
 export const BACK_PACE = 'stroll';
@@ -71,13 +72,13 @@ export function stepFirstPlan(walk, reach) {
 }
 
 /** The decider's choice for a body's move, and the plan it makes. */
-export function chooseStrategy(rig, plan, family, who) {
+export function chooseStrategy(rig, plan, family, who, frame = null) {
   const facts = { family, offBalance: false, side: null, stepWorks: false };
   let over = null, stepped = null;
   if (family === 'limb' && rig.feet.length) {
     const o = offBy(rig, plan);
     over = o.over; facts.offBalance = o.over > 0; facts.side = o.side;
-    if (facts.offBalance) stepped = stepUnder(rig, plan, o.side === 'toes' ? 1 : -1, who);
+    if (facts.offBalance) stepped = stepUnder(rig, plan, o.side === 'toes' ? 1 : -1, who, frame);
     facts.stepWorks = stepped !== null;
   }
   const rule = firstRule(STRATEGY_RULES, facts);
@@ -86,7 +87,7 @@ export function chooseStrategy(rig, plan, family, who) {
 }
 
 /** The least step (forward, travel 1; back, −1) after which the reach as written works: {walk, reach}, or null. */
-function stepUnder(rig, plan, travel, who) {
+function stepUnder(rig, plan, travel, who, frame) {
   let step;
   const gait = travel === 1 ? {} : { pace: BACK_PACE };
   try { step = gaitOf(rig, gait).step; } catch { return null; }
@@ -94,6 +95,8 @@ function stepUnder(rig, plan, travel, who) {
   for (const share of STEP_SHARES) {
     const to = [Math.round(plan.stand[0] + d * share * step), plan.stand[1]];
     if (d * (to[0] - plan.stand[0]) < 1) continue;
+    // never out of the frame (when one is given): a body stepped off the page is no correction
+    if (frame && !(to[0] >= 0 && to[0] <= frame[0])) break;
     try {
       const walk = buildWalk(rig, plan.start, { who, path: [to], gait, first: plan.first, back: travel === -1 });
       if (!(walkBalance(rig, walk).value <= -SPARE)) continue;

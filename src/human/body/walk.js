@@ -93,7 +93,7 @@ export function buildWalk(rig, start, spec) {
   const basis = { body: rig.name, legLength: g.legLength, froude: g.froude, pace: g.pace, speed: g.speed, stride: g.stride, step: steps.step, steps: steps.steps, cadence: g.cadence, perMinute: g.perMinute, seconds: steps.seconds };
   const plan = { kind: 'walk', seconds: steps.seconds, pushes: steps.footsteps.length, body: rig.name, rigDigest: rigDigest(rig), first: spec.first === true, start, end: start,
     steps: { from: steps.from, to: steps.to, distance: steps.distance, steps: steps.steps, step: steps.step, stepSeconds: steps.stepSeconds, seconds: steps.seconds, lead: steps.lead, facing: f, travel: steps.travel },
-    contacts, frame: { ...fr, legs: fr.legs.map((l) => ({ foot: l.foot, chain: l.chain, parts: [...l.parts] })) }, aim: 'to', target: [...steps.to], stand: [...stand],
+    world: { floor: steps.from[1] }, radius: 0, contacts, frame: { ...fr, legs: fr.legs.map((l) => ({ foot: l.foot, chain: l.chain, parts: [...l.parts] })) }, aim: 'to', target: [...steps.to], stand: [...stand],
     points: Object.fromEntries(fr.legs.map((l, j) => [`ankle-${j}`, rig.parts[l.parts[1]].name])), basis,
     why: `${steps.footsteps.length} footsteps over ${round(steps.distance, 1)} px: a step of ${round(steps.step, 1)} px at ${round(g.perMinute, 0)} steps a minute (Froude ${round(g.froude, 2)}: ${g.pace ? `pace '${g.pace}'` : `speed ${round(g.speed, 0)} px/s`}), the stride from the leg's ${round(g.legLength, 1)} px` };
   const made = withToeOffs(rig, plan);
@@ -171,7 +171,9 @@ const HEEL_CHECKS = 48;
 /** A planted foot's toe (fixed while it is down) and its ankle when the foot pitches by p about it. */
 function footArc(rig, plan, j, c) {
   const fr = plan.frame, f = fr.facing, Lf = rig.parts[fr.legs[j].foot].length, toe = [c.place[0] + f * Lf, fr.ankleY];
-  return { toe, ankleOf: (p) => [toe[0] - f * Lf * Math.cos(p), toe[1] - Lf * Math.sin(p)] };
+  // a pitch toe-down (p > 0) turns the foot about its toe, the heel rising; toe-up (p < 0, a step back's push-off) about
+  // its ankle, which then holds
+  return { toe, ankleOf: (p) => (p > 0 ? [toe[0] - f * Lf * Math.cos(p), toe[1] - Lf * Math.sin(p)] : [c.place[0], fr.ankleY]) };
 }
 
 /** How far the planted foot's ankle angle lies outside its window at t with the foot pitched by p (0: inside). */
@@ -180,45 +182,80 @@ function heelMiss(rig, plan, j, c, t, p) {
   return outside(rig, leg.foot, (fr.facing === 1 ? p : Math.PI - p) - placeParts(rig, solved.pose)[leg.parts[1]].angle);
 }
 
-/** The pitch a heel rise has reached at t: none before heel-off, then sin(π/2 · u) of its toe-off pitch (rising
- *  quickest first, as the trailing ankle runs out of room fastest just after heel-off). */
-const heelAt = (heel, t, end) => (!heel || t <= heel.from ? 0 : heel.pitch * Math.sin((Math.PI / 2) * Math.min(1, (t - heel.from) / (end - heel.from))));
-
 /**
- * A contact's heel rise, found when the plan is made: {from (s), pitch (rad, at toe-off)}, or null when the foot stays
- * flat. WHY a planned rise and not the least pitch at each t: the least pitch that keeps the ankle in its window is not
- * a continuous function of time (a knee near straight turns the shin faster than the foot pitches, so the pitches that
- * work come in two runs, and the nearer one vanishes) — so the rise is a smooth curve from heel-off to toe-off, its
- * toe-off pitch the least from which every steeper one works, the earliest heel-off and the least pitch that keep the
- * ankle in its window at every check. Where none does, the steepest is kept and the joint-limit critic says so.
+ * The least pitch, toe-down (+) or toe-up (−), from which every steeper one that way keeps the planted foot's ankle in
+ * its window at t (on a grid of 64 a side, then halved to the root): 0 when flat keeps it; the way that needs the least.
+ * WHY "every steeper one": the pitches that work may come in two runs (a knee near straight turns the shin faster than
+ * the foot pitches), and only the far run lasts — so a planned pitch aims there, and is smooth in time.
  */
-function heelRise(rig, plan, j, c) {
-  const end = c.down[1], T = plan.steps.stepSeconds;
-  if (!(end < plan.seconds) || !(heelMiss(rig, plan, j, c, end, 0) > 0)) return null;
-  // the least toe-off pitch from which every steeper one keeps the window (on a grid of 64, then halved to the root)
-  const grid = Array.from({ length: 65 }, (_, k) => (MOST_HEEL * k) / 64), ok = grid.map((p) => heelMiss(rig, plan, j, c, end, p) === 0);
-  let k = 64;
-  while (k > 0 && ok[k - 1]) k -= 1;
-  if (!ok[64]) k = 64;
-  let pOff = grid[k];
-  if (k > 0 && ok[k]) { let lo = grid[k - 1], hi = grid[k]; for (let n = 0; n < 40; n += 1) { const mid = (lo + hi) / 2; if (heelMiss(rig, plan, j, c, end, mid) > 0) lo = mid; else hi = mid; } pOff = hi; }
+function leastPitch(rig, plan, j, c, t) {
+  if (!(heelMiss(rig, plan, j, c, t, 0) > 0)) return 0;
   let best = null;
-  for (const share of HEEL_FROM) {
-    const from = Math.max(c.down[0], c.down[0] + share * T);
-    for (let m = 0; m <= 10; m += 1) {
-      const heel = { from, pitch: Math.min(MOST_HEEL, pOff * (1 + 0.05 * m)) };
-      let fine = true;
-      for (let i = 1; i <= HEEL_CHECKS && fine; i += 1) { const t = from + ((end - from) * i) / HEEL_CHECKS; fine = heelMiss(rig, plan, j, c, t, heelAt(heel, t, end)) === 0; }
-      best = heel;
-      if (fine) return Object.freeze(heel);
-    }
+  for (const way of [1, -1]) {
+    const grid = Array.from({ length: 65 }, (_, k) => (way * MOST_HEEL * k) / 64), ok = grid.map((p) => heelMiss(rig, plan, j, c, t, p) === 0);
+    if (!ok[64]) continue;
+    let k = 64;
+    while (k > 0 && ok[k - 1]) k -= 1;
+    let lo = grid[k - 1], hi = grid[k];
+    for (let n = 0; n < 40; n += 1) { const mid = (lo + hi) / 2; if (heelMiss(rig, plan, j, c, t, mid) > 0) lo = mid; else hi = mid; }
+    if (best === null || Math.abs(hi) < Math.abs(best)) best = hi;
   }
-  return Object.freeze(best);
+  // none works either way: the steepest the more helpful way, and the clamp (said by joint-limit) does the rest
+  return best ?? (heelMiss(rig, plan, j, c, t, MOST_HEEL) <= heelMiss(rig, plan, j, c, t, -MOST_HEEL) ? MOST_HEEL : -MOST_HEEL);
 }
 
-/** A planted foot at t: flat on its footstep, or pitched about its toe once its heel rises. {at (the ankle), pitch, toe}. */
+/** A pitch eased from `p` at `from` to 0 at `to` (landing: cos) or from 0 at `from` to `p` at `to` (toe-off: sin). */
+const easeIn = (r, t) => (!r || t >= r.to ? 0 : r.pitch * Math.cos((Math.PI / 2) * Math.max(0, (t - r.from) / (r.to - r.from))));
+const easeOff = (r, t) => (!r || t <= r.from ? 0 : r.pitch * Math.sin((Math.PI / 2) * Math.min(1, (t - r.from) / (r.to - r.from))));
+
+/** Whether a pitch curve keeps the ankle in its window at HEEL_CHECKS checks over [from, to]. */
+function keeps(rig, plan, j, c, from, to, pitchAt) {
+  for (let i = 0; i <= HEEL_CHECKS; i += 1) { const t = from + ((to - from) * i) / HEEL_CHECKS; if (heelMiss(rig, plan, j, c, t, pitchAt(t)) > 0) return false; }
+  return true;
+}
+
+/**
+ * A contact's planned pitches, found when the plan is made: `land` — the foot set down already pitched and laid flat by
+ * the time it may be (a step back lands toe first) — and `heel`, the rise to toe-off (walking on, the heel lifts and the
+ * foot turns about its toe; stepping back, the toe lifts about the ankle). Each is the earliest and least curve that
+ * keeps the ankle in its window at every check; where none does, the steepest is kept and the joint-limit critic says so.
+ */
+function contactPitches(rig, plan, j, c) {
+  const T = plan.steps.stepSeconds, out = {};
+  if (c.down[1] < plan.seconds) {
+    const pOff = leastPitch(rig, plan, j, c, c.down[1]);
+    if (pOff !== 0) {
+      let best = null;
+      for (const share of HEEL_FROM) {
+        const from = Math.max(c.down[0], c.down[0] + share * T);
+        for (let m = 0; m <= 10 && !(best && best.fine); m += 1) {
+          const r = { from, to: c.down[1], pitch: Math.sign(pOff) * Math.min(MOST_HEEL, Math.abs(pOff) * (1 + 0.05 * m)) };
+          best = { ...r, fine: keeps(rig, plan, j, c, from, c.down[1], (t) => easeOff(r, t)) };
+        }
+        if (best.fine) break;
+      }
+      out.heel = Object.freeze({ from: best.from, to: best.to, pitch: best.pitch });
+    }
+  }
+  if (c.down[0] > 0) {
+    const pIn = leastPitch(rig, plan, j, c, c.down[0]);
+    if (pIn !== 0) {
+      const until = out.heel ? out.heel.from : c.down[1];
+      let best = null;
+      for (const share of [0.2, 0.3, 0.4, 0.6, 0.8]) {
+        const r = { from: c.down[0], to: Math.min(until, c.down[0] + share * T), pitch: pIn };
+        best = { ...r, fine: keeps(rig, plan, j, c, r.from, r.to, (t) => easeIn(r, t)) && heelMiss(rig, plan, j, c, r.to, 0) === 0 };
+        if (best.fine) break;
+      }
+      out.land = Object.freeze({ from: best.from, to: best.to, pitch: best.pitch });
+    }
+  }
+  return out;
+}
+
+/** A planted foot at t: flat on its footstep, or pitched as its contact planned. {at (the ankle), pitch, toe}. */
 function plantedFoot(rig, plan, j, c, t) {
-  const arc = footArc(rig, plan, j, c), p = heelAt(c.heel, t, c.down[1]);
+  const arc = footArc(rig, plan, j, c), p = easeIn(c.land, t) + easeOff(c.heel, t);
   return { at: arc.ankleOf(p), pitch: p, toe: arc.toe };
 }
 
@@ -241,13 +278,13 @@ function footAt(rig, plan, j, t, hip) {
     if (t <= c.down[1] || i === mine.length - 1) {
       if (t >= c.down[0] || i === 0) return { ...plantedFoot(rig, plan, j, c, t), down: t >= c.down[0] && t <= c.down[1] ? 1 : 0 };
       const b = mine[i - 1], u = (t - b.down[1]) / (c.down[0] - b.down[1]), m = minJerk(u);
-      const from = b.off.ankle, to = [c.place[0], fr.ankleY], lift = FOOT_LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
+      const from = b.off.ankle, to = c.on.ankle, lift = FOOT_LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
       let at = [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m - lift];
       const h0 = hipAt(plan, b.down[1]), h1 = hipAt(plan, c.down[0]), d0 = Math.hypot(from[0] - h0[0], from[1] - h0[1]), d1 = Math.hypot(to[0] - h1[0], to[1] - h1[1]);
       const w = Math.sin(Math.PI * u) ** 2, along = d0 + (d1 - d0) * u, most = along * (1 - w) + Math.min(along, fr.swingReach) * w;
       const dx = at[0] - hip[0], dy = at[1] - hip[1], dist = Math.hypot(dx, dy);
       if (dist > most) at = [hip[0] + (dx * most) / dist, hip[1] + (dy * most) / dist];
-      const Lf = rig.parts[fr.legs[j].foot].length, planned = b.off.pitch * (1 - m) + TOE_PITCH * (u < 0.5 ? minJerk(2 * u) : minJerk(2 - 2 * u));
+      const Lf = rig.parts[fr.legs[j].foot].length, planned = b.off.pitch * (1 - m) + c.on.pitch * m + TOE_PITCH * (u < 0.5 ? minJerk(2 * u) : minJerk(2 - 2 * u));
       return { at, down: 0, pitch: planned, lowest: Math.asin(Math.min(1, Math.max(-1, (plan.steps.from[1] - at[1]) / Lf))) };
     }
   }
@@ -255,12 +292,12 @@ function footAt(rig, plan, j, t, hip) {
   throw new Error('human: a foot with no contact (a bug: report it)');
 }
 
-/** Each contact's heel rise and toe-off — the ankle and the pitch its foot leaves the floor with — found when the plan is made. */
+/** Each contact's planned pitches, and where its foot leaves the floor and sets down on it (the ankle and the pitch), found when the plan is made. */
 function withToeOffs(rig, plan) {
   const contacts = plan.contacts.map((c) => {
-    if (!(c.down[1] < plan.seconds)) return c;
-    const j = plan.frame.legs.findIndex((_, i) => plan.contacts[i].foot === c.foot), heel = heelRise(rig, plan, j, c), q = plantedFoot(rig, plan, j, { ...c, heel }, c.down[1]);
-    return Object.freeze({ ...c, ...(heel ? { heel } : {}), off: Object.freeze({ ankle: Object.freeze(q.at), pitch: q.pitch }) });
+    const j = plan.frame.legs.findIndex((_, i) => plan.contacts[i].foot === c.foot), pitches = contactPitches(rig, plan, j, c), made = { ...c, ...pitches };
+    const on = plantedFoot(rig, plan, j, made, c.down[0]), off = plantedFoot(rig, plan, j, made, c.down[1]);
+    return Object.freeze({ ...made, on: Object.freeze({ ankle: Object.freeze(on.at), pitch: on.pitch }), off: Object.freeze({ ankle: Object.freeze(off.at), pitch: off.pitch }) });
   });
   return { ...plan, contacts: Object.freeze(contacts) };
 }
@@ -383,7 +420,7 @@ export const footstepsModel = Object.freeze({
     return asHuman(() => buildWalk(context.body, context.start, { who, path, gait, first: context.first === true }), who);
   },
   sample: sampleWalk,
-  checks: Object.freeze(['foot-slide', 'balance', 'joint-limit']),
+  checks: Object.freeze(['foot-slide', 'balance', 'joint-limit', 'contact', 'cadence']),
 });
 
 /** Whether a plan is a walk's. */
