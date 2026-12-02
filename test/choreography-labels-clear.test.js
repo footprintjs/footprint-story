@@ -53,3 +53,9 @@ test('control · labels-clear finds its fault rebuilt as plain data: a name plat
   assert.deepEqual(r.findings.map((f) => f.message), ['label "name-2" lies over device "box-2" (100 % of the plate)', 'label "name-9" sits 36 px past the safe area\'s right edge']);
   assert.equal(r.findings[1].fix, 'move it 36 px left, inside the safe area');
 });
+
+test('a device named "#safe" under a label whose plate is also past the safe area: both are found — the safe-area check has its own list (the reviewer\'s probe)', () => {
+  // the plate [1504, 634, 1596, 670]: 86 of its 92 px wide over the device (93 %), and 36 px past x 1560
+  const r = labels({ drawn: still([mark('#safe', 'device', [1500, 600, 1590, 700]), mark('L', 'label', [1510, 640, 1590, 664])]) });
+  assert.deepEqual(r.findings.map((f) => f.message), ['label "L" lies over device "#safe" (93 % of the plate)', 'label "L" sits 36 px past the safe area\'s right edge']);
+});

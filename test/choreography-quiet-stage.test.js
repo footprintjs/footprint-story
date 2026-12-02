@@ -90,3 +90,9 @@ test('control · quiet-stage finds its fault rebuilt as plain data: a device pul
   // and the critic called alone, on the caller's own input, measures the same
   assert.deepEqual(quietStage.measure({ drawn }).filter((m) => m.basis.change !== null).map((m) => m.who), ['d4', 'w2']);
 });
+
+test('a mark named "#unowned-0" changing beside an unowned mark that changes: both are found — names and unowned marks are kept apart (the reviewer\'s probe)', () => {
+  const r = quiet({ drawn: film(WINDOW, (t) => [hero(t), mark('#unowned-0', 'badge', [600, 300, 620, 320], { alpha: t >= 10.5 - 1e-9 ? 0.5 : 1 }), unowned([500, 600, 540, 640], { alpha: t >= 10.5 - 1e-9 ? 0.4 : 0.8 })]) });
+  assert.deepEqual(r.findings.map(said), ['"#unowned-0" changes while "hero" travels (10.0–11.0 s, settled 11.15 s) · fix: start it at 11.15 s or later, or declare it a reaction of "hero" with a reason',
+    'something drawn outside any mark changes at [500, 600, 540, 640] · fix: draw it inside owned(…) so the check can name it']);
+});

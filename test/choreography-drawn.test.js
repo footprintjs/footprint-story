@@ -115,3 +115,17 @@ test('the check\'s input: the plan, the framings and the glossary are read whole
   const r = checkChoreography({ drawn: film({ from: 0, to: 0.1 }, () => [mark('L', 'label', [100, 100, 180, 124])]), plan: { safe: [200, 40, 1560, 700] }, glossary: { counter: ['counter', 'desk'] } });
   assert.deepEqual(r.findings.map((f) => f.message), ['label "L" sits 106 px past the safe area\'s left edge']);
 });
+
+test('readDrawn refuses a name whose role changes between frames, naming both frames and both roles', () => {
+  const drawn = [{ t: 0, view: { z: 1, tx: 0, ty: 0 }, marks: [mark('a', 'stop', [0, 0, 1, 1])] }, { t: 1, view: { z: 1, tx: 0, ty: 0 }, marks: [mark('b', 'stop', [0, 0, 1, 1]), mark('a', 'badge', [0, 0, 1, 1])] }];
+  assert.throws(() => readDrawn(drawn), { message: 'choreography: frame 1, mark 1: "a" is a badge here and a stop in frame 0 — one name keeps one role (name them apart)' });
+});
+
+test('an error thrown while reading — a Proxy\'s trap — is refused as this door\'s, naming the frame and the mark, the plan, or the record', () => {
+  const trapped = (target) => new Proxy(target, { getOwnPropertyDescriptor() { throw new TypeError('trap says no'); }, ownKeys() { throw new TypeError('trap says no'); } });
+  const good = { t: 0, view: { z: 1, tx: 0, ty: 0 }, marks: [mark('a', 'stop', [0, 0, 1, 1])] };
+  assert.throws(() => readDrawn([{ ...good, marks: [mark('a', 'stop', [0, 0, 1, 1]), trapped(mark('x', 'stop', [0, 0, 1, 1]))] }]), { message: 'choreography: frame 0, mark 1 could not be read: reading it threw (trap says no) — give plain data' });
+  assert.throws(() => readDrawn([good, trapped({ ...good, t: 1 })]), { message: 'choreography: frame 1 could not be read: reading it threw (trap says no) — give plain data' });
+  assert.throws(() => readDrawn(trapped([good])), { message: 'choreography: frame 0 could not be read: reading it threw (trap says no) — give plain data' });
+  assert.throws(() => checkChoreography({ drawn: [good], plan: new Proxy({}, { ownKeys() { throw 7; } }) }), { message: 'choreography: the plan could not be read: reading it threw (7) — give plain data' });
+});
