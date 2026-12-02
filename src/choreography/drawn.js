@@ -19,6 +19,7 @@
  */
 import { CHOREOGRAPHY, DRAWN_ROLES, DRAWN_KINDS } from './numbers.js';
 import { refuse, shown, stored, isRecord, finite, onlyKeys, readBox, readNumber, readName, readWords, FAR } from './read.js';
+import { findRing } from './owners.js';
 
 const FRAME_KEYS = Object.freeze(['t', 'view', 'marks']);
 const VIEW_KEYS = Object.freeze(['z', 'tx', 'ty']);
@@ -78,16 +79,10 @@ function readFrame(f, i, before, total) {
     }
     return mark;
   });
-  // ownership is a tree (owned(…) calls nest): a chain of owners that comes back to where it began is refused
-  const owners = new Map(read.filter((m) => m.id !== null).map((m) => [m.id, m.owner]));
-  for (const [id] of owners) {
-    const chain = [id];
-    for (let at = owners.get(id); at !== null && at !== undefined && owners.has(at); at = owners.get(at)) {
-      if (at === id) refuse(`${what}: ${chain.map((x) => `"${x}"`).join(' → ')} → "${id}" own each other in a ring — a mark's owners are a chain that ends (owned(…) calls nest)`);
-      if (chain.includes(at)) break;
-      chain.push(at);
-    }
-  }
+  // ownership is a tree (owned(…) calls nest): a chain of owners that comes back to where it began is refused — found
+  // in one pass over the frame's marks (owners.js), however long the chains
+  const ring = findRing(new Map(read.filter((m) => m.id !== null).map((m) => [m.id, m.owner])));
+  if (ring) refuse(`${what}: ${[...ring, ring[0]].slice(0, 6).map((x) => `"${x}"`).join(' → ')}${ring.length > 5 ? ` … (${ring.length} marks)` : ''} own each other in a ring — a mark's owners are a chain that ends (owned(…) calls nest)`);
   return Object.freeze({ t, view, marks: Object.freeze(read) });
 }
 

@@ -18,6 +18,7 @@
  */
 import { CHOREOGRAPHY } from './numbers.js';
 import { boxDiff, toWorld } from './boxes.js';
+import { ownedBy } from './owners.js';
 
 const INDEX = new WeakMap();
 export function indexOf(frame) {
@@ -30,14 +31,12 @@ export function indexOf(frame) {
   return ix;
 }
 
-/** Whether `id`, or the chain of its owners in this frame, reaches one of `ids` (a Set). A chain that loops stops. */
+/**
+ * Whether `id`, or the chain of its owners in this frame, reaches one of `ids` (a Set). Answered from owners.js ·
+ * ownedBy, which settles every mark of the frame once per set of ids — so asking it of every mark stays linear.
+ */
 export function ownsUp(frame, id, ids) {
-  const { byId } = indexOf(frame), seen = new Set();
-  for (let at = id; at !== null && at !== undefined && !seen.has(at); at = byId.get(at)?.owner ?? null) {
-    if (ids.has(at)) return true;
-    seen.add(at);
-  }
-  return false;
+  return ownedBy(indexOf(frame).byId, ids).has(id);
 }
 
 export const stepMost = (dt) => CHOREOGRAPHY.moving.value * CHOREOGRAPHY.filmRate.value * dt;

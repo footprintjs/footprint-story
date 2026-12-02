@@ -30,17 +30,23 @@ export const restBeside = defineCritic({
   idle: 'no hero or piece rests while a stop is drawn',
   measure(read) {
     const { drawn: frames, plan } = read, flights = flightsOf(read), need = CHOREOGRAPHY.restShows.value;
-    const inFlight = (id, k) => flights.some((fl) => fl.movers.includes(id) && k > fl.iOpen && k <= fl.iLast);
+    // who is in flight at each frame, laid out once (not every flight searched for every mark of every frame)
+    const flying = new Map();
+    for (const fl of flights) for (let k = fl.iOpen + 1; k <= fl.iLast; k += 1) for (const id of fl.movers) (flying.get(k) ?? flying.set(k, new Set()).get(k)).add(id);
+    const inFlight = (id, k) => flying.get(k)?.has(id) ?? false;
     const worst = new Map();
     let judged = 0;
     for (const [k, f] of frames.entries()) {
       const stops = f.marks.filter((m) => m.role === 'stop' && seen(m)), resting = f.marks.filter((m) => MOVER_ROLES.includes(m.role) && seen(m) && !inFlight(m.id, k));
       if (stops.length && resting.length) judged += 1;
+      // each stop's badges, joined once per frame by owner (not searched again for every piece and stop)
+      const badgesOf = new Map();
+      if (resting.length) for (const m of f.marks) if (m.role === 'badge' && m.owner !== null && seen(m)) (badgesOf.get(m.owner) ?? badgesOf.set(m.owner, []).get(m.owner)).push(m);
       for (const piece of resting) {
         for (const stop of stops) {
           const stopShows = 1 - coveredShare(stop.box, piece.box);
           if (stopShows >= 1) continue;
-          const badges = f.marks.filter((m) => m.role === 'badge' && m.owner === stop.id && seen(m));
+          const badges = badgesOf.get(stop.id) ?? [];
           const badgeShows = badges.length ? Math.min(...badges.map((b) => 1 - coveredShare(b.box, piece.box))) : null;
           const value = Math.min(stopShows, badgeShows ?? 1), key = `${piece.id}\u0000${stop.id}`;
           if (!worst.has(key) || value < worst.get(key).entry.value) worst.set(key, { entry: { who: piece.id, value, basis: { stop: stop.id, stopShows, badge: badges[0]?.id ?? null, badgeShows, at: f.t } }, f, piece, stop, badges });
