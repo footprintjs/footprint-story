@@ -195,6 +195,10 @@ test('N9 · a thing named __proto__ or constructor is a thing like any other, an
   assert.equal({}.hatch, undefined);
   assert.equal(Object.prototype.names, undefined);
   assert.equal(typeof Object.prototype.constructor, 'function');
+  // and a __proto__ thing's own not-list is read as its own
+  const proto = oneName([{ text: 'Open the door.' }], JSON.parse('{"__proto__": {"names": ["hatch"], "not": ["door"]}}'));
+  assert.deepEqual(warnings(proto), ['"__proto__" is called "door" at about 0.7 s; its names are "hatch" · fix: say "hatch", or add "door" to its names (and take it off its not-list)']);
+  assert.equal({}.names, undefined);
 });
 
 test('N10 · a script written without spaces is a note: a name inside its runs is not found', () => {
