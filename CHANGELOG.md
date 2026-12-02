@@ -19,7 +19,8 @@
     unwrapped along the move (fast intervals halved to the last float), then held in its windows — a joint taken past
     its limit stays at that end. A property test samples every move 1 ms apart, bounds each step (25 px, 1 rad) and
     halves every visible step until it vanishes, over targets straight down and up, behind, at the edges of reach, both
-    facings, both hands, wrapped or not.
+    facings, both hands, wrapped or not. A body facing −1 is the exact mirror of one facing +1 reaching for the mirrored
+    place (its hand bows the mirrored way): every sample to 1e-9, a property test.
 - **The design's three changes.** (1) `planMove(intent, {bodies, start})`: a body's move starts from `start`, else its
   rest pose standing at `from` (the floor point under its root; only a body's first move gives it); `planIntents` folds
   each body's moves in list order, each from the one before's `plan.end`. (2) A body's plan keeps its hand's path as

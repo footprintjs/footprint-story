@@ -21,7 +21,7 @@
  */
 import { refuse, shown, stored, readPoint, FAR } from '../read.js';
 import { placeParts } from '../../body/pose.js';
-import { minJerkModel, MOST_BEND } from '../models/minJerk.js';
+import { minJerkModel, MOST_BEND, MIN_JERK_BEND } from '../models/minJerk.js';
 import { intentKeys, optionNumber, round } from '../models/options.js';
 import { WRAPPER_FNS } from '../models/wrap.js';
 import { floorOf, rigDigest } from './bodies.js';
@@ -120,7 +120,10 @@ export function buildLimb(rig, start, spec) {
   const aim = spec.do === 'point' ? 'toward' : 'to', toward = spec.do === 'point' ? spec.toward : null;
   const target = spec.do === 'point' ? pointTarget(rig, arm, toward, who) : spec.to;
   const look = spec.do === 'point' ? gazeTurn(rig, start, arm.placed, toward) : null;
-  const driver = minJerkModel.plan({ from: arm.handAt, to: target, ...(spec.given ?? {}) }, { who, options });
+  // the hand's bow is written for a body facing +x: one facing −1 bows the mirrored way, so its whole plan is the exact
+  // mirror of the facing +x plan of the mirrored place (min-jerk bows to the left as seen, whichever way a body faces)
+  const bend = typeof options.bend === 'number' ? options.bend : MIN_JERK_BEND;
+  const driver = minJerkModel.plan({ from: arm.handAt, to: target, ...(spec.given ?? {}) }, { who, options: { ...options, bend: rig.facing * bend + 0 } });
   const fields = { seconds: driver.seconds, body: rig.name, rigDigest: rigDigest(rig), first: spec.first === true, start, end: start, driver, driverModel: minJerkModel.name,
     hand: arm.hand, chain: arm.chain, chainParts: arm.parts, bendSide: arm.bendSide, spine: arm.spine, pivot: arm.pivot ? [...arm.pivot] : null, look, aim, target: [...target], ...(toward ? { toward: [...toward] } : {}),
     points: { hand: rig.parts[arm.parts[1]].name }, stand: [...floorOf(rig, start)], shoulder: [...arm.shoulder], armReach: arm.reach,
@@ -130,9 +133,9 @@ export function buildLimb(rig, start, spec) {
   const last = driverAt(driver, driver.seconds), end = solveAt(rig, made, [last.x, last.y], last.progress, made.seconds);
   const handEnd = placeParts(rig, end.pose)[arm.parts[1]].end, miss = Math.hypot(handEnd[0] - target[0], handEnd[1] - target[1]);
   const clamped = end.clampPart >= 0 ? rig.parts[end.clampPart].name : null;
-  const basis = { ...driver.basis, body: rig.name, hand: arm.hand, chain: arm.chain, miss, lean: end.lean !== 0, leanTurn: end.lean, clamped, clampMoved: end.clamp, ...(look ? { lookHeld: look.held } : {}) };
+  const basis = { ...driver.basis, bend, body: rig.name, hand: arm.hand, chain: arm.chain, miss, lean: end.lean !== 0, leanTurn: end.lean, clamped, clampMoved: end.clamp, ...(look ? { lookHeld: look.held } : {}) };
   const solve = `the ${arm.hand} arm by two-bone IK${end.lean ? `, the spine leaning ${round(Math.abs(end.lean), 2)} rad` : ''}${miss > 1 ? `, ending ${round(miss, 1)} px short of ${aim}` : ''}${clamped ? `, the ${clamped} held at its limit` : ''}`;
-  return { ...made, basis, why: `the hand ${driver.why}; ${solve}` };
+  return { ...made, basis, why: `the hand ${driver.why.replace('bowed -', 'bowed ')}; ${solve}` };
 }
 
 /** The intent's own spec for buildLimb. */

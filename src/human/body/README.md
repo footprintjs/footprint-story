@@ -103,6 +103,9 @@ Where the design left a choice open, the code takes the safer reading; each is p
   name: a model's checks are fixed, and which arm moves is the intent's `hand`.
 - **The lean starts where the hand starts when that is further out** (`plan.leanFrom`): a hanging arm is almost
   straight, so a lean from 0.95 would already bend the spine at t = 0 and the body would jump from its start pose.
+- **The hand's bow is mirrored with the body:** `bend` is written for a body facing +x (as every angle of a rig is), so
+  a body facing −1 bows the other way on screen and its whole move is the exact mirror of the facing +x one (pinned to
+  1e-9); `basis.bend` keeps the value as written.
 - **`point` takes `toward` and `hand` only** (the design's table); its seconds are Fitts's over the hand's travel.
 - **"Walk closer first" names a place to stand,** tried, as `from` on the body's first move — walking itself is round
   2, and a later move says so instead. The place puts the target in front: a limb move never turns the body.

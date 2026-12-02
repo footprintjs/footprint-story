@@ -115,3 +115,32 @@ test('every fix a finding offers clears that finding when applied — or the fin
   }), { numRuns: Math.ceil(RUNS / 10) });
   assert.ok(tried > 0, 'some fixes were tried');
 });
+
+/** A sample seen in the mirror about x = 400 (the root's vertical): every place's x is 800 − x, every world angle π − θ. */
+function mirrored(a, b) {
+  let worst = 0;
+  a.points.forEach((p, i) => { worst = Math.max(worst, Math.abs(800 - p[0] - b.points[i][0]), Math.abs(p[1] - b.points[i][1])); });
+  a.angles.forEach((x, i) => { worst = Math.max(worst, Math.abs(Math.PI - x - b.angles[i])); });
+  return Math.max(worst, Math.abs(800 - a.x - b.x), Math.abs(a.y - b.y));
+}
+const left = humanRig({ name: 'lea', height: 350, facing: -1 });
+
+test('a body facing −1 is the exact mirror of one facing +1 reaching for the mirrored place: every sample, to 1e-9', () => {
+  fc.assert(fc.property(bodyIntent.filter((i) => i.body === 'ana'), (intent) => {
+    const flip = (p) => [800 - p[0], p[1]], other = { ...intent, body: 'lea', ...(intent.to ? { to: flip(intent.to) } : { toward: flip(intent.toward) }) };
+    const a = planIntents([intent], { bodies }).moves[0], b = planIntents([other], { bodies: [left] }).moves[0];
+    const sa = sampleTrack(a, { rate: 240, bodies }).samples, sb = sampleTrack(b, { rate: 240, bodies: [left] }).samples;
+    assert.equal(sa.length, sb.length);
+    sa.forEach((s, k) => assert.ok(mirrored(s, sb[k]) <= 1e-9, `${mirrored(s, sb[k])} at ${s.t}: ${JSON.stringify(intent)}`));
+  }), { numRuns: Math.ceil(RUNS / 6) });
+});
+
+test('straight up and straight down, past reach, at both facings, wrapped or not: within the stated bound and mirror images (the reviewer\'s case: to [400, 128], facing −1)', () => {
+  for (const to of [[400, 128], [400, 520], [400, 197]]) {
+    for (const wrap of [undefined, [{ wrapper: 'overshoot', by: 20 }], [{ wrapper: 'anticipate', share: 0.3 }]]) {
+      const tracks = [[ana, 'ana'], [left, 'lea']].map(([rig, name]) => sampleTrack(planIntents([{ do: 'reach', body: name, from: [400, 600], to, ...(wrap ? { wrap } : {}) }], { bodies: [rig] }).moves[0], { rate: 1000, bodies: [rig] }).samples);
+      for (const s of tracks) for (let k = 1; k < s.length; k += 1) { const [px, rad] = step(s[k - 1], s[k]); assert.ok(px <= STEP_MOST && rad <= ANGLE_MOST, `${to} ${px} px at ${s[k].t}`); }
+      tracks[0].forEach((s, k) => assert.ok(mirrored(s, tracks[1][k]) <= 1e-9, `${to} at ${s.t}`));
+    }
+  }
+});
