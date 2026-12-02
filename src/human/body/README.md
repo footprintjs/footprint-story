@@ -3,9 +3,9 @@
 **Why:** a person reaching for a cup is many points held together. Keying each joint by hand comes out stiff, sliding or
 off balance, differently each try. So the author writes one line — `{do: 'reach', body: 'ana', to}` — and this folder
 decides the rest: the hand moves by the human laws (minimum jerk, its seconds from Fitts's law — the `min-jerk` model's
-own plan, reused), and the joints follow by IK (`footprint-story/body`: FABRIK leans the spine, two-bone IK turns the
-arm, the one clamp holds every joint in its window). The critics then say in words what still looks wrong, with the fix
-in the entry's own keys. Round 1C of `docs/design/2026-11-bodies.md`; the body maths stays in `src/body/`, which never
+own plan, reused), and the joints follow by IK (`footprint-story/body`: the spine leans at its base, two-bone IK turns
+the arm, each joint is held in its window). The critics then say in words what still looks wrong, with a fix in the
+entry's own keys that was tried and works. Round 1C of `docs/design/2026-11-bodies.md`; the body maths stays in `src/body/`, which never
 imports this folder.
 
 ```js
@@ -19,18 +19,20 @@ const r = planIntents([
 ], { bodies });
 r.moves[0].reason;    // "do: 'reach' → ik-reach, the usual for do: 'reach' — the hand over 0.42 s from Fitts's law: 80 px
                       //  to a 40 px target (the usual: none was given), 1.58 bits, bowed 6% of its length; the near arm by two-bone IK"
-sampleMove(r.moves[0], 0.2);   // { x, y (the centre of mass), points (17 part ends), angles (world), down: [1, 1], clamp, bound, clampPart }
+sampleMove(r.moves[0], 0.2, { bodies });   // { x, y (the centre of mass), points (17 part ends), angles (world), down: [1, 1], clamp, bound, clampPart, miss }
 r.findings;           // []
 planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { bodies }).findings[0].fix;
-// "walk closer first: {do: 'walk', body: 'ana', to: [597, 600]}, or reach nearer: to: [504, 319]"
+// "walk closer first — walking comes in round 2; until then stand there on \"ana\"'s first move: from: [597, 600]; or reach nearer: to: [505, 317]"
 ```
 
 | file | holds |
 |---|---|
-| `bodies.js` | `BODY_DOS` (reach, point → `limb`), `USUAL_BODY_MODELS`, the `bodies` setting (`readBodies`: at most 8 rigs), `bodyOf`, where a body stands (`standingPose`, `floorOf`) |
-| `limb.js` | the models `ik-reach` and `ik-point`: the hand's path (the driver), the arm, the spine, the head's look |
-| `solve.js` | `solveAt` (look, lean, two-bone, clamp at one t), `sampleLimb`, `bodyAround`, the whole turns of a free joint |
-| `wrapBody.js` | `wrapBody(move, wraps)`: a body's move wrapped through its driver |
+| `bodies.js` | `BODY_DOS` (reach, point → `limb`), `USUAL_BODY_MODELS`, the `bodies` setting (`readBodies`: at most 8 rigs), `bodyOf`, where a body stands (`standingPose`, `floorOf`), `rigDigest` and `planWithRig` (a plan names its rig) |
+| `limb.js` | the models `ik-reach` and `ik-point` and `buildLimb`: the hand's path (the driver), the arm, the spine, the head's look |
+| `solve.js` | `solveAt` (look, lean, the arm solved free and held in its windows at one t), `sampleLimb`, `aroundRig`, the arm's whole turns |
+| `measures.js` | what the critics and the fixes both read: the feet's support span, how far outside it, the worst of a sample number |
+| `fixes.js` | `fixesFor`, `fixText`: each fix planned and tried before it is offered |
+| `wrapBody.js` | `wrapBody(move, wraps, {bodies})`, `bodyAround(plan, driver, {bodies})`: a body's move wrapped through its driver |
 
 ## The three changes to the human door (design §6)
 
@@ -50,29 +52,40 @@ planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { 
 
 - **Purity.** Every solve at t starts from the move's start pose; no sample reads another. A sample is the same alone,
   in a track, or at any rate (a property test).
-- **The lean.** The spine leans by FABRIK once the hand's target is past `LEAN_FROM` (0.95) of the arm's reach from
-  the shoulder: its point is given the place nearest the shoulder within that of the target, then the arm is solved.
-  Past what the spine's windows allow, the hand stays short and `reach-range` says so.
+- **The lean.** Once the hand's target is past `LEAN_FROM` (0.95) of the arm's reach from the shoulder, the spine turns
+  at its base toward it — the least turn that brings the shoulder within that of the target (the gap falls steadily as
+  it turns, so the least turn is one root, found by bisection), held in the base's window, and faded to nothing as the
+  target comes to lie straight behind the base, where leaning either way is the same. Past what the window allows the
+  hand stays short and `reach-range` says so.
+- **Continuity.** The pose is a continuous function of time: the lean is; the arm's two angles are solved without
+  limits and read so they run on unbroken (a limited joint nearest its window's middle, a free one nearest its start
+  pose's; whole turns of the reading found when the plan is made, every fast interval halved to the last float so a
+  hand swinging past its shoulder is never taken for a wrap); holding a continuous angle in its window is continuous. A
+  property test samples every move 1 ms apart, bounds each step (25 px, 1 rad) and halves every visible step until it
+  vanishes — straight down and up, behind, at the edges of reach, both facings, both hands, wrapped or not.
 - **The point.** The hand goes to `POINT_REACH` (0.9) of the arm's reach on the line from the shoulder toward
   `toward`; the head turns to look by the hand's progress, held in its window (`basis.lookHeld` says when it was).
-- **Continuity.** A limited joint is read in its window, so it never jumps a turn. A free joint is read nearest its
-  start pose's angle, which jumps a whole turn where the solve passes half a turn from it; those jumps are found when
-  the plan is made (`plan.turns`, each placed by bisection to the last float, at most `MOST_WHOLE_TURNS`) and added back
-  at sample time. A real jump — a joint held at one end of its window, then the other — is a pose, and `joint-limit`
-  warns.
 - **The record.** `model-<i>` names the body; `duration-<i>` holds the hand's Fitts numbers and the solve at the end:
-  `body`, `hand`, `chain`, `miss` (px), `stretched`, `lean`, `passes` (FABRIK's), `clamped` (the parts a limit held,
-  in words) and `clampMoved` (px); `findings-<i>` each critic, level and fix. Each stays well under the 1000 characters
-  a record shows whole.
+  `body`, `hand`, `chain`, `miss` (px), `lean`, `leanTurn` (rad), `clamped` (the part a limit held at the end) and
+  `clampMoved` (px); `findings-<i>` each critic, level and fix. Each stays well under the 1000 characters a record shows
+  whole. **A plan names its rig** (`body`, `rigDigest`) and does not copy it: the 17 parts are in `bodies` once, so 64
+  body moves stay under 1 MB of result (a test pins it); `sampleMove`, `sampleTrack`, `checkMove`, `wrapBody` and
+  `bodyAround` take the same `{bodies}` again and refuse a rig of that name that is not the one planned on.
 
 ## The critics a body's move adds
 
-| critic | reads | finds fault | fix |
-|---|---|---|---|
-| `reach-range` | the hand's end against `to` | over 1 px (`REACH_RANGE_MOST`) | "walk closer first: {do: 'walk', body: 'ana', to: [x, y]}, or reach nearer: to: [x, y]" — where the shoulder comes within 0.9 of the arm's reach with the place in front; only "reach nearer" when the place is above or below any walk |
-| `joint-limit` | each sample's `clamp` (how far the one clamp moved the hand) and `bound` | over 1 px (`JOINT_LIMIT_MOST`) warns; a limit that bound while the hand held is a note | "to: [x, y] (where the hand can get), or hand: 'far'" |
+Every fix below was planned and tried before it is offered (`fixes.js`): the entry with the fix applied keeps the hand
+within 0.5 px of its path, the clamp under 0.5 px and the centre 0.5 px inside the feet — half each limit to spare. When
+nothing works, the fix says "no reach from here works:" and why. A property test applies every fix offered and finds the
+finding gone.
 
-`jerk` and `arc` run unchanged on the hand; for a body their fixes name the body's own model and a place in reach.
+| critic | reads | finds fault | fixes tried |
+|---|---|---|---|
+| `reach-range` | each sample's `miss`: the hand against its driver's point (the end: `to`) | over 1 px (`REACH_RANGE_MOST`), at the end or mid-move (a wrapper carrying the hand past its reach) | "walk closer first — walking comes in round 2; until then stand there on "ana"'s first move: from: [x, y]" (a first move only), "reach nearer: to: [x, y]", "hand: 'far'", "leave out the overshoot" |
+| `joint-limit` | each sample's `clamp` (how far holding the arm in its windows moved the hand) and `bound` | over 1 px (`JOINT_LIMIT_MOST`) warns, naming the joint; a limit that bound while the hand held is a note stating the hand's true worst miss | as above |
+| `balance` | the centre of mass against the feet: each from its heel (a quarter of the foot behind the ankle, ours) to its toe, 5% of a foot inside | outside it at all (limit 0, ours), past the toes or the heels | "move the feet first — …from: [x, y]" (a first move), "reach nearer: to: [x, y]" |
+
+`jerk` and `arc` run unchanged on the hand; for a body their fixes name the body's own model, or its wrappers.
 
 ## How this reads the design
 
@@ -91,15 +104,22 @@ Where the design left a choice open, the code takes the safer reading; each is p
 - **The lean starts where the hand starts when that is further out** (`plan.leanFrom`): a hanging arm is almost
   straight, so a lean from 0.95 would already bend the spine at t = 0 and the body would jump from its start pose.
 - **`point` takes `toward` and `hand` only** (the design's table); its seconds are Fitts's over the hand's travel.
-- **The reach-range walk puts the place in front:** a limb move never turns the body, so a place behind it is walked
-  past (said so in the fix). The walk itself is round 2; the fix also names a place in reach now.
-- **No `drive-<i>` yet:** `DRIVE_RULES` is round 3B; every round-1 move is voluntary. **No `balance` yet:** round 2B.
+- **"Walk closer first" names a place to stand,** tried, as `from` on the body's first move — walking itself is round
+  2, and a later move says so instead. The place puts the target in front: a limb move never turns the body.
+- **The lean turns the spine's base, not FABRIK:** with joint windows FABRIK's answer for a place out of reach is not a
+  continuous function of the place (a straight-down reach flipped the spine a radian between two adjacent floats), so
+  the lean is the least turn at the base, faded where the target lies straight behind it. FABRIK stays on the body door.
+- **`balance` comes in round 1** (§11.3): the support runs from each heel — a quarter of the foot behind the ankle,
+  ours, since a rig's foot starts at the ankle and a standing body's centre is over it — to the toe.
+- **`reach-range` reads the hand at every sample** against its driver, not only at the end, and `ik-point` is checked
+  by it and by `balance` too (the design's table names fewer critics; a check added is never a check loosened).
+- **No `drive-<i>` yet:** `DRIVE_RULES` is round 3B; every round-1 move is voluntary.
 - **The feet stay down** in a limb move (`down` is 1 a foot): the legs are never solved.
 - **A free elbow folded flat is read on its bend's side** (p − s·π, not two-bone's rounding of the tie between p ± π),
   so a hand passing its shoulder keeps one reading through the fold instead of jumping a turn and back.
-- **Free-joint turns are looked for on a grid** of 240 a second (at most 4096 steps) before bisection: a free joint
-  that swings past half a turn within one grid step — a hand path through the shoulder itself — is a real swing, not a
-  wrap, and is left as drawn.
+- **Whole turns are looked for on a grid** of 480 a second (at most 8192 steps), every fast interval halved to the last
+  float; across the one place exactly opposite a joint's window nothing can be continuous in the target (a circle cannot
+  be laid on an interval), and in time that place is crossed without a jump.
 
 Sources: the design page's references (Flash & Hogan 1985, Fitts 1954, Aristidou & Lasenby 2011, Aristidou,
 Chrysanthou & Lasenby 2016, Kahan 2014, Thomas & Johnston 1981), as `src/human/REFERENCES.md` and `src/body/REFERENCES.md` list them.

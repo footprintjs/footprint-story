@@ -80,6 +80,7 @@ export { ROLL_SLIP_MOST } from './src/human/critics/rollSlip.js';
 export { SPIN_MOST, SPIN_FLOOR, MOST_RUN, MOST_RUN_SECONDS, RESTING } from './src/human/critics/spin.js';
 export { REACH_RANGE_MOST } from './src/human/critics/reachRange.js';
 export { JOINT_LIMIT_MOST } from './src/human/critics/jointLimit.js';
+export { BALANCE_MOST } from './src/human/critics/balance.js';
 
 // the intent decider — an author's intents in, every move decided: steps in one list, run in order (footprint-story/humanflow runs the same list as a chart)
 export { HUMAN_STEPS, HUMAN_INPUT, planIntents } from './src/human/intents/steps.js';

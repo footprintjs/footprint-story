@@ -4,7 +4,7 @@
  *
  *   ik-reach  { do: 'reach', body, to, hand?, target?, seconds?, from? }   the hand by minimum jerk from where it hangs to
  *             `to`, its seconds from Fitts's law (the `min-jerk` model's own plan, reused); the arm by two-bone IK, the
- *             spine leaning by FABRIK when `to` is past LEAN_FROM of the arm's reach
+ *             spine turning at its base when `to` is past LEAN_FROM of the arm's reach (solve.js)
  *   ik-point  { do: 'point', body, toward, hand?, from? }                   the hand to POINT_REACH of the arm's reach on
  *             the line from the shoulder toward `toward`; the head turns to look at it as the hand goes
  *
@@ -13,10 +13,11 @@
  * context (`context.body`, `context.start`: move.js · planMove), never from the intent.
  *
  *   options  bend, a, b — the hand's path, as the min-jerk model takes them
- *   sample   {x, y (the centre of mass), points, angles, down, clamp, bound, clampPart}  (solve.js · sampleLimb)
- *   checks   reach: reach-range, jerk and arc on the hand, joint-limit; point: arc on the hand, joint-limit
- *   basis    the hand's Fitts numbers, then the body, hand and chain, and the solve at the end: miss (px), stretched, lean,
- *            passes (FABRIK's), clamped (the parts a limit held, with how far, in words) and clampMoved (px)
+ *   sample   {x, y (the centre of mass), points, angles, down, clamp, bound, clampPart, miss}  (solve.js · sampleLimb)
+ *   checks   reach-range, joint-limit, balance; jerk (reach) and arc on the hand
+ *   basis    the hand's Fitts numbers, then the body, hand and chain, and the solve at the end: miss (px), lean, leanTurn
+ *            (rad), clamped (the part a limit held) and clampMoved (px)
+ * A plan names its rig (`body`, `rigDigest`) and does not copy it (bodies.js · planWithRig).
  */
 import { refuse, shown, stored, readPoint, FAR } from '../read.js';
 import { placeParts } from '../../body/pose.js';

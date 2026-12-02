@@ -279,9 +279,11 @@ export interface HumanCritic {
   readonly name: string;
   readonly limit: number;
   measure(track: HumanTrack): number | { readonly value: number; readonly basis?: HumanBasis | null } | null;
-  finding(value: number, who: string, basis: HumanBasis | null): { readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string } | null;
+  finding(value: number, who: string, basis: HumanBasis | null, track?: HumanTrack): { readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string } | null;
 }
-export interface HumanSettings { readonly models?: readonly HumanModel[] | null; readonly critics?: readonly HumanCritic[] | null }
+export interface HumanSettings { readonly models?: readonly HumanModel[] | null; readonly critics?: readonly HumanCritic[] | null;
+  /** The rigs a body's move was planned with: its plan names its rig (body and digest) and does not copy it. */
+  readonly bodies?: readonly (Rig | RigInput)[] | null }
 /** A move, as planMove gives it: frozen plain data a record keeps. */
 export interface HumanMove { readonly model: string; readonly family: HumanFamily; readonly do: HumanDo | HumanBodyDo; readonly who: string; readonly options: HumanOptions; readonly choice: { readonly by: 'named' | 'usual' }; readonly reason: string; readonly plan: HumanPlan; readonly checks: readonly HumanCheck[]; readonly wrappers?: readonly WrapperName[] }
 /** `bodies`: the rigs an intent's `body` may name (at most MOST_BODIES); `start`: a body's start pose (left out: its rest pose standing at the intent's `from`). */
@@ -342,20 +344,21 @@ export const LEAN_FROM: number;
 export const MOST_WHOLE_TURNS: number;
 /** A limb plan (ik-reach, ik-point): its driver (the hand's min-jerk plan, wrapped or not), the start and end poses, the rig, and what the critics read. */
 export interface LimbPlan extends HumanPlan {
-  readonly body: string; readonly rig: Rig; readonly start: Pose; readonly end: Pose; readonly driver: HumanPlan; readonly driverModel: 'min-jerk';
-  readonly hand: 'near' | 'far'; readonly chain: string; readonly chainParts: readonly number[];
-  readonly spine: { readonly parts: readonly number[]; readonly parent: number } | null;
+  /** The body's name and its rig's digest: the plan names its rig; `sampleMove(move, t, {bodies})` finds it again. */
+  readonly body: string; readonly rigDigest: string; readonly first: boolean; readonly start: Pose; readonly end: Pose; readonly driver: HumanPlan; readonly driverModel: 'min-jerk';
+  readonly hand: 'near' | 'far'; readonly chain: string; readonly chainParts: readonly number[]; readonly bendSide: 1 | -1;
+  readonly spine: { readonly part: number; readonly room: readonly [number, number] } | null; readonly pivot: HumanPoint | null;
   readonly look: { readonly part: number; readonly from: number; readonly to: number; readonly held: boolean } | null;
   readonly aim: 'to' | 'toward'; readonly target: HumanPoint; readonly toward?: HumanPoint; readonly points: { readonly hand: string };
   readonly stand: HumanPoint; readonly shoulder: HumanPoint; readonly armReach: number; readonly leanFrom: number;
-  readonly turns: readonly { readonly part: number; readonly at: number; readonly by: number }[];
+  readonly turns: readonly { readonly joint: 0 | 1; readonly at: number; readonly by: number }[];
 }
-/** A body's sample: the centre of mass, each part's end and world angle (rig order, never jumping a turn), each foot down (1), and the clamp (px), whether a limit bound (0 or 1) and the part most clamped (its place, or −1). */
-export interface LimbSample extends HumanSample { readonly points: readonly HumanPoint[]; readonly angles: readonly number[]; readonly down: readonly number[]; readonly clamp: number; readonly bound: number; readonly clampPart: number }
+/** A body's sample: the centre of mass, each part's end and world angle (rig order, continuous in time), each foot down (1), the clamp (px), whether a limit bound (0 or 1), the part most held (its place, or −1), and the hand's miss against its driver (px). */
+export interface LimbSample extends HumanSample { readonly points: readonly HumanPoint[]; readonly angles: readonly number[]; readonly down: readonly number[]; readonly clamp: number; readonly bound: number; readonly clampPart: number; readonly miss: number }
 /** The body move made again around another driver (a wrapped one): its seconds, pushes, end pose and turns follow. */
-export function bodyAround(plan: LimbPlan, driver: HumanPlan): LimbPlan;
+export function bodyAround(plan: LimbPlan, driver: HumanPlan, settings?: { readonly bodies?: readonly (Rig | RigInput)[] | null } | null): LimbPlan;
 /** A body's move wrapped through its driver (the hand), innermost first, as an intent's wrap says them: the arm follows by IK, the body never slides. */
-export function wrapBody(move: HumanMove, wraps: readonly HumanWrapEntry[]): HumanMove;
+export function wrapBody(move: HumanMove, wraps: readonly HumanWrapEntry[], settings?: { readonly bodies?: readonly (Rig | RigInput)[] | null } | null): HumanMove;
 
 // ── critics ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -382,6 +385,8 @@ export const RESTING: number;
 /** The most a body's hand may end from where it reached (1 px), and the most a joint's clamp may move the hand (1 px). */
 export const REACH_RANGE_MOST: number;
 export const JOINT_LIMIT_MOST: number;
+/** The most a body's centre of mass may lie outside its feet (0 px): each foot from its heel, a quarter of the foot behind the ankle, to its toe, 5% of a foot inside. */
+export const BALANCE_MOST: number;
 export interface HumanFinding { readonly critic: string; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string; readonly basis: HumanBasis | null }
 export function checkMove(move: HumanMove, settings?: (HumanSettings & { readonly rate?: number }) | null): { readonly measures: Readonly<Record<string, number | null>>; readonly bases: Readonly<Record<string, HumanBasis | null>>; readonly findings: readonly HumanFinding[] };
 

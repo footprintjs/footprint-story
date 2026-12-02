@@ -8,38 +8,48 @@
   (`reach`, `point` → the new `limb` family; any other word refused, naming the later round), its usual model per word
   (`USUAL_BODY_MODELS`). `CHOOSE_RULES` is unchanged.
   - **`ik-reach`**: the hand by minimum jerk to `to`, its seconds from Fitts's law (the `min-jerk` model's own plan,
-    reused), `hand: 'near' | 'far'` (chain `arm-n` / `arm-f`); the arm by two-bone IK, the spine leaning by FABRIK once
-    the place is past `LEAN_FROM` (0.95) of the arm's reach — from nothing, so the shoulder never jumps; every joint
-    held by the one clamp. **`ik-point`**: the hand to `POINT_REACH` (0.9) of the arm's reach on the line toward
-    `toward`, the head turning to look, held in its window.
-  - A sample is `{x, y}` the centre of mass, `points` (part ends), `angles` (world, rig order), `down`, `clamp`,
-    `bound`, `clampPart`. Every solve at t starts from the move's start pose: a sample is the same alone, in a track or
-    at any rate (a property test). World angles never jump across ±π between samples: a free joint's whole turns are
-    found when the plan is made (`plan.turns`, by bisection) and added back at sample time.
+    reused), `hand: 'near' | 'far'`; the spine turning at its base once the place is past `LEAN_FROM` (0.95) of the
+    arm's reach, the arm by two-bone IK, each arm joint held in its window. **`ik-point`**: the hand to `POINT_REACH`
+    (0.9) of the arm's reach on the line toward `toward`, the head turning to look, held in its window.
+  - A sample is `{x, y}` the centre of mass, `points` (part ends), `angles` (world), `down`, `clamp`, `bound`,
+    `clampPart` and `miss` (the hand against its driver). Every solve at t starts from the move's start pose: a sample
+    is the same alone, in a track or at any rate.
+  - **The pose is a continuous function of time.** The lean is the least turn of the spine's base that brings the
+    shoulder within reach, faded where the target lies straight behind it; the arm is solved without limits, its angles
+    unwrapped along the move (fast intervals halved to the last float), then held in its windows — a joint taken past
+    its limit stays at that end. A property test samples every move 1 ms apart, bounds each step (25 px, 1 rad) and
+    halves every visible step until it vanishes, over targets straight down and up, behind, at the edges of reach, both
+    facings, both hands, wrapped or not.
 - **The design's three changes.** (1) `planMove(intent, {bodies, start})`: a body's move starts from `start`, else its
   rest pose standing at `from` (the floor point under its root; only a body's first move gives it); `planIntents` folds
   each body's moves in list order, each from the one before's `plan.end`. (2) A body's plan keeps its hand's path as
-  `plan.driver`; the intent's wraps act on the driver and the body is made again around it (`bodyAround`, `wrapBody`):
+  `plan.driver`; the intent's wraps act on the driver and the body is made again around it (`wrapBody`, `bodyAround`):
   an anticipated reach winds the hand back, the feet never move. A wrapper handed a body's move refuses and names
   `wrapBody`. (3) A model's `checks` may name a point (`{critic: 'arc', point: 'hand'}`): `checkMove` hands that critic
-  the track of the plan's point (`plan.points`), not the centre of mass.
-- **Critics `reach-range` and `joint-limit`.** `reach-range`: the hand ends over 1 px from `to` (`REACH_RANGE_MOST`) —
-  "walk closer first: {do: 'walk', body: 'ana', to: [597, 600]}, or reach nearer: to: [504, 319]" (where the shoulder
-  comes within 0.9 of the arm's reach with the place in front; only "reach nearer" above or below any walk).
-  `joint-limit`: the one clamp moved the hand over 1 px (`JOINT_LIMIT_MOST`), naming the joint, "to: [x, y] (where the
-  hand can get), or hand: 'far'"; a limit that bound while the hand held is a note. On a body's hand, `jerk` and `arc`
-  name the body's own fix (a place in reach; `model: {name: 'ik-reach', bend: 0.06}`).
+  the track of the plan's point, not the centre of mass.
+- **Critics `reach-range`, `joint-limit` and `balance`, with fixes that work.** `reach-range`: the hand over 1 px from
+  its path at any sample, the end or mid-move (a wrapper carrying it past its reach). `joint-limit`: holding a joint at
+  its limit moved the hand over 1 px, naming the joint; a limit that bound while the hand held is a note stating the
+  hand's true worst miss. `balance` (design §11.3: a finding in round 1): the centre of mass outside the feet, each
+  from its heel (a quarter of the foot behind the ankle, ours) to its toe, 5% of a foot inside. Every fix is planned and
+  tried before it is offered — another place to stand on a body's first move ("walk closer first — walking comes in
+  round 2; until then stand there on "ana"'s first move: from: [597, 600]"), a nearer place, the other hand, a wrapper
+  left out — and when none works the finding says "no reach from here works:" and why. A property test applies every
+  fix offered and finds the finding gone. On a body's hand, `jerk` and `arc` name the body's own fix.
 - **The record.** `choices[i]` and `model-<i>` carry `body`; `duration-<i>` the hand's Fitts numbers and the solve at
-  the end (`body`, `hand`, `chain`, `miss`, `stretched`, `lean`, `passes`, `clamped`, `clampMoved`). Bodies ride beside
-  the state as tools do (`humanFlow({bodies})`, `runHumanFlow(intents, {bodies})`); each rig a move uses lands in its
-  plan. humanflow's property test now runs lists with body moves.
+  the end (`body`, `hand`, `chain`, `miss`, `lean`, `leanTurn`, `clamped`, `clampMoved`). A plan names its rig (`body`,
+  `rigDigest`) and does not copy it: 64 body moves stay under 1 MB of result (pinned). `sampleMove`, `sampleTrack`,
+  `checkMove`, `wrapBody` and `bodyAround` take `{bodies}` again, refusing a rig of that name that is not the one
+  planned on. Bodies ride beside the state as tools do (`humanFlow({bodies})`, `runHumanFlow(intents, {bodies})`);
+  humanflow's property test now runs lists with body moves.
 - **Nothing else moves.** A list with no body plans, samples and checks byte for byte as 0.39.0 did: forty seeded lists
   of every thing's family and one reach, digested against 0.39.0 (test/human-bytes.test.js). Refusal words that list
-  the settings and families name `bodies`, `start` and `limb` now.
+  the settings and families name `bodies`, `start` and `limb` now; a critic's `finding` is handed the track as a fourth
+  argument.
 - **Doors.** The human and humanflow doors reach `src/body/`; the body door still never loads `src/human/`
   (test/doors.test.js pins both ways).
 - New on `footprint-story/human`: `BODY_DOS`, `USUAL_BODY_MODELS`, `MOST_BODIES`, `HANDS`, `POINT_REACH`, `LEAN_FROM`,
-  `MOST_WHOLE_TURNS`, `bodyAround`, `wrapBody`, `REACH_RANGE_MOST`, `JOINT_LIMIT_MOST`; types `LimbPlan`,
+  `MOST_WHOLE_TURNS`, `bodyAround`, `wrapBody`, `REACH_RANGE_MOST`, `JOINT_LIMIT_MOST`, `BALANCE_MOST`; types `LimbPlan`,
   `LimbSample`, `HumanBodyDo`, `HumanCheck`.
 
 ## 0.39.0 — a body as parts: rig, poses, two solvers

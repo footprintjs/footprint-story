@@ -344,15 +344,15 @@ planIntents([{ do: 'reach', from: [0, 0], to: [1, 1], wrap: [{ wrapper: 'squash'
 // @ts-expect-error the decider's chart takes no frame: it is the run's input
 humanFlow({ frame: [1, 1] });
 // a body's moves: the limb family, the bodies setting, the human laws on the hand and IK on the joints
-import { BODY_DOS, USUAL_BODY_MODELS, MOST_BODIES, HANDS, POINT_REACH, LEAN_FROM, MOST_WHOLE_TURNS, bodyAround, wrapBody, REACH_RANGE_MOST, JOINT_LIMIT_MOST } from 'footprint-story/human';
+import { BODY_DOS, USUAL_BODY_MODELS, MOST_BODIES, HANDS, POINT_REACH, LEAN_FROM, MOST_WHOLE_TURNS, bodyAround, wrapBody, REACH_RANGE_MOST, JOINT_LIMIT_MOST, BALANCE_MOST } from 'footprint-story/human';
 import type { LimbPlan, LimbSample, HumanBodyDo, HumanCheck } from 'footprint-story/human';
 import { humanRig as bodyRig } from 'footprint-story/body';
 const ana = bodyRig({ name: 'ana', height: 350 });
 const reached: HumanIntentsResult = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [470, 400], hand: 'near', wrap: [{ wrapper: 'anticipate' }] }, { do: 'point', body: 'ana', toward: [900, 200] }], { bodies: [ana] });
-const limb = reached.moves[0].plan as LimbPlan, limbSample = sampleMove(reached.moves[0], 0.2) as LimbSample, bodyDo: HumanBodyDo = 'point', check: HumanCheck = { critic: 'arc', point: 'hand' };
+const limb = reached.moves[0].plan as LimbPlan, limbSample = sampleMove(reached.moves[0], 0.2, { bodies: [ana] }) as LimbSample, bodyDo: HumanBodyDo = 'point', check: HumanCheck = { critic: 'arc', point: 'hand' };
 const aMove = planMove({ do: 'reach', body: 'ana', to: [470, 400] }, { bodies: [ana], start: limb.end });
-export const bodies: unknown[] = [BODY_DOS.reach, USUAL_BODY_MODELS.point, MOST_BODIES, HANDS[0], POINT_REACH, LEAN_FROM, MOST_WHOLE_TURNS, REACH_RANGE_MOST, JOINT_LIMIT_MOST, limb.start.angles[0], limbSample.points[3], limbSample.angles[2],
-  bodyAround(limb, limb.driver).seconds, wrapBody(aMove, [{ wrapper: 'overshoot', by: 6 }]).wrappers, reached['model-0'].body, reached.choices[1].body, bodyDo, check, humanFlow({ bodies: [ana] }), runHumanFlow([], { bodies: [ana] })];
+export const bodies: unknown[] = [BODY_DOS.reach, USUAL_BODY_MODELS.point, MOST_BODIES, HANDS[0], POINT_REACH, LEAN_FROM, MOST_WHOLE_TURNS, REACH_RANGE_MOST, JOINT_LIMIT_MOST, BALANCE_MOST, limbSample.miss, limb.rigDigest, limb.start.angles[0], limbSample.points[3], limbSample.angles[2],
+  bodyAround(limb, limb.driver, { bodies: [ana] }).seconds, wrapBody(aMove, [{ wrapper: 'overshoot', by: 6 }], { bodies: [ana] }).wrappers, reached['model-0'].body, reached.choices[1].body, bodyDo, check, humanFlow({ bodies: [ana] }), runHumanFlow([], { bodies: [ana] })];
 // hand-drawn strokes: a drawing planned as a hand draws it, sampled, boiled; fills; the paint list's stroke item; the style choices
 import { planSketch, sampleSketch, boilSketch, hatchLines, leastStrokes, withOvershoot, shapesOfPaint, strokeItems, strokeOutline, sketchyLine, hatchTexture, ROLE_FILLS, SKETCH, WIDTH_SHARE,
   LIFT, MOST_SKETCH_POINTS, BOIL, MOST_BOIL_FRAME, MIN_PIECE, MOST_HATCH_LINES, CROSS_TURN, ORDER_RULE, MOST_BRIDGE_EDGES, MERGE, CORNER, PEN_WIDTH, STROKE_STEP, SKETCH_LAYERS,

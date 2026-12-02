@@ -245,10 +245,10 @@ import { planIntents } from 'footprint-story/human';
 import { humanRig } from 'footprint-story/body';
 
 const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { bodies: [humanRig({ name: 'ana', height: 350 })] });
-r.findings[0].fix;   // "walk closer first: {do: 'walk', body: 'ana', to: [597, 600]}, or reach nearer: to: [504, 319]"
+r.findings[0].fix;   // "walk closer first — walking comes in round 2; until then stand there on \"ana\"'s first move: from: [597, 600]; or reach nearer: to: [505, 317]"
 ```
 
-Models `ik-reach` and `ik-point`, critics `reach-range` and `joint-limit`, the three changes the design names (a start
+Models `ik-reach` and `ik-point`, critics `reach-range`, `joint-limit` and `balance` (each fix tried before it is offered), the three changes the design names (a start
 pose for `planMove`, wrapping a body through its driver, a critic's `point`) and every reading the code took:
 [body/README.md](body/README.md).
 
