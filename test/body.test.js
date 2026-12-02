@@ -263,6 +263,7 @@ test('readRig refuses what §10 refuses, in words naming the part and the fix', 
     [rigWith({ parts: [part('a', null), part('b', 'a', { limit: [0] })], chains: [] }), /list of 2 to 2/],
     [rigWith({ parts: [part('a', null), part('b', 'a', { limit: [0, 1], rest: 2 })], chains: [] }), /rest is a number from 0 to 1/],
     [rigWith({ parts: [part('a', null), part('b', 'a', { rest: 7 })], chains: [] }), /rest is a number from/],
+    [rigWith({ parts: [part('a', null), part('b', 'a', { limit: [0.5, 1] })], chains: [] }), /rest is left out, so it would be 0, which is outside its limit \[0.5, 1\]: give rest inside/],
     [rigWith({ parts: [part('a', null, { limit: [0, 1] })], chains: [] }), /the root: it has no joint/],
     [rigWith({ parts: [part('a', null, { rest: 1 })], chains: [] }), /its rest is 0/],
     [rigWith({ parts: [part('a', null, { mass: 0 }), part('b', 'a', { mass: 0 })], chains: [] }), /sum to 0/],
@@ -303,7 +304,7 @@ test('a getter is never run: a rig, a part, a list slot, a pose or a target with
   refused(() => readRig(rigWith({ parts: list, chains: [] })), /getter/);
   const r = arm(10, 10);
   refused(() => placeParts(r, trap({ root: [0, 0], turn: 0 }, 'angles', [0, 0, 0])), /getter/);
-  refused(() => twoBone(r, at(r), 'reach', trap([0, 0], 1, 5)), /point \[x, y\]/);
+  refused(() => twoBone(r, at(r), 'reach', trap([0, 0], 1, 5)), /target for chain "reach"\[1\] is read as a stored value, and this one is a getter/);
   refused(() => humanRig(trap({ name: 'ana' }, 'height', 300)), /getter/);
   assert.equal(ran, 0);
   refused(() => readRig(rigWith({ [Symbol('x')]: 1 })), /takes name/);
@@ -336,6 +337,9 @@ test('humanRig, poses, windows and targets refuse what they cannot hold', () => 
   refused(() => windowAngle(0, 'wide'), /list of 2 to 2/);
   refused(() => clampPose(r, { root: [0, 0], turn: 0 }), /angles/);
   refused(() => mirrorPose(r, { root: [0, 0], turn: 0, angles: [1, 0, 0] }), /give 0 here/);
+  refused(() => mirrorPose(r, { root: [0, 0], turn: -1e6 + 1, angles: [0, 0, 0] }), /past ±1000000 rad, which no pose may hold/);
+  mirrorPose(r, { root: [0, 0], turn: -1e6 + 4, angles: [0, 0, 0] }); // its mirror is within reach: taken
+  readRig(rigWith({ parts: [part('a', null), part('b', 'a', { limit: [0.5, 1], rest: 0.7 })], chains: [] })); // rest given inside: taken
   refused(() => twoBone(r, at(r), 'leg', [0, 0]), /one of rig "arm"'s two-bone chains \("reach"\)/);
   refused(() => twoBone(r, at(r), { name: 'reach' }, [0, 0]), /not an object/);
   refused(() => twoBone(r, at(r), 'reach', [0, 1e7]), /no further than 1000000/);

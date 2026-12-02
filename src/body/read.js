@@ -70,7 +70,7 @@ export function readName(v, what) {
 
 /** A point [x, y], two finite numbers no further than FAR from 0; a new frozen pair. */
 export function readPoint(p, what) {
-  const xy = Array.isArray(p) && p.length === 2 ? [0, 1].map((i) => { const d = Object.getOwnPropertyDescriptor(p, i); return d && 'value' in d ? d.value : undefined; }) : null;
+  const xy = Array.isArray(p) && p.length === 2 ? [0, 1].map((i) => stored(p, i, `${what}[${i}]`)) : null; // a getter is named, never run
   if (!(xy && xy.every((n) => finite(n) && Math.abs(n) <= FAR))) refuse(`${what} is a point [x, y], two numbers no further than ${FAR} from 0 — not ${shown(p)}`);
   return Object.freeze([xy[0] + 0, xy[1] + 0]);
 }

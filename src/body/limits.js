@@ -12,7 +12,7 @@
  * WHY clampPose is the one clamp: every solver and every model ends in it, so "every angle within its limit" is one
  * rule in one place, and what it changed is always reported, never hidden.
  */
-import { readList, refuse, shown } from './read.js';
+import { ANGLE_FAR, readList, refuse, shown } from './read.js';
 import { infoOf, rigOf } from './rig.js';
 import { placeRead, readPose } from './pose.js';
 
@@ -80,5 +80,6 @@ export function clampPose(rig, pose) {
  *  same body seen facing the other way, so it is read against the rig facing the other way. */
 export function mirrorPose(rig, pose) {
   const r = rigOf(rig), p = readPose(r, pose);
+  if (!(Math.abs(Math.PI - p.turn) <= ANGLE_FAR)) refuse(`mirrorPose's turn ${p.turn} mirrors to π − turn = ${Math.PI - p.turn}, past ±${ANGLE_FAR} rad, which no pose may hold: unwind the turn by whole turns first`);
   return Object.freeze({ root: p.root, turn: Math.PI - p.turn + 0, angles: Object.freeze(p.angles.map((a) => -a + 0)) });
 }

@@ -1,7 +1,7 @@
 // footprint-story/body — a body as data: a rig (a tree of parts, each owning the joint at its start), a pose (the root's
 // place and turn, and every part's angle relative to its parent), where a pose puts each part and the body's centre of
 // mass, joint limits read in a window and the facing mirror, and two-bone IK in closed form. Pure: runs anywhere
-// (browser or Node), imports nothing outside src/body/, and loads only when imported. Nothing here draws, and nothing
+// (browser or Node), imports nothing outside src/body/ but the shared name rule (src/names/), and loads only when imported. Nothing here draws, and nothing
 // here reads an intent: footprint-story/human's body moves (a later round) reach this door, never the reverse.
 //
 //   const ana = humanRig({ name: 'ana', height: 350 })          → 17 parts, chains arm-n, arm-f, leg-n, leg-f, spine

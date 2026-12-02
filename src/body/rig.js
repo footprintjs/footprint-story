@@ -70,6 +70,9 @@ function readPart(raw, i, rigName, index) {
   const rawLimit = stored(raw, 'limit', `${what}'s limit`);
   if (root && rawLimit !== undefined && rawLimit !== null) refuse(`${what} is the root: it has no joint, so no limit (its turn is the pose's turn) — leave limit out`);
   const limit = rawLimit === undefined || rawLimit === null ? null : readLimit(rawLimit, `${what}'s limit`); // null: free, as readRig writes it
+  // rest left out is 0 — and only where 0 is inside the window: a rest the rig's own limit would clamp is refused, never
+  // moved silently (§10 "rest inside the window")
+  if (limit && stored(raw, 'rest', `${what}'s rest`) === undefined && !(limit[0] <= 0 && 0 <= limit[1])) refuse(`${what}'s rest is left out, so it would be 0, which is outside its limit [${limit[0]}, ${limit[1]}]: give rest inside the limit`);
   const rest = readNumber(raw, 'rest', what, { lo: limit ? limit[0] : -TURN, hi: limit ? limit[1] : TURN, usual: 0 });
   if (root && rest !== 0) refuse(`${what} is the root: its turn is the pose's turn, so its rest is 0 — not ${rest}`);
   return Object.freeze({ name, parent: parentName, length, rest, limit, width, layer, mass });
