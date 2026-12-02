@@ -78,11 +78,29 @@ export function solveAt(rig, plan, target, progress) {
       if (out.bound.length) spineBound = s.parts[out.bound[0]];
     }
   }
-  const solved = twoBone(rig, pose, plan.chain, target);
+  const solved = foldSide(rig, plan, twoBone(rig, pose, plan.chain, target));
   let clampPart = spineBound, worst = 0;
   for (const c of solved.clamped) if (Math.abs(c.by) > worst) { worst = Math.abs(c.by); clampPart = rig.parts.findIndex((p) => p.name === c.part); }
   const clamp = solved.moved.reduce((most, m) => Math.max(most, m.by), 0);
   return { pose: solved.pose, miss: solved.miss, stretched: solved.stretched, clamped: solved.clamped, clamp, clampPart, bound: solved.clamped.length || spineBound >= 0 ? 1 : 0, lean, passes, reached };
+}
+
+/**
+ * A free middle joint folded flat (its turn exactly half a turn from the start pose's) has two readings, p ± π, the same
+ * pose; two-bone IK's "nearest the start" rule takes one by rounding, while every unfolded solve beside it bends the
+ * chain's way (−s · its bend, s the bend side). So a fold is read on the bend's side, p − s·π, and the angle runs on
+ * through the fold instead of jumping a turn for as long as it lasts (a hand passing its shoulder). A limited joint is
+ * read in its window and never needs it.
+ */
+function foldSide(rig, plan, solved) {
+  const i = plan.chainParts[1];
+  if (rig.parts[i].limit !== null) return solved;
+  const p = plan.start.angles[i], a = solved.pose.angles[i];
+  if (!(Math.abs(Math.abs(a - p) - Math.PI) <= 1e-9)) return solved;
+  const chain = rig.chains.find((c) => c.name === plan.chain), s = rig.facing * (chain.bend === 'back' ? 1 : -1);
+  const angles = [...solved.pose.angles];
+  angles[i] = p - s * Math.PI;
+  return { ...solved, pose: { root: solved.pose.root, turn: solved.pose.turn, angles } };
 }
 
 /** Each part's world angle in a pose (rig order), before the plan's turns are added. */
