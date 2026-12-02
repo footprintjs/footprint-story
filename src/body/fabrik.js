@@ -6,7 +6,7 @@
  * Worlds 27 (1), 2016). The spec is docs/design/2026-11-bodies.md §1 and §3.
  *
  *   fabrik({ points, target, lengths?, limits?, parentAngle?, passes? })
- *     → { points, angles, reached, miss, passes, bound }
+ *     → { points, angles, reached, miss, passes, by, bound }
  *
  * A pass is one forward sweep (the end set on the target, each joint set back to its part's length toward where it was,
  * end to root) and one backward sweep (the root set back on its place, each joint set to its length, root to end). The
@@ -15,8 +15,11 @@
  *
  * WHY positions, not angles: a part's length is restored exactly by every sweep, it settles in few passes, and a spine
  * bends along its length instead of curling at its tip as cyclic coordinate descent does.
- * WHY at most 16 passes in one fixed order, stopping only when the end is under 0.1 px from the target: the same chain and
+ * WHY at most 64 passes in one fixed order, stopping only when the end is under 0.1 px from the target: the same chain and
  * target always give the same answer, bit for bit, and the work is bounded by passes × parts whatever the data.
+ * THE LAW: with no limits a reachable target is always reached (under 0.1 px): by the passes, or, where they settle too
+ * slowly (the edges of reach), by the finish; a target past an edge gets that edge's pose. With limits the answer is
+ * either reached or `reached: false` with `miss` the true distance from the end to the target. `by` says which made it.
  * WHY it starts from the given points and never from a previous answer (purity, §3): a move samples its body at any t in
  * any order, so each solve begins at the move's start pose and gives the same answer however often it is asked.
  * WHY an epsilon and never a test for zero: a direction shorter than 1e-9 of the chain's length is rounding, not a
@@ -33,11 +36,13 @@
  */
 import { wrapAngle } from '../geom/angles.js';
 
-/** §3 and §10: the fewest and most parts a chain may have, the most passes, the miss under which a pass stops early (px). */
+/** §3 and §10: the fewest and most parts a chain may have, and the miss under which the passes stop (px). */
 const LEAST_PARTS = 2;
 const MOST_PARTS = 16;
-const MOST_PASSES = 16;
 const TOLERANCE = 0.1;
+/** Ours: the most passes. WHY 64, not the design's 16: 16 left 3.7% of random reachable chains over 0.1 px (measured,
+ *  src/body/README.md); 64 leaves fewer for the finish (below) to close, and 64 passes × 16 parts bounds the work. */
+const MOST_PASSES = 64;
 /** §10: the longest part (px), the furthest a point may be from 0 (px), and the share of the chain's length under which a
  *  direction counts as none (§3, degenerate targets). */
 const MOST_LENGTH = 10000;
@@ -50,6 +55,8 @@ const NONE_SHARE = 1e-9;
 const IN_LINE_BEND = 0.1;
 const TURN = 2 * Math.PI;
 const KEYS = ['points', 'target', 'lengths', 'limits', 'parentAngle', 'passes'];
+// The window rule below (readIn, held) is a local copy of the bodies design's §1 rule; the coordinator swaps it for round
+// 1A's src/body/limits.js when the body door is wired, so the rule has one copy.
 
 // ---- reading the chain: every field by its own stored value (a getter is code and never runs), every number checked ----
 // (here, and small, because this file stands alone until the body door lands; that door's own reader may take these over)
@@ -196,13 +203,64 @@ function relativeAngles(p, c) {
   });
 }
 
+/** The pose at an edge of reach, the closest the end can come to a target past it: straight toward it (full reach), or,
+ *  when one part is longer than all the others together, that part toward it and every other part back along it (the
+ *  fold). */
+function edgePose(p, c, u, fold) {
+  const longest = c.lengths.indexOf(Math.max(...c.lengths));
+  for (let i = 0; i < c.lengths.length; i++) p[i + 1] = step(p[i], u, fold && i !== longest ? -c.lengths[i] : c.lengths[i]);
+}
+
+/** How far the parts from k to the end can reach from their joint, for each k: [nearest, furthest]. The nearest is above 0
+ *  only when one part is longer than the others together (it cannot fold back past them). */
+function reaches(lengths) {
+  const near = [], far = [];
+  let sum = 0, most = 0;
+  for (let k = lengths.length - 1; k >= 0; k--) { sum += lengths[k]; most = Math.max(most, lengths[k]); far[k] = sum; near[k] = Math.max(0, 2 * most - sum); }
+  return { near, far };
+}
+
+/** The angle at a corner of a triangle (sides a and b meet there, c faces it), by the half-angle form, never acos (it loses
+ *  its digits near 0 and π, the full reach and the fold this is used at). A side too long for a triangle is read as flat. */
+function cornerAngle(a, b, c) {
+  const top = Math.max(0, (c - a + b) * (c + a - b)), bottom = Math.max(0, (a + b - c) * (a + b + c));
+  return 2 * Math.atan2(Math.sqrt(top), Math.sqrt(bottom));
+}
+
+/**
+ * The finish, when the passes leave a chain with no limits over the tolerance (FABRIK settles slowly near the edges of its
+ * reach: 605 passes for 5 parts 0.11 px inside full reach, 12,220 0.11 px outside the fold, measured). From the root, each
+ * part keeps its way from the passes if the parts after it can still reach the target from its end; if not, it is turned
+ * about its joint, the least way, until they just can (its end at the nearest or furthest they reach). The last two parts
+ * are a two-bone solve, on the side they already bend to. WHY it always meets the target: a target the chain reaches from
+ * a joint stays reachable for the parts after it (the end's distance from the target sweeps |d − l| to d + l as the part
+ * turns, and that meets the rest's reach whenever d is within the chain's), so every step has a way and the last lands
+ * on the target. It changes only what the passes could not finish, so the answer keeps their shape.
+ */
+function finish(p, c) {
+  const n = c.lengths.length, t = c.target, { near, far } = reaches(c.lengths);
+  const ways = c.lengths.map((_, i) => wayOr(p[i], p[i + 1], c.none, c.start[i]));
+  for (let i = 0; i < n - 1; i++) {
+    const l = c.lengths[i], d = distance(p[i], t), rest = distance(step(p[i], ways[i], l), t);
+    const want = i === n - 2 ? c.lengths[n - 1] : rest > far[i + 1] ? far[i + 1] : rest < near[i + 1] ? near[i + 1] : null;
+    if (want !== null && d > c.none) {
+      const toward = wayOr(p[i], t, c.none, ways[i]), across = toward[0] * ways[i][1] - toward[1] * ways[i][0];
+      // the side the part lies on now; on the line itself, the positive turn (clockwise on screen), as the in-line rule
+      ways[i] = along(angleOf(toward) + (across < 0 ? -1 : 1) * cornerAngle(d, l, want));
+    }
+    p[i + 1] = step(p[i], ways[i], l);
+  }
+  p[n] = step(p[n - 1], wayOr(p[n - 1], t, c.none, ways[n - 1]), c.lengths[n - 1]);
+}
+
 /**
  * Solve a chain for a target. `points` are the start pose's joints, the root first and the chain's end last; `lengths` the
  * parts' lengths (left out: the start's own distances); `limits` one window [min, max] or null a part, on its relative
- * angle; `parentAngle` the world angle of the part the chain hangs from (0); `passes` the most passes (16).
+ * angle; `parentAngle` the world angle of the part the chain hangs from (0); `passes` the most passes (64).
  * Gives frozen plain data: the solved `points` (the root where it was given), each part's relative `angles`, `reached`
- * (the end under 0.1 px from the target), `miss` (px), the `passes` run, and `bound` (the parts whose window held them).
- * A target past the whole chain's length, with no limits, is met by the chain laid straight toward it (no pass needed).
+ * (the end under 0.1 px from the target), `miss` (px), the `passes` run, `by` ('passes'; 'finish' when the passes left a
+ * chain with no limits short; 'straight' or 'fold' for a target at or past an edge of reach, no limits, no pass), and
+ * `bound` (the parts whose window held them in the last pass).
  */
 export function fabrik(chain) {
   const read = readChain(chain), n = read.lengths.length, total = read.lengths.reduce((s, l) => s + l, 0);
@@ -210,11 +268,12 @@ export function fabrik(chain) {
   // each part's way in the start pose: the fallback for a direction lost to rounding; a start part with none takes its parent's
   const start = [];
   read.lengths.forEach((_, i) => start.push(wayOr(read.points[i], read.points[i + 1], none, i ? start[i - 1] : along(read.parentAngle))));
-  let p = read.points.map((q) => [...q]), passes = 0, bound = [];
-  if (read.limits.every((w) => w === null) && distance(root, read.target) >= total - none) {
-    // out of reach (or exactly at full reach): straight toward the target, the closest the end can come
-    const u = wayOr(root, read.target, none, start[0]);
-    for (let i = 0; i < n; i++) p[i + 1] = step(p[i], u, read.lengths[i]);
+  let p = read.points.map((q) => [...q]), passes = 0, bound = [], by = 'passes';
+  const free = read.limits.every((w) => w === null), reach = distance(root, read.target), fold = 2 * Math.max(...read.lengths) - total;
+  if (free && (reach >= total - none || (fold > 0 && reach <= fold + none))) {
+    // at or past an edge of reach: the edge's pose, the closest the end can come
+    by = reach >= total - none ? 'straight' : 'fold';
+    edgePose(p, read, wayOr(root, read.target, none, start[0]), by === 'fold');
   } else {
     if (inLine(p, read.target, none, start[0])) {
       // §10's named degenerate case, the joints and the target in a line: each joint bent IN_LINE_BEND, the same way every time
@@ -230,6 +289,7 @@ export function fabrik(chain) {
       passes++;
       if (distance(p[n], read.target) < TOLERANCE) break;
     }
+    if (free && distance(p[n], read.target) >= TOLERANCE) { finish(p, c); by = 'finish'; }
   }
   const miss = distance(p[n], read.target);
   return Object.freeze({
@@ -238,6 +298,7 @@ export function fabrik(chain) {
     reached: miss < TOLERANCE,
     miss,
     passes,
+    by,
     bound: Object.freeze(bound),
   });
 }

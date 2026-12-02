@@ -22,7 +22,8 @@ test('a two-part chain reaches a point inside its reach, the root held, the leng
   assert.ok(r.miss < 0.1 && r.miss === dist(r.points[2], [0, 5]));
   assert.deepEqual(r.points[0], [0, 0]);
   lengthsHeld(r.points, [3, 4]);
-  assert.ok(r.passes >= 1 && r.passes <= 16);
+  assert.ok(r.passes >= 1 && r.passes <= 64);
+  assert.equal(r.by, 'passes');
   assert.deepEqual(r.bound, []);
 });
 
@@ -38,6 +39,7 @@ test('the answer is frozen plain data, and the chain handed in is not touched', 
 test('an unreachable target lays the chain straight toward it, with no pass, and says how far it stayed', () => {
   const r = fabrik({ points: [[10, 10], [10, 20], [20, 20], [20, 30]], target: [110, 10] });
   assert.equal(r.passes, 0);
+  assert.equal(r.by, 'straight');
   assert.equal(r.reached, false);
   const u = [1, 0];
   [0, 10, 20, 30].forEach((s, i) => { assert.ok(Math.abs(r.points[i][0] - (10 + s * u[0])) < 1e-12); assert.ok(Math.abs(r.points[i][1] - 10) < 1e-12); });
@@ -49,28 +51,45 @@ test('an unreachable target lays the chain straight toward it, with no pass, and
   assert.ok(full.reached && full.miss < 1e-12);
 });
 
-test('measured, not a theorem: on a fixed sweep of random reachable chains, 16 passes reach under 0.1 px on 95% or more, and every other miss is reported', () => {
+test('the law on a fixed sweep of random reachable chains with no limits: every one reached, by the passes or the finish', () => {
   // the chains: 2 to 16 parts of 5 to 100 px, every angle uniform round the turn, the target the end of another such pose
-  // (so it is reachable). Measured on 50,000 of them: 96.3% reached, 98.6% under 1 px (a reach-range finding's floor).
-  // A textbook FABRIK gives the same points to 1e-11 px: the misses are FABRIK's slow settling near full reach, near a
-  // fold and from a tangled start, not a fault here (see src/body/README.md).
+  // (so it is reachable). The passes alone reach about 99% (measured; src/body/README.md says how); the finish closes
+  // the rest, which FABRIK settles slowly: near full reach, near the fold, from a tangled start.
   const rnd = seeded('fabrik-sweep');
-  let reached = 0, underPixel = 0;
-  const N = 2000;
-  for (let k = 0; k < N; k++) {
+  const by = { passes: 0, finish: 0 };
+  for (let k = 0; k < 2000; k++) {
     const n = 2 + Math.floor(rnd() * 15), lengths = Array.from({ length: n }, () => 5 + rnd() * 95);
     const pose = () => lengths.map(() => (rnd() * 2 - 1) * PI), parentAngle = (rnd() * 2 - 1) * PI, root = [rnd() * 2000 - 1000, rnd() * 2000 - 1000];
     const points = place(root, parentAngle, lengths, pose()), target = place(root, parentAngle, lengths, pose()).at(-1);
     const r = fabrik({ points, lengths, target, parentAngle });
-    assert.ok(Math.abs(r.miss - dist(r.points.at(-1), target)) < 1e-12);
-    assert.equal(r.reached, r.miss < 0.1);
-    assert.ok(r.reached || r.passes === 16, 'it stops early only on reaching');
+    assert.ok(r.reached, `chain ${k} missed by ${r.miss}`);
+    assert.equal(r.miss, dist(r.points.at(-1), target));
+    assert.ok(r.passes >= 1 && r.passes <= 64);
+    assert.ok(r.by === 'passes' || (r.by === 'finish' && r.passes === 64), 'the finish runs only after every pass');
     lengthsHeld(r.points, lengths);
-    reached += r.reached;
-    underPixel += r.miss < 1;
+    by[r.by]++;
   }
-  assert.ok(reached / N >= 0.95, `reached ${reached} of ${N}`);
-  assert.ok(underPixel / N >= 0.98, `under a pixel ${underPixel} of ${N}`);
+  assert.ok(by.finish > 0, 'the sweep reaches the finish');
+});
+
+test('FABRIK alone settles slowly at the edge of reach, so the finish closes it: 0.11 px inside full reach of five parts', () => {
+  // measured: the passes alone need 605 here (and 12,220 just outside the fold of the same chain)
+  const lengths = [200, 15, 166, 3, 1], total = 385;
+  const points = place([0, 0], 0, lengths, [0.3, 0.4, 0.4, 0.4, 0.4]);
+  const r = fabrik({ points, lengths, target: [total - 0.11, 0] });
+  assert.equal(r.by, 'finish');
+  assert.equal(r.passes, 64);
+  assert.ok(r.reached && r.miss < 1e-6, String(r.miss));
+  lengthsHeld(r.points, lengths);
+  const inside = fabrik({ points, lengths, target: [2 * 200 - total + 0.11, 0] });
+  assert.ok(inside.reached && inside.by === 'finish', `${inside.by} ${inside.miss}`);
+  lengthsHeld(inside.points, lengths);
+  // a target nearer than the fold lets the chain come is past an edge too: the fold's pose, the longest part toward it
+  const past = fabrik({ points, lengths, target: [5, 0] });
+  assert.equal(past.by, 'fold');
+  assert.equal(past.passes, 0);
+  assert.ok(Math.abs(past.miss - 10) < 1e-9 && dist(past.points[1], [200, 0]) < 1e-9);
+  assert.ok(Math.abs(past.points.at(-1)[0] - 15) < 1e-9 && Math.abs(past.points.at(-1)[1]) < 1e-9);
 });
 
 test('a window holds a part: fixed windows [0, 0] keep the chain straight along its parent, the miss exact, every window named', () => {
@@ -78,7 +97,8 @@ test('a window holds a part: fixed windows [0, 0] keep the chain straight along 
   assert.deepEqual(r.points, [[0, 0], [3, 0], [7, 0]]);
   assert.equal(r.reached, false);
   assert.ok(Math.abs(r.miss - Math.hypot(7, 5)) < 1e-12);
-  assert.equal(r.passes, 16);
+  assert.equal(r.passes, 64);
+  assert.equal(r.by, 'passes', 'with limits there is no finish: the miss is reported');
   assert.deepEqual(r.bound, [0, 1]);
   assert.deepEqual(r.angles, [0, 0]);
   // the parent's angle turns the window's frame: a parent at a quarter turn holds the chain along +y (y down)
@@ -122,14 +142,14 @@ test('the same start pose gives the same answer, bit for bit, whatever was solve
 
 test('a pass limit stops early, and after every pass the root is held and every length kept', () => {
   const points = place([0, 0], 0, [50, 40, 30, 20, 10], [0.1, 0.2, 0.3, 0.2, 0.1]);
-  let before = Infinity;
-  for (let k = 1; k <= 16; k++) {
+  for (let k = 1; k <= 64; k++) {
     const r = fabrik({ points, target: [20, 90], passes: k });
-    assert.ok(r.passes <= k);
+    assert.ok(r.passes <= k && r.reached);
     assert.deepEqual(r.points[0], [0, 0]);
     lengthsHeld(r.points, [50, 40, 30, 20, 10]);
-    assert.ok(r.miss <= before + 1e-9);
-    before = r.miss;
+    const limited = fabrik({ points, target: [20, 90], passes: k, limits: [[-1, 1], null, [-0.2, 0.2], null, null] });
+    assert.ok(limited.passes <= k);
+    lengthsHeld(limited.points, [50, 40, 30, 20, 10]);
   }
 });
 
@@ -142,6 +162,7 @@ test('degenerate cases are rules with an epsilon: a target on the root, and a st
   // a start pose whose two first joints sit on one point: that part takes its parent's way (here the parent's angle)
   const flat = fabrik({ points: [[0, 0], [0, 0], [0, 10]], lengths: [10, 10], target: [100, 0], parentAngle: 0 });
   assert.equal(flat.passes, 0);
+  assert.equal(flat.by, 'straight');
   assert.ok(dist(flat.points[2], [20, 0]) < 1e-12);
   // a target 1e-12 px off the root reads as on it: the same answer as exactly on it, not one that hangs on rounding
   const near = fabrik({ points: [[0, 0], [0, -5], [5, -5]], target: [1e-12, 0] });
@@ -205,7 +226,7 @@ test('refusals name the field and the fix (§10: chain length bounds, NaN, huge 
   refused({ ...ok, limits: [null, () => 0] }, /not a function/);
   refused({ ...ok, parentAngle: NaN }, /parentAngle .* not NaN/);
   refused({ ...ok, parentAngle: 2e6 }, /parentAngle/);
-  for (const passes of [0, 17, 1.5, '3']) refused({ ...ok, passes }, /passes is the most passes .* from 1 to 16/);
+  for (const passes of [0, 65, 1.5, '3']) refused({ ...ok, passes }, /passes is the most passes .* from 1 to 64/);
   refused({ ...ok, target: 'x'.repeat(100) }, /not "x{40}…"/);
   let ran = false;
   const sly = { points: ok.points, get target() { ran = true; return [1, 1]; } };

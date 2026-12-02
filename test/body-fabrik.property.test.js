@@ -1,6 +1,7 @@
-// FABRIK (src/body/fabrik.js) by property, on any chain fast-check makes: lengths kept after every pass, every limited
-// angle in its window, the miss told truthfully, the same answer twice, an unreachable target met by a straight chain,
-// and (measured, no limits) the miss never growing from one pass to the next. docs/design/2026-11-bodies.md §3, §9 1B.
+// FABRIK (src/body/fabrik.js) by property, on any chain fast-check makes. The law: with no limits every reachable target
+// is reached (by the passes, or the finish they leave); with limits, either reached or `reached: false` with `miss` the true
+// distance from the end to the target. Also: lengths kept after every pass, every limited angle in its window, the same
+// answer twice, a target past either edge of reach met by that edge's pose. docs/design/2026-11-bodies.md §3, §9 1B.
 // FC_RUNS=20000 npm test runs a deep sweep.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ const chain = fc.integer({ min: 2, max: 16 }).chain((n) => fc.record({
   start: fc.array(angle, { minLength: n, maxLength: n }),
   goal: fc.array(angle, { minLength: n, maxLength: n }),
   limits: fc.array(window, { minLength: n, maxLength: n }),
-  passes: fc.integer({ min: 1, max: 16 }),
+  passes: fc.integer({ min: 1, max: 64 }),
   far: fc.double({ min: 1.001, max: 50, noNaN: true }),
 }));
 const lengthsHeld = (points, lengths) => lengths.every((l, i) => Math.abs(dist(points[i], points[i + 1]) - l) <= 1e-9 * l);
@@ -73,7 +74,8 @@ test('property: with limits, every part\'s angle (read back from the points) is 
     });
     assert.equal(r.miss, dist(r.points.at(-1), target));
     assert.equal(r.reached, r.miss < 0.1);
-    assert.ok(r.reached || r.passes === 16, 'it stops early only on reaching');
+    assert.ok(r.reached || r.passes === 64, 'it stops early only on reaching');
+    assert.ok(c.limits.every((w) => w === null) || r.by === 'passes', 'a chain with a limit is never finished nor laid on an edge');
     assert.ok(r.bound.every((i, k) => Number.isInteger(i) && c.limits[i] && (k === 0 || i > r.bound[k - 1])), 'bound names limited parts, in order');
   }), runs());
 });
@@ -93,6 +95,7 @@ test('property: a target past the chain\'s reach (no limits) lays the chain stra
     const total = c.lengths.reduce((s, l) => s + l, 0), target = [c.root[0] + c.far * total * Math.cos(way), c.root[1] + c.far * total * Math.sin(way)];
     const r = fabrik({ points: place(c.root, c.parentAngle, c.lengths, c.start), lengths: c.lengths, target, parentAngle: c.parentAngle });
     assert.equal(r.passes, 0);
+    assert.equal(r.by, 'straight');
     const u = [(target[0] - c.root[0]) / dist(c.root, target), (target[1] - c.root[1]) / dist(c.root, target)];
     let along = 0;
     r.points.forEach((q, i) => {
@@ -104,14 +107,29 @@ test('property: a target past the chain\'s reach (no limits) lays the chain stra
   }), runs());
 });
 
-test('property (measured, no limits): a reachable target\'s miss never grows from one pass to the next', () => {
-  fc.assert(fc.property(chain, (c) => {
-    let before = Infinity;
-    for (let k = 1; k <= c.passes; k++) {
-      const r = solve(c, { passes: k });
-      assert.ok(r.miss <= before + 1e-9 * c.lengths.reduce((s, l) => s + l, 0), `pass ${k}: ${r.miss} after ${before}`);
-      before = r.miss;
-      if (r.passes < k) break;
-    }
-  }), runs(0.2));
+test('property, the law with no limits: every reachable target is reached within the cap, the miss its true distance', () => {
+  fc.assert(fc.property(chain, fc.boolean(), (c, capped) => {
+    const target = place(c.root, c.parentAngle, c.lengths, c.goal).at(-1);
+    const r = fabrik({ points: place(c.root, c.parentAngle, c.lengths, c.start), lengths: c.lengths, target, parentAngle: c.parentAngle, ...(capped ? { passes: c.passes } : {}) });
+    assert.ok(r.reached, `missed by ${r.miss} (${r.by}, ${r.passes} passes)`);
+    assert.equal(r.miss, dist(r.points.at(-1), target));
+    assert.ok(r.passes <= (capped ? c.passes : 64));
+    assert.ok(['passes', 'finish', 'straight', 'fold'].includes(r.by));
+    assert.ok(lengthsHeld(r.points, c.lengths));
+  }), runs());
+});
+
+test('property: a target nearer than the fold (one part longer than the rest together) gets the fold\'s pose, the closest the end can come', () => {
+  fc.assert(fc.property(chain, angle, fc.double({ min: 0, max: 0.999, noNaN: true }), (c, way, share) => {
+    const lengths = [...c.lengths];
+    lengths[0] = lengths.slice(1).reduce((s, l) => s + l, 0) + 1 + lengths[0];
+    const fold = 2 * lengths[0] - lengths.reduce((s, l) => s + l, 0), reach = share * fold;
+    const target = [c.root[0] + reach * Math.cos(way), c.root[1] + reach * Math.sin(way)];
+    if (reach <= 1e-6 * fold) return;
+    const r = fabrik({ points: place(c.root, c.parentAngle, lengths, c.start), lengths, target, parentAngle: c.parentAngle });
+    assert.equal(r.by, 'fold');
+    assert.equal(r.passes, 0);
+    assert.ok(Math.abs(r.miss - (fold - reach)) <= 1e-9 * lengths[0], `${r.miss} for ${fold - reach}`);
+    assert.ok(lengthsHeld(r.points, lengths));
+  }), runs(0.5));
 });

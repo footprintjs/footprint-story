@@ -20,7 +20,7 @@ export interface FabrikChain {
   limits?: readonly (FabrikWindow | null)[];
   /** The world angle, radians, of the part the chain hangs from (0: along +x). */
   parentAngle?: number;
-  /** The most passes, 1 to 16 (16). */
+  /** The most passes, 1 to 64 (64). */
   passes?: number;
 }
 
@@ -33,11 +33,13 @@ export interface FabrikResult {
   readonly reached: boolean;
   /** How far the end stayed from the target, px. */
   readonly miss: number;
-  /** The passes run: 0 for a target out of reach with no limits (the chain laid straight toward it). */
+  /** The passes run: 0 for a target at or past an edge of reach with no limits. */
   readonly passes: number;
+  /** What made the answer: the passes; the finish (no limits, the passes left it short); or an edge of reach's pose. */
+  readonly by: 'passes' | 'finish' | 'straight' | 'fold';
   /** The parts (by index) whose window held them in the last pass, in order. */
   readonly bound: readonly number[];
 }
 
-/** Solve a chain for its target. Refuses (an Error starting `body: fabrik's`) what §10 of the bodies design bounds. */
+/** Solve a chain for its target. With no limits a reachable target is always reached; with limits `miss` says how far. Refuses (an Error starting `body: fabrik's`) what §10 of the bodies design bounds. */
 export function fabrik(chain: FabrikChain): FabrikResult;
