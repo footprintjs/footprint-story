@@ -52,6 +52,9 @@ test('done: an out-of-reach reach says "walk closer first", and walking there br
   assert.ok(!nearer.findings.some((x) => x.critic === 'reach-range'));
   // the spine leaned for it first (past LEAN_FROM of the arm's reach), and the basis says how far the hand stayed short
   assert.equal(r['duration-0'].lean, true); assert.ok(r['duration-0'].miss > REACH_RANGE_MOST && r['duration-0'].passes > 0);
+  // a hand held at its reach stops and starts: the jerk critic, read on the hand, says so with a body's fix
+  const jerk = r.findings.find((x) => x.critic === 'jerk');
+  assert.ok(jerk); assert.equal(jerk.fix, 'to: a place in reach, so the hand goes in one push (the reach-range or joint-limit finding names one)');
   // straight above the shoulder, no walk helps: only a nearer place is the fix
   const up = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [400, 0] }], { bodies }).findings.find((x) => x.critic === 'reach-range');
   assert.match(up.message, /above where the arm can reach/); assert.match(up.fix, /^reach nearer: to: \[/);
@@ -166,8 +169,25 @@ test('checkMove reads a critic on the point its model names: the hand, not the c
   assert.deepEqual(Object.keys(c.measures), ['reach-range', 'joint-limit', 'jerk', 'arc']);
   assert.ok(c.measures.arc < 1e-9, 'a straight hand: the arc read the hand');
   assert.deepEqual(c.findings.map((f) => f.critic), ['arc']);
-  assert.match(c.findings[0].fix, /bend: 0\.06/);
+  assert.equal(c.findings[0].fix, "bow it: model: {name: 'ik-reach', bend: 0.06}", 'the fix names the body\'s own model');
   // a plan that names no such point is refused, not measured on the wrong thing
   const broken = { ...m, plan: { ...m.plan, points: {} } };
   refused(() => checkMove(broken), /the critic "reach-range" reads the point "hand", which the plan does not name/);
+});
+
+test("a tool's own limb model is handed the body and its start pose, and its checks may name a point", () => {
+  let seen;
+  const own = { family: 'limb', name: 'reel:stiff', options: [], checks: [{ critic: 'arc', point: 'hand' }, 'joint-limit'],
+    plan(intent, context) { seen = context; const r = context.body; return { seconds: 0.5, end: context.start, start: context.start, rig: r, points: { hand: 'forearm-n' }, body: r.name, driver: { seconds: 0.5 } }; },
+    sample(plan, t) { return { x: t, y: 0, points: Array.from({ length: 17 }, (_, i) => [i + t * 100, 0]), clamp: 0, bound: 0, clampPart: -1 }; } };
+  const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [470, 380], model: 'reel:stiff' }, { do: 'point', body: 'ana', toward: [0, 0] }], { bodies, models: [own] });
+  assert.equal(seen.body, ana); assert.deepEqual(seen.start, restPose(ana, { root: [400, 600 - 185.5] }));
+  assert.deepEqual(r.plans[1].plan.start, r.plans[0].plan.end);
+  assert.equal(r.chose, 'own'); assert.deepEqual(r.findings.filter((f) => f.intent === 0).map((f) => f.critic), ['arc'], 'the arc read the hand, which this model moves straight');
+  // a check written wrong is refused, naming the model and the shape
+  refused(() => planIntents([], { models: [{ ...own, checks: [{ critic: 'arc' }] }] }), /models\[0\] \(reel:stiff\)'s checks\[0\] is a critic's name, or \{critic, point\}/);
+  refused(() => planIntents([], { models: [{ ...own, checks: [{ critic: 'nope', point: 'hand' }] }] }), /names the check "nope", which is no critic/);
+  // a body's model must give the pose it ends in, or the body's next move could not start from it
+  const endless = { ...own, name: 'reel:endless', plan: (i, c) => ({ seconds: 0.5, rig: c.body, points: { hand: 'forearm-n' } }) };
+  refused(() => planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [1, 1], model: 'reel:endless' }], { bodies, models: [endless] }), /the model "reel:endless" moves body "ana" and its plan gives no end pose \(plan.end\)/);
 });
