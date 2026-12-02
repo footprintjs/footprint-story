@@ -82,9 +82,11 @@ test('a target in reach in front of the shoulder is met at the end: the miss und
   }), { numRuns: Math.ceil(RUNS / 3) });
 });
 
-/** Each fix a finding offers, as a change to the entry: from, to, toward, hand, or wrappers left out. */
+/** Each fix a finding offers, as a change to the entry: a walk before it (0.41.0), from, to, toward, hand, or wrappers left out. */
 function fixesIn(text) {
   return text.split('; or ').flatMap((part) => {
+    const walk = part.match(/\{do: 'walk', body: '([a-z-]+)', to: \[(-?\d+), (-?\d+)\]\} before it$/);
+    if (walk) return [{ walk: { do: 'walk', body: walk[1], to: [Number(walk[2]), Number(walk[3])] } }];
     const xy = (k) => { const m = part.match(new RegExp(`${k}: \\[(-?\\d+), (-?\\d+)\\]`)); return m ? [Number(m[1]), Number(m[2])] : null; };
     if (xy('from')) return [{ from: xy('from') }];
     if (xy('toward')) return [{ toward: xy('toward') }];
@@ -105,10 +107,12 @@ test('every fix a finding offers clears that finding when applied — or the fin
       const fixes = fixesIn(f.fix);
       if (!fixes.length) { assert.match(f.fix, /^no reach from here works: /); continue; }
       for (const fix of fixes) {
-        const { leaveOut, ...change } = fix, applied = { ...intent, ...change };
+        const { leaveOut, walk, ...change } = fix, applied = { ...intent, ...change };
         if (leaveOut) applied.wrap = (intent.wrap ?? []).filter((w) => !leaveOut.includes(w.wrapper));
-        const again = planIntents([applied], { bodies });
-        assert.ok(!again.findings.some((x) => x.critic === f.critic && x.level === 'warn'), `${f.critic}: "${f.fix}" applied as ${JSON.stringify(fix)} to ${JSON.stringify(intent)} still finds ${JSON.stringify(again.findings.filter((x) => x.critic === f.critic))}`);
+        // a walk first: the body walks from where it stood, and the entry moves on from where the walk ends
+        const { from, ...after } = applied, list = walk ? [{ ...walk, from }, after] : [applied], at = list.length - 1;
+        const again = planIntents(list, { bodies });
+        assert.ok(!again.findings.some((x) => x.intent === at && x.critic === f.critic && x.level === 'warn'), `${f.critic}: "${f.fix}" applied as ${JSON.stringify(fix)} to ${JSON.stringify(intent)} still finds ${JSON.stringify(again.findings.filter((x) => x.critic === f.critic))}`);
         tried += 1;
       }
     }
