@@ -27,7 +27,9 @@
  *   checks [{measures, bases, findings}]  (checkMove's)                                                  check
  *   findings [{intent, who, model, critic, level, message, fix}]  (every intent's, in order)             findings
  * and per intent i (keys.js): model-<i> {model, family, by, rule, own} (choose), duration-<i> {seconds, …the basis}
- * (wrap), findings-<i> [{critic, level, fix}] (findings).
+ * (wrap), findings-<i> [{critic, level, fix}] (findings); for a body's move also strategy-<i> {strategy, rule, over?,
+ * side?, stepTo?} and, for a walk or a corrective step, contacts-<i> {footsteps, first, last, lead, stance, double,
+ * stepSeconds, seconds} (choose's plan).
  */
 import { refuse, shown, stored, isRecord } from '../read.js';
 import { OWN_NAME } from '../names.js';
@@ -40,6 +42,7 @@ import { WRAPPER_FNS } from '../models/wrap.js';
 import { checkMove } from '../critics/check.js';
 import { readBodies, bodyOf, bodyFamilyOf, USUAL_BODY_MODELS } from '../body/bodies.js';
 import { wrapBody, isBodyMove } from '../body/wrapBody.js';
+import { STANCE_SHARE, DOUBLE_SHARE } from '../../body/steps.js';
 
 /** The keys the read step writes: the steps' first state. */
 export const HUMAN_INPUT = Object.freeze(['intents', 'wraps', 'frame']);
@@ -77,17 +80,32 @@ function choose({ intents }, tools) {
  * body's move before ended in (`start`), the first stands at its `from`.
  */
 function plan({ intents, choices, frame }, tools) {
-  const ends = new Map();
-  return { plans: Object.freeze(intents.map((intent, i) => {
+  const ends = new Map(), each = {};
+  const plans = Object.freeze(intents.map((intent, i) => {
     const body = choices[i]?.body, start = body !== undefined ? ends.get(body) : undefined;
     const move = planMove(intent, { ...settingsOf(tools), ...(frame ? { frame } : {}), ...(start ? { start } : {}) });
     if (move.model !== choices[i]?.model) refuse(`${move.who}: the choice was ${shown(choices[i]?.model)} and the plan was made by "${move.model}" — the choice and the plan read apart`);
     if (body !== undefined) {
       if (!isRecord(move.plan.end)) refuse(`${move.who}: the model "${move.model}" moves body "${body}" and its plan gives no end pose (plan.end), so the body's next move cannot start from it`);
       ends.set(body, move.plan.end);
+      // the decider's strategy for a body's move, and a walk's footsteps (docs/design/2026-11-bodies.md §8, §11.3)
+      if (move.strategy) each[intentKey('strategy', i)] = move.strategy;
+      if (Array.isArray(move.plan.contacts)) each[intentKey('contacts', i)] = contactsOf(move.plan);
     }
     return move;
-  })) };
+  }));
+  return { plans, ...each };
+}
+
+/**
+ * A walk's footsteps as its own key holds them (§8): how many, the first and the last, how long a foot is down, the
+ * double support and the walk's seconds — flat and short, so a record shows it whole; the whole list is the plan's
+ * `contacts` (in `plans`, at most MOST_STEPS footsteps).
+ */
+function contactsOf(p) {
+  const steps = p.kind === 'corrective-step' ? p.step.steps : p.steps, list = p.contacts.slice(2), T = steps.stepSeconds;
+  return Object.freeze({ footsteps: list.length, first: Object.freeze([...list[0].place]), last: Object.freeze([...list[list.length - 1].place]), lead: steps.lead,
+    stance: 2 * STANCE_SHARE * T, double: 2 * DOUBLE_SHARE * T, stepSeconds: T, seconds: steps.seconds, ...(steps.travel === -1 ? { back: true } : {}) });
 }
 
 // ---- wrap, sample, check, findings -----------------------------------------------------------------------------------
@@ -130,7 +148,7 @@ function findings({ choices, checks }) {
 
 const part = (name, reads, writes, run, each = []) => Object.freeze({ name, reads: Object.freeze(reads), writes: Object.freeze(writes), each: Object.freeze(each), run });
 const step = (name, about, reads, writes, run, each = []) => Object.freeze({ ...part(name, reads, writes, run, each), about });
-const planPart = part('plan', ['intents', 'choices', 'frame'], ['plans'], plan);
+const planPart = part('plan', ['intents', 'choices', 'frame'], ['plans'], plan, ['strategy', 'contacts']);
 
 /** A step that chooses: its choice and reason (`decides`, written under `key` and `why`), then the branch it chose — each
  *  handed only what it reads, as the chart's decider and branch stages are. `run` does both, as the chart does. */

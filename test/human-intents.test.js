@@ -160,10 +160,10 @@ test('each step reads only the keys it names: handed only those, it gives what t
 });
 
 test('per-intent keys: named <what>-<i>, a key the record reader takes by its own name; each step names the prefixes it writes', () => {
-  assert.deepEqual(PER_INTENT, { model: 'choose', duration: 'wrap', findings: 'findings' });
+  assert.deepEqual(PER_INTENT, { model: 'choose', strategy: 'choose', contacts: 'choose', duration: 'wrap', findings: 'findings' });
   assert.equal(intentKey('duration', 12), 'duration-12');
-  for (const bad of [['plan', 0], ['duration', -1], ['duration', 1.5], ['duration', '3']]) assert.throws(() => intentKey(...bad), /intentKey takes model, duration, findings and an intent's place/);
-  assert.deepEqual(HUMAN_STEPS.map((s) => [s.name, s.each]), [['read', []], ['choose', ['model']], ['wrap', ['duration']], ['sample', []], ['check', []], ['findings', ['findings']]]);
+  for (const bad of [['plan', 0], ['duration', -1], ['duration', 1.5], ['duration', '3']]) assert.throws(() => intentKey(...bad), /intentKey takes model, strategy, contacts, duration, findings and an intent's place/);
+  assert.deepEqual(HUMAN_STEPS.map((s) => [s.name, s.each]), [['read', []], ['choose', ['model', 'strategy', 'contacts']], ['wrap', ['duration']], ['sample', []], ['check', []], ['findings', ['findings']]]);
   for (const [what, by] of Object.entries(PER_INTENT)) assert.ok(HUMAN_STEPS.find((s) => s.name === by).each.includes(what));
   const r = planIntents([HAND]);
   assert.deepEqual(Object.keys(r).filter((k) => /-/.test(k)), ['model-0', 'duration-0', 'findings-0']);
