@@ -46,6 +46,7 @@ export const CHOREOGRAPHY = Object.freeze({
   bendTurn: n(Math.acos(0.99) * 180 / Math.PI, 'degrees', 'ours: the turn under which fs isometric/hairpins.js reads two stretches as one way (cosine 0.99, about 8.1°)', 'a run of turns that turns at least this much in all is a bend'),
   bendGap: n(40, 'world px', 'ours: longer than a rounded corner\'s stretches (a 90° corner of radius 100 px drawn in 4 stretches has 39 px ones)', 'a straight stretch longer than this ends a run of turns: the corners either side are two bends'),
   plugReach: n(1, 'px', 'ours: a route\'s end inside its plug\'s drawn box, give or take a pixel of rounding', 'how near a route\'s end a plug\'s box must reach'),
+  mostPairs: n(1000000, 'comparisons', 'ours: about a second of box comparisons on a laptop, once per critic per check — a check is part of a build and must end; a record that needs more lays thousands of marks over each other, and its first findings already name the fault', 'the most box or segment comparisons one pairwise critic makes in a check; past it the critic stops and a note says how far it got'),
   mostFindings: n(100, 'findings', 'ours: a list a person reads — past it, the first are fixed and the check run again', 'the most findings one critic lists; one closing finding says how many more it found, and their fixes are not worked out'),
   mostFrames: n(216000, 'frames', 'ours: a bound — two hours at 30 samples a second', 'the most frames a drawn record holds'),
   mostMarks: n(4096, 'marks', 'ours: a bound', 'the most marks one frame holds'),

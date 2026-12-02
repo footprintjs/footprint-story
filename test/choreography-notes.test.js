@@ -22,7 +22,10 @@ test('keyword-hold: a showing cut by the record\'s start, beside one that is jud
 
 test('quiet-stage: a record that ends before the mover settles says a change after its end is not seen', () => {
   const r = check('quiet-stage', { drawn: film({ from: 9, to: 11.1 }, (t) => [hero(t)]) });
-  assert.deepEqual(r.findings.map((f) => [f.level, said(f)]), [['note', 'the record ends at 11.1 s, before "hero" settles (11.15 s): a change after its end is not seen · fix: check a record that runs to 11.15 s or later']]);
+  // the record's end and the settle are compared, so both are said to a hundredth
+  assert.deepEqual(r.findings.map((f) => [f.level, said(f)]), [['note', 'the record ends at 11.10 s, before "hero" settles (11.15 s): a change after its end is not seen · fix: check a record that runs to 11.15 s or later']]);
+  const at1105 = check('quiet-stage', { drawn: film({ from: 9, to: 11.05, rate: 20 }, (t) => [hero(t)]) });
+  assert.equal(at1105.findings[0].message, 'the record ends at 11.05 s, before "hero" settles (11.15 s): a change after its end is not seen');
   assert.deepEqual(check('quiet-stage', { drawn: film({ from: 9, to: 11.2 }, (t) => [hero(t)]) }).findings, [], 'a record that runs past the settle has nothing to say');
 });
 
@@ -43,4 +46,15 @@ test('rests: a stillness cut by the record\'s end short of its limit is a note �
   const ends = (stillFrom) => film({ from: 10, to: 12 }, (t) => [mark('hero', 'hero', [100 + 30 * Math.min(t, stillFrom), 400, 240 + 30 * Math.min(t, stillFrom), 500])]);
   assert.deepEqual(check('rests', { drawn: ends(11.7) }).findings.map((f) => [f.level, said(f)]), [['note', 'the record ends on a still screen (0.3 s from 11.7 s): how long it rests is not known (at most 0.5 s) · fix: check a record that runs past the stillness']]);
   assert.deepEqual(check('rests', { drawn: ends(11) }).findings.map((f) => f.level), ['warn']);
+});
+
+test('quiet-stage: a record that starts with the hero already travelling says a change before its start is not seen — the twin of the end note (the reviewer\'s probe: from 10.5 s)', () => {
+  const r = check('quiet-stage', { drawn: film({ from: 10.5, to: 12 }, (t) => [hero(t), mark('d1', 'device', [800, 200, 900, 300], { sig: t > 10.7 && t < 10.8 ? 'lit' : 'dark' })]) });
+  assert.deepEqual(r.findings.map((f) => [f.level, f.message]), [
+    ['warn', '"d1" changes while "hero" travels (10.5–11.0 s, settled 11.15 s)'],
+    ['note', 'the record starts at 10.50 s with "hero" already travelling: a change before its start is not seen']]);
+  assert.equal(r.findings[1].fix, 'check a record that starts before "hero" leaves');
+  // started and ended inside one flight: one note says both
+  const both = check('quiet-stage', { drawn: film({ from: 10.5, to: 10.9 }, (t) => [hero(t)]) });
+  assert.deepEqual(both.findings.map(said), ['the record starts at 10.50 s with "hero" already travelling: a change before its start is not seen; the record ends at 10.90 s, before "hero" settles (11.05 s at the earliest: it is still moving at the record\'s end): a change after its end is not seen · fix: check a record that starts before "hero" leaves and runs until "hero" has settled']);
 });

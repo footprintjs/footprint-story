@@ -45,7 +45,7 @@ test('a thousand pieces moving at once: quiet-stage lists 100 findings and one c
   const drawn = Array.from({ length: 41 }, (_, k) => { const t = 10 + k / 30, x = Math.min(1, Math.max(0, (t - 10.2) / 0.5)) * 100; return frame(Array.from({ length: 1000 }, (_, i) => mark(`p${i}`, 'piece', [i + x, i, i + x + 10, i + 10])), t); });
   const r = checkChoreography({ drawn }), quiet = r.findings.filter((f) => f.critic === 'quiet-stage');
   assert.equal(quiet.length, CHOREOGRAPHY.mostFindings.value + 1);
-  assert.deepEqual(quiet.at(-1), { critic: 'quiet-stage', who: null, level: 'warn', message: '998900 more quiet-stage findings not listed (the first 100 are)', fix: 'fix the listed ones and check again; the fixes of the rest are not worked out' });
+  assert.deepEqual(quiet.at(-1), { critic: 'quiet-stage', who: null, level: 'warn', message: '998900 more quiet-stage warnings not listed (the first 100 are)', fix: 'fix the listed ones and check again; the fixes of the rest are not worked out' });
   // the measures keep each flight's summary and the listed changes, never the 998,900 others
   assert.ok(r.measures['quiet-stage'].length <= 1000 + CHOREOGRAPHY.mostFindings.value + 1);
   assert.equal(r.measures['quiet-stage'].filter((m) => m.basis.change === null).reduce((sum, m) => sum + m.basis.changes, 0), 999000, 'every flight counts its own changes exactly');
@@ -55,7 +55,7 @@ test('a critic with no list of its own is capped by the check: 300 parts brighte
   const marks = [mark('route-1', 'route', [0, 0, 600, 4], { alpha: 0.1 }), ...Array.from({ length: 300 }, (_, i) => mark(`plug-${i}`, 'part', [2 * i, 0, 2 * i + 2, 4], { owner: 'route-1', alpha: 0.9 }))];
   const owner = checkChoreography({ drawn: [frame(marks)] }).findings.filter((f) => f.critic === 'owner-alpha');
   assert.equal(owner.length, 101);
-  assert.equal(owner.at(-1).message, '200 more owner-alpha findings not listed (the first 100 are)');
+  assert.equal(owner.at(-1).message, '200 more owner-alpha warnings not listed (the first 100 are)');
 });
 
 test('labels stacked 2 px apart — the reviewer\'s probe, 512 marks on two identical frames — list 100 findings and count the rest exactly', () => {
@@ -66,5 +66,5 @@ test('labels stacked 2 px apart — the reviewer\'s probe, 512 marks on two iden
   const pairs = Array.from({ length: 512 }, (_, i) => Math.min(17, 511 - i)).reduce((a, b) => a + b, 0), past = 512 - 286;
   assert.equal(pairs, 8551);
   assert.equal(found.length, 101);
-  assert.equal(found.at(-1).message, `${pairs + past - 100} more labels-clear findings not listed (the first 100 are)`);
+  assert.equal(found.at(-1).message, `${pairs + past - 100} more labels-clear warnings not listed (the first 100 are)`);
 });

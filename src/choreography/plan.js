@@ -44,7 +44,9 @@ const READERS = {
   reactions: (v, w) => list(v, w, (x, at) => { const r = entry(x, ['of', 'mark', 'because'], ['of', 'mark', 'because'], at); return { of: readName(r.of, `${at}.of`), mark: readName(r.mark, `${at}.mark`), because: readWords(r.because, `${at}.because`) }; }),
   groups: (v, w) => {
     if (typeof v !== 'string') refuse(`${w} is written as an order is, '(a b) (c d)': pieces in one pair of brackets move as one — not ${shown(v)}`);
-    const groups = readTurns(v, { where: `choreography: ${w}` }).filter((t) => t.names.length > 1).map((t) => t.names);
+    let turns;
+    try { turns = readTurns(v, { where: w }); } catch (e) { refuse(e instanceof Error ? e.message : String(e)); }   // the turns reader's words, as this door's refusal
+    const groups = turns.filter((t) => t.names.length > 1).map((t) => t.names);
     const seen = new Set();
     for (const g of groups) for (const name of g) { if (seen.has(name)) refuse(`${w}: "${name}" is in two groups — a piece moves with one group`); seen.add(name); }
     return Object.freeze(groups.map((g) => Object.freeze([...g])));

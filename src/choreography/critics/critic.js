@@ -33,8 +33,8 @@ export function defineCritic({ name, limit, idle, idleFor = undefined, measure, 
  * The findings a critic keeps whole, at most CHOREOGRAPHY.mostFindings, each the worst seen of its key; past them only
  * counted (`more`), so a frame of thousands of faults neither builds thousands of entries nor works out their fixes.
  * `offer(key, make)`: `make(was)` builds the entry (`was` the one kept, or null) and `worse(a, b)` says a beats b.
- * `closing()` is the entry that says how many more were found: {who: null, value: n, basis: {unlisted: n}} (steps.js
- * turns it into the closing finding), or nothing when none were.
+ * `closing(level)` is the entry that says how many more were found: {who: null, value: n, basis: {unlisted: n, level}}
+ * (steps.js counts it with the closing finding's others of that level), or nothing when none were.
  */
 export function keeper(worse, most = CHOREOGRAPHY.mostFindings.value) {
   const kept = new Map(), more = new Set();
@@ -48,7 +48,7 @@ export function keeper(worse, most = CHOREOGRAPHY.mostFindings.value) {
     isKept: (key) => kept.has(key),
     entries: () => [...kept.values()],
     more: () => more.size,
-    closing: () => (more.size ? [{ who: null, value: more.size, basis: { unlisted: more.size } }] : []),
+    closing: (level = 'warn') => (more.size ? [{ who: null, value: more.size, basis: { unlisted: more.size, level } }] : []),
   };
 }
 

@@ -41,7 +41,7 @@ test('readDrawn refuses a ring of 2 and the longest ring a frame can hold, namin
   assert.equal(readDrawn(long)[0].marks.length, most);
   // the critics that follow owners stay with it: a hero at the root of a frame-long chain travels, every part with it
   const moved = (t, dx) => ({ t, view: { z: 1, tx: 0, ty: 0 }, marks: long[0].marks.map((m, i) => ({ ...m, role: i ? 'part' : 'hero', box: [dx, 0, dx + 1, 1] })) });
-  const r = checkChoreography({ drawn: [moved(0, 0), moved(0.1, 30), moved(0.2, 60), moved(0.5, 60)] });
+  const r = checkChoreography({ drawn: [moved(0, 0), moved(0.05, 0), moved(0.1, 30), moved(0.2, 60), moved(0.5, 60)] });
   assert.deepEqual(r.findings.filter((f) => f.critic === 'quiet-stage'), []);
   assert.equal(r.measures['quiet-stage'][0].basis.changes, 0);
 });

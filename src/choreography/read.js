@@ -8,8 +8,15 @@
 /** The furthest a place or a box edge may be from 0, in px. */
 export const FAR = 1e6;
 
-/** A refusal: an Error whose message starts `choreography:` and says what to give. */
-export function refuse(fix) { throw new Error(`choreography: ${fix}`); }
+/**
+ * This door's refusal: an Error of its own class, its message starting `choreography:` and saying what to give. WHY a
+ * class and not the prefix alone: `guarded` must tell this door's refusals from anything a caller's code throws, and a
+ * Proxy's trap can throw an Error with any message it likes — the class it cannot forge from outside.
+ */
+export class ChoreographyRefusal extends Error {
+  constructor(message) { super(message); this.name = 'ChoreographyRefusal'; }
+}
+export function refuse(fix) { throw new ChoreographyRefusal(`choreography: ${fix}`); }
 
 /** A value's own stored field: undefined when it has none; a getter refused (never run). */
 export function stored(o, key, what) {
@@ -90,7 +97,7 @@ export function readPoint(v, what) {
  */
 export function guarded(what, read) {
   try { return read(); } catch (e) {
-    if (e instanceof Error && typeof e.message === 'string' && e.message.startsWith('choreography: ')) throw e;
+    if (e instanceof ChoreographyRefusal) throw e;   // this door's own, by class (a trap can forge a message, not this)
     let said;
     try { said = e instanceof Error ? String(e.message) : String(e); } catch { said = 'a value that cannot be shown'; }
     refuse(`${what} could not be read: reading it threw (${said.length > 120 ? `${said.slice(0, 120)}…` : said}) — give plain data`);

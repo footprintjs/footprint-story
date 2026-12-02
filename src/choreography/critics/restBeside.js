@@ -20,6 +20,7 @@ import { coveredShare, boxArea, boxDiff } from '../boxes.js';
 import { flightsOf, MOVER_ROLES } from '../flights.js';
 import { nearestSide } from '../nearest.js';
 import { boxIndex } from '../index.js';
+import { workBound } from '../work.js';
 import { pct, moment, quoted } from '../words.js';
 
 /** What a resting piece must leave room beside: every drawn thing but routes, parts and the ground. */
@@ -31,6 +32,8 @@ export const restBeside = defineCritic({
   limit: CHOREOGRAPHY.restShows.value,
   idle: 'no hero or piece rests while a stop is drawn',
   measure(read, { count }) {
+    const work = workBound(count), tick = work.tick;
+    let halted = null;
     const { drawn: frames, plan } = read, flights = flightsOf(read), need = CHOREOGRAPHY.restShows.value, safe = safeOf(plan);
     // who is in flight at each frame, laid out once (not every flight searched for every mark of every frame)
     const flying = new Map();
@@ -46,12 +49,14 @@ export const restBeside = defineCritic({
         // each stop's badges, joined once per frame by owner (not searched again for every piece and stop)
         const badgesOf = new Map();
         for (const m of f.marks) if (m.role === 'badge' && m.owner !== null && seen(m)) (badgesOf.get(m.owner) ?? badgesOf.set(m.owner, []).get(m.owner)).push(m);
-        scenes.set(f, { stops, badgesOf, stopIndex: boxIndex(stops, (m) => m.box, count), roomIndex: boxIndex(room, (m) => m.box, count) });
+        scenes.set(f, { stops, badgesOf, stopIndex: boxIndex(stops, (m) => m.box, tick), roomIndex: boxIndex(room, (m) => m.box, tick) });
       }
       return scenes.get(f);
     };
     let judged = 0;
     for (const [k, f] of frames.entries()) {
+      // past the work bound, stop before the next frame and say how far it got (work.js)
+      if (work.spent()) { halted = work.stopped({ judged: `frames 0 to ${k - 1} of ${frames.length} judged (to ${f.t.toFixed(2)} s)`, unjudged: `the frames from ${f.t.toFixed(2)} s on`, fix: 'check fewer frames at once (sample the record more sparsely), or fewer pieces over stops' }); break; }
       const resting = f.marks.filter((m) => MOVER_ROLES.includes(m.role) && seen(m) && !inFlight(m.id, k));
       if (!resting.length || !f.marks.some((m) => m.role === 'stop' && seen(m))) continue;
       judged += 1;
@@ -70,23 +75,24 @@ export const restBeside = defineCritic({
         }
       }
     }
-    if (!judged) return null;
+    if (!judged) return halted ? [halted] : null;
     // the fix is worked out once per kept finding, at the frame where it covers most (nearest.js, from the edges)
     const found = faults.entries().map(({ f, piece, stop, badges, ...entry }) => {
+      if (work.spent()) return { ...entry, basis: { ...entry.basis, moves: false, side: null, by: null, unworked: true } };
       const { roomIndex } = scene(f), allowed = (b) => (1 - need + 1e-9) * boxArea(b.box);
       const index = { meeting: (box) => roomIndex.meeting(box).filter((m) => m !== piece && m !== stop && !badges.includes(m) && m.owner !== piece.id).map((m) => m.box) };
       const keep = [stop, ...badges].map((b) => ({ box: b.box, most: allowed(b) }));
-      return { ...entry, basis: { ...entry.basis, moves: moved.has(number(piece.id) * PAIR + number(stop.id)), ...(nearestSide(piece.box, { keep, index }, safe, count) ?? { side: null, by: null }) } };
+      return { ...entry, basis: { ...entry.basis, moves: moved.has(number(piece.id) * PAIR + number(stop.id)), ...(nearestSide(piece.box, { keep, index }, safe, tick) ?? { side: null, by: null }) } };
     });
     const passed = clear.entries().filter((e) => !faults.has(number(e.who) * PAIR + number(e.basis.stop))).map(({ f, piece, stop, badges, ...entry }) => entry);
-    const out = [...found, ...faults.closing(), ...passed, ...(clear.more() ? [{ who: null, value: 1, basis: { stop: null, clearUnlisted: clear.more() } }] : [])];
+    const out = [...found, ...faults.closing(), ...passed, ...(clear.more() ? [{ who: null, value: 1, basis: { stop: null, clearUnlisted: clear.more() } }] : []), ...(halted ? [halted] : [])];
     return out.length ? out : [{ who: null, value: 1, basis: { stop: null, frames: judged } }];   // pieces rested, none over a stop
   },
   finding(value, who, basis) {
     if (who === null || !(value < CHOREOGRAPHY.restShows.value - 1e-9)) return null;
     const needs = pct(CHOREOGRAPHY.restShows.value);
     const shows = basis.badgeShows === null ? `the stop shows ${pct(basis.stopShows)} % (needs ${needs} %)` : `the stop shows ${pct(basis.stopShows)} % and its badge ${pct(basis.badgeShows)} % (each needs ${needs} %)`;
-    const fix = basis.side ? `rest it ${basis.by} px ${SAY[basis.side]}, the nearest side with room${basis.moves ? ` where it covers most (${moment(basis.at)} s) — it moves, so check again` : ''} (rest: "beside")` : 'no side has room inside the safe area: rest it at another stop, or make the piece smaller (rest: "beside")';
+    const fix = basis.unworked ? 'rest it beside the stop (the nearest side with room was not worked out: the critic reached its work bound) (rest: "beside")' : basis.side ? `rest it ${basis.by} px ${SAY[basis.side]}, the nearest side with room${basis.moves ? ` where it covers most (${moment(basis.at)} s) — it moves, so check again` : ''} (rest: "beside")` : 'no side has room inside the safe area: rest it at another stop, or make the piece smaller (rest: "beside")';
     return warn(`${quoted(who)} rests on stop ${quoted(basis.stop)}: ${shows}`, fix);
   },
 });

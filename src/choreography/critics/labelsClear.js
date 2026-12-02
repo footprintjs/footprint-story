@@ -21,6 +21,7 @@ import { defineCritic, keeper, warn, seen, safeOf, namer, PAIR } from './critic.
 import { coveredShare, overlapDepth, grow, pastSafe, boxDiff } from '../boxes.js';
 import { nearestSide } from '../nearest.js';
 import { boxIndex } from '../index.js';
+import { workBound } from '../work.js';
 import { pct, px, moment, quoted } from '../words.js';
 
 const LABELS = Object.freeze(['label', 'keyword']);
@@ -33,6 +34,8 @@ export const labelsClear = defineCritic({
   limit: CHOREOGRAPHY.leastGap.value,
   idle: 'no label or key word is drawn',
   measure({ drawn: frames, plan }, { count }) {
+    const work = workBound(count), tick = work.tick;
+    let halted = null;
     const margin = CHOREOGRAPHY.plateMargin.value, least = CHOREOGRAPHY.labelAlpha.value, safe = safeOf(plan);
     const rides = new Map((plan.keywords ?? []).filter((k) => k.rides !== undefined).map((k) => [k.id, k.rides]));
     const exempt = (label, b) => b.id === rides.get(label.id) && b.role !== 'device';   // a key word over the mark it rides with
@@ -54,11 +57,13 @@ export const labelsClear = defineCritic({
       if (!scenes.has(f)) {
         const blockers = f.marks.filter((b) => b.id !== null && KEEP_CLEAR.includes(b.role) && seen(b));
         const plates = f.marks.filter((l) => l.id !== null && LABELS.includes(l.role) && l.alpha >= least).map((m, i) => ({ m, i, box: grow(m.box, margin) }));
-        scenes.set(f, { blockers, plates, blockerIndex: boxIndex(blockers, (b) => b.box, count), plateIndex: boxIndex(plates, (p) => p.box, count) });
+        scenes.set(f, { blockers, plates, blockerIndex: boxIndex(blockers, (b) => b.box, tick), plateIndex: boxIndex(plates, (p) => p.box, tick) });
       }
       return scenes.get(f);
     };
-    for (const f of frames) {
+    for (const [k, f] of frames.entries()) {
+      // past the work bound, stop before the next frame and say how far it got (work.js)
+      if (work.spent()) { halted = work.stopped({ judged: `frames 0 to ${k - 1} of ${frames.length} judged (to ${f.t.toFixed(2)} s)`, unjudged: `the frames from ${f.t.toFixed(2)} s on`, fix: 'check fewer frames at once (sample the record more sparsely), or fewer labels over each other' }); break; }
       if (f.marks.some((m) => m.id !== null && LABELS.includes(m.role))) labelled += 1;
       const { plates, blockerIndex, plateIndex } = scene(f);
       for (const { m, i, box: plate } of plates) {
@@ -81,18 +86,20 @@ export const labelsClear = defineCritic({
     if (!labelled) return null;
     // the fix is worked out once per kept finding, at the frame where it lies over most (nearest.js, from the edges)
     const found = over.entries().map(({ frame, key, ...entry }) => {
+      if (work.spent()) return { ...entry, basis: { ...entry.basis, moves: false, side: null, by: null, unworked: true } };
       const { blockerIndex, plateIndex } = scene(frame), m = frame.marks.find((x) => x.id === entry.who), plate = grow(m.box, margin);
       // what it must keep clear of, read from the frame's own indexes: every blocker it is not exempt from, every other plate
       const index = { meeting: (box) => [...blockerIndex.meeting(box).filter((b) => !exempt(m, b)).map((b) => b.box), ...plateIndex.meeting(box).filter((p) => p.m !== m).map((p) => p.box)] };
-      return { ...entry, basis: { ...entry.basis, moves: moved.has(key), ...(nearestSide(plate, { index }, safe, count) ?? { side: null, by: null }) } };
+      return { ...entry, basis: { ...entry.basis, moves: moved.has(key), ...(nearestSide(plate, { index }, safe, tick) ?? { side: null, by: null }) } };
     });
-    const all = [...found, ...over.closing(), ...past.entries(), ...past.closing()];
+    const all = [...found, ...over.closing(), ...past.entries(), ...past.closing(), ...(halted ? [halted] : [])];
     // a record whose labels lie over nothing still says it judged them (a label under 0.3 alpha is not yet one: case 13)
     return all.length ? all : [{ who: null, value: 0, basis: { over: null, role: null, frames: labelled } }];
   },
   finding(value, who, basis) {
     if (!(value > CHOREOGRAPHY.leastGap.value) || who === null) return null;
-    const side = !basis.side ? 'no side is clear inside the safe area: make it smaller, or move what it lies over'
+    const side = basis.unworked ? 'move it clear (the nearest clear side was not worked out: the critic reached its work bound)'
+      : !basis.side ? 'no side is clear inside the safe area: make it smaller, or move what it lies over'
       : basis.moves ? `move it ${basis.by} px ${basis.side}, the nearest clear side where it lies over most (${moment(basis.at)} s) — it moves, so check again` : `move it ${basis.by} px ${basis.side}, the nearest clear side`;
     if (basis.over === null) return warn(`label ${quoted(who)} sits ${px(value)} px past the safe area's ${basis.edge} edge`, `move it ${basis.by} px ${basis.side}, inside the safe area`);
     if (LABELS.includes(basis.role)) return warn(`label ${quoted(who)} over label ${quoted(basis.over)}: their plates overlap by ${Math.ceil(value - 1e-9)} px (each keeps ${CHOREOGRAPHY.plateMargin.value} px round it)`, side.replace('move it', `move ${quoted(who)}`));
