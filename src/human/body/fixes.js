@@ -57,7 +57,12 @@ export function fixesFor(plan) {
   const other = plan.hand === 'near' ? 'far' : 'near';
   if (hasArm(rig, other) && tried(rig, start, specOf(plan, { hand: other }))) out.hand = other;
   const wraps = wrapsOf(plan.driver);
-  if (wraps.length && tried(rig, start, specOf(plan, { wraps: [] }))) out.unwrap = wraps.map((w) => w.wrapper);
+  // the fewest wrappers left out: each alone first, then all
+  if (wraps.length) {
+    const one = wraps.findIndex((_, k) => tried(rig, start, specOf(plan, { wraps: wraps.filter((__, j) => j !== k) })));
+    if (one >= 0) out.unwrap = [wraps[one].wrapper];
+    else if (wraps.length > 1 && tried(rig, start, specOf(plan, { wraps: [] }))) out.unwrap = wraps.map((w) => w.wrapper);
+  }
   const goal = plan.aim === 'toward' ? plan.toward : plan.target;
   if (plan.first) {
     // stand so the place is in front, within POINT_REACH of the arm's reach of the shoulder (the shoulder above the root)
