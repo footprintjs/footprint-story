@@ -445,3 +445,7 @@ export const bodyFlags: boolean[] = [bodyReached.stretched, bodyReached.folded];
 export const noBend: RigInput = { name: 'x', parts: [{ name: 'a', parent: null, length: 0, mass: 1 }], chains: [{ name: 'k', parts: ['a', 'b'], solver: 'two-bone' }] };
 // @ts-expect-error a target is a point [x, y]
 twoBone(bodyAna, bodyStanding, 'arm-n', [1, 2, 3]);
+import { fabrik } from 'footprint-story/body';
+import type { FabrikResult } from 'footprint-story/body';
+const bodySpine: FabrikResult = fabrik({ points: [[0, 0], [3, 0], [7, 0]], target: [0, 5], limits: [[-0.5, 0.5], null] });
+export const bodySpineBy: 'passes' | 'finish' | 'straight' | 'fold' = bodySpine.by;

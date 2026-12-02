@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased — bodies, round 1A
+## 0.39.0 — a body as parts: rig, poses, two solvers
 
 - **A new door, `footprint-story/body`: a body as data** (`docs/design/2026-11-bodies.md`, round 1A). Pure, no
   dependencies, runs in a browser; it reaches only `src/body/` and the shared leaves, never `src/human/`
-  (test/doors.test.js pins it). Nothing else changed.
+  (test/doors.test.js pins it).
   - `readRig(rig)`: a rig — a tree of parts, each owning the joint at its start, parents before children — checked and
     frozen, mass shares scaled to sum to 1. Every refusal of the design's §10 is an `Error` starting `body:` naming the
     rig, the part and the fix: 1 to 64 parts, unique names (the human door's name rule), one root, lengths (root ≥ 0,
@@ -28,6 +28,29 @@
   test/doors.test.js allows exactly the human, humanflow and body doors to reach it. Nothing names differently.
 - The design page's §1 forearm example now bends the elbow's way (`limit: [-2.6, 0]`) and §7 counts `humanRig`'s 17
   parts; `src/body/README.md` lists each reading the code took where the design left a choice.
+- **FABRIK, the solver for a chain of 2 to 16 parts** (`src/body/fabrik.js`, its types beside it; on the body door): `fabrik({points, target, lengths?, limits?, parentAngle?, passes?})` gives frozen
+  `{points, angles, reached, miss, passes, by, bound}`. Forward and backward passes (Aristidou & Lasenby 2011), each
+  limited child turned back into its window about its joint in both sweeps (Aristidou, Chrysanthou & Lasenby 2016), in
+  one fixed order, stopping under 0.1 px or at 64 passes (ours). After every pass the root holds, every length is exact
+  (to 1e-9 of itself) and every limited angle is in its window, read by the design's window rule — 1A's
+  `limits.js · inWindow`, one copy for both solvers (an angle already inside its window comes back bit for bit). Each solve starts from the given start pose.
+- **The law, asserted for every random chain:** with no limits a reachable target is always reached. FABRIK settles
+  slowly at the edges of its reach (605 passes for five parts 0.11 px inside full reach, measured), so where the passes
+  leave it short a finish walks the chain from the root, turning a part only when the parts after it could no longer
+  reach the target, the last two by the law of cosines (`by: 'finish'`). A target at or past an edge gets that edge's
+  pose (`'straight'`, or `'fold'` when one part is longer than the rest together). With limits the answer is reached or
+  `reached: false` with `miss` the true distance. Named rules with an epsilon, never a test for zero: a direction under
+  1e-9 of the chain's length keeps its start-pose way; joints and target in one line bend the start 0.1 rad a joint.
+  Refusals per §10 of the design through the body door's one reader (`read.js`): every field a stored value, every own
+  key checked (symbols too), a hole named, `parentAngle: null` refused (left out is 0). A solved point lies within the
+  chain's length of the root; nothing is refused on the way out.
+- **Measured, a note and not the law:** on 50,000 random reachable chains the passes alone reach 96.3% within 16 passes
+  (the design's §3 expected all) and 99.1% within 64; the finish closes the rest (src/body/README.md says how measured).
+- **1A, after the second read:** a part with a `limit` and no `rest` is refused when 0 (the rest left out) is outside
+  its window, naming the fix (`{limit: [0.5, 1]}` was taken, and `restPose` broke its own limit); `mirrorPose` refuses a
+  turn whose mirror is past ±1e6 rad (a pose its own reader would refuse); a getter in a point is named, never run.
+- The design page's §3 and §9 1B now say what FABRIK does: passes to 0.1 px or a 64-pass cap, an exact closed-form
+  finish on an unlimited chain (`by: 'finish'`), the 16-pass rate a measured note.
 
 ## 0.38.1 — spin at a track's end
 

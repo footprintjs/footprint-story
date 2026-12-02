@@ -94,3 +94,6 @@ export function clampPose(rig: RigInput | Rig, pose: Pose): ClampResult;
 export function mirrorPose(rig: RigInput | Rig, pose: Pose): Pose;
 /** A two-bone chain's two angles solved so its point reaches `target`, then the pose clamped. */
 export function twoBone(rig: RigInput | Rig, pose: Pose, chain: string, target: Point): TwoBoneResult;
+
+// FABRIK: a chain of 2 to 16 parts reaching for a point (src/body/fabrik.d.ts)
+export * from './src/body/fabrik.js';
