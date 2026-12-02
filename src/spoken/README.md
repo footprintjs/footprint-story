@@ -27,6 +27,8 @@ shownWords(map, alignedWords);   // the voice's timed words, shown as written: '
 | `shownWords.js` | timed spoken words back to what is shown (union of the words a piece touches, last piece first) |
 | `digits.js` | `numberWords` (to the trillions; digit by digit past fifteen digits) |
 | `normSpeech.js` | how two spellings are COMPARED (NFKC, letters + marks + digits, lower case) |
+| `words.js` | a line's words as the aligner splits them (`wordsOf`, white space) and a line's match key (`matchKey`): the one split the recorded takes and the script checks share (0.43.0, moved from `src/voice/takes.js`) |
+| `unspaced.js` | `UNSPACED`: the scripts written without spaces between words (a leaf, imports nothing), read by the storyboard door's `saysName` and the script checks (0.43.0, moved from `src/storyboard/words.js`) |
 
 Two normalisations, on purpose: `normSpeech` answers "are these the same words?"; the rules' word edge
 (`[^\p{L}\p{N}_]`, no lookbehind for older Safari) answers "where does this word end?" for a substitution.

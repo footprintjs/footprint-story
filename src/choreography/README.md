@@ -1,7 +1,7 @@
 # choreography — who moves, where, when, and what stays still meanwhile
 
-`footprint-story/choreography`. Round 1 of [docs/design/2026-12-choreography.md](../../docs/design/2026-12-choreography.md):
-the critics, over plain data. A tool records what its kit draws — frame by frame, each mark's box, alpha, owner, role
+`footprint-story/choreography`. Rounds 1 and 2 of [docs/design/2026-12-choreography.md](../../docs/design/2026-12-choreography.md):
+the critics, over plain data — round 1 over a film's drawing, round 2 over its script ([below](#round-2--the-script-checks)). A tool records what its kit draws — frame by frame, each mark's box, alpha, owner, role
 and a digest of its drawing (the **drawn record**, design §3) — and hands it here with what the drawing cannot say (the
 plan: who may react, which rests are meant, the routes' ways). Each critic says in words what is wrong and the fix.
 Nothing here draws or touches a canvas; StoryReel fills the record (round 3) and words the findings at their time.
@@ -29,7 +29,8 @@ will be pinned to pass these critics, or say why.
 | `read.js` | reading a caller's values by their own stored fields, refusals in words (this door's own copy, as every door keeps) |
 | `drawn.js` | `readDrawn`: the record checked, refused naming the frame and the field |
 | `owners.js` | chains of owners in linear time: a ring found in one pass, who a mover owns settled once per frame |
-| `plan.js` | the plan, the framings and the glossary, read |
+| `plan.js` | the plan and the framings, read |
+| `glossary.js` | the glossary, read: `{thing: [names]}` or `{thing: {names, not}}` (round 2) |
 | `input.js` | the check's input read once, remembered, so ten critics read nothing twice |
 | `boxes.js` | boxes in the world and on the frame; covered shares cut exactly by `src/plane/polygon.js` |
 | `ways.js` | a route's way: length, bends, folds, crossings, how far it runs inside a box (`src/plane/slab.js`) |
@@ -41,7 +42,13 @@ will be pinned to pass these critics, or say why.
 | `words.js` | numbers as messages say them, one rule each |
 | `finding.js` | a critic's finding checked |
 | `critics/` | one critic a file (`critic.js` their shape, `all.js` their order) |
+| `judge.js` | one critic judged: its findings listed by one rule (at most 100, warnings first, the rest counted), or why it did not run |
 | `steps.js` | the check as named steps: `checkChoreography`, and the list `footprint-story/choreographyflow` runs as a chart |
+| `lines.js` | round 2: a script's lines read, refused naming the line and the field; their words as said, worked out once |
+| `said.js` | round 2: a line's words as a voice says them (the spoken map, the aligner's split), and each word's time on the film |
+| `repeats.js` | round 2: runs of words said again — the one repeated-phrase rule, linear in the script's length |
+| `names.js` | round 2: where a script says a glossary name, word by word, the longest name first |
+| `script.js` | round 2: `saidAgain` and `oneName` on their own, before any drawing exists |
 
 ## The critics
 
@@ -57,8 +64,11 @@ will be pinned to pass these critics, or say why.
 | `hero-size` | R7: the hero at least 170 px wide at 1080p | each hero, at its narrowest | no hero |
 | `keyword-hold` | R7: a key word held by the reading law, 0.3 s a word and at least 1 s, from whole to leaving | each showing (a note for one cut by the record's ends short of its need) | no key word; or every showing cut short by the record's ends |
 | `rests` | R9: a planned rest ≤ 1.0 s, an unplanned stillness ≤ 0.5 s, none in the opening 6 s | each still stretch (a note for one cut by the record's ends short of its limit) | one frame |
+| `said-again` | R10 (round 2): no run of 3 or more words said again within 8 s | every run of the script's words (a note for a line written without spaces) | no lines; every line silent |
+| `one-name` | R10 (round 2): a thing is called only by its glossary names, never by one on its not-list; no name two things share | the glossary; every name said in the lines (notes: a not-name another thing owns, a thing never named, a line without spaces, no lines, names on screen) | no glossary |
 
-A record with **no marks** gives `not run: the kit marks nothing (owned(…))` from every critic, never a pass (case 34).
+A record with **no marks** gives `not run: the kit marks nothing (owned(…))` from every drawn critic, never a pass (case 34);
+the two script critics read the lines and the glossary, not the drawing, and give their own reasons.
 A critic that had something to judge and found it clear says so in `measures` (a quiet stage with no flight, labels
 that lie over nothing). What a critic **could not judge** is never passed in silence: a key word cut by the record's end,
 an owner drawn in no frame, a record that ends before a mover settles are each a `note` finding naming what and why; when
@@ -162,7 +172,7 @@ Where the design leaves a choice, this is the reading taken — the one that rep
   planned or not; a planned rest is a still stretch that holds its `at`, listed in `plan.plannedRests` (named apart from
   round 4's `rests`, where a resting piece stands). A stretch that runs off an end of the record is judged as far as it
   is seen: already past its limit, a warning; short of it, a note (it may run on past the record).
-- **The glossary** is read and kept; round 2's `one-name` critic judges it.
+- **The glossary** is judged by round 2's `one-name` critic (its readings are below).
 
 ## Bounds
 
@@ -180,4 +190,154 @@ than `mostPairs` plus one frame's or one pair's work, the note giving the exact 
 ## Doors
 
 This door reaches its own folder, the seed rule (`src/seed/seeded.js`, the record's digest), the plane leaf
-(`src/plane/`) and the turns reader (`src/motion/turns.js`) — nothing else (`test/doors.test.js`). It runs anywhere.
+(`src/plane/`), the turns reader (`src/motion/turns.js`) and, since round 2, the spoken leaf (`src/spoken/`: the shown↔spoken
+map and the aligner's word split, the one law the main door hands out) — nothing else (`test/doors.test.js`). It runs anywhere.
+
+## Round 2 — the script checks
+
+Two checks that read a film's **script**, so a wording fault is caught before any voice is recorded (design §4 R10,
+§5 round 2, decision 6). They need no drawn record: call them on their own, or hand `lines` (and a `glossary`) to
+`checkChoreography`, which runs them after the drawn critics.
+
+```js
+import { saidAgain, oneName } from 'footprint-story/choreography';
+
+saidAgain([{ id: 'a', text: 'They waited in the same place.', at: 30, words }, { id: 'b', text: 'And then, in the same place, it rained.', at: 33, words }]);
+// findings: [{ critic: 'said-again', who: 'b', level: 'warn', message: '"in the same place" again at 34.0 s (said at 31.2 s)', fix: 'reword one' }]
+oneName([{ text: 'Pay at the till.', at: 11 }], { counter: { names: ['counter'], not: ['till'] } });
+// findings: [{ critic: 'one-name', who: 'lines[0]', level: 'warn',
+//              message: '"counter" is called "till" at about 12.0 s; its names are "counter"',
+//              fix: 'say "counter", or add "till" to its names (and take it off its not-list)' }, …]
+```
+
+A line is the narration step's line (`{id, text}`, `src/voice/narrate.js`; `''` says nothing) with what a check needs to
+time it: `at` (its start on the film, seconds; left out, where the line before it ends), `words` (the voice's timed
+words `[{text, start, end}]` from the line's start, as `footprint-story/voice · clipFor` gives a clip's), `slots` (as
+`spokenMap` takes them). `saidAgain(lines, {window, least, rules})` and `oneName(lines, glossary, {rules})` give
+`checkChoreography`'s shape for their one critic: `{findings, notRun, measures}`.
+
+### What already existed, and what this round built on it
+
+- **`src/storyboard/toldTwice.js` covers none of `saidAgain`.** It is a storyboard *shape* ("one picture, told twice": a
+  cast acts a system out, then the same story runs again for real) — a story told twice on purpose. It has no notion of
+  a phrase, a window or a time, and nothing to generalise. Its `saysName` check (a callout says both names) is the one
+  name rule the storyboard door has.
+- **`src/storyboard/words.js · saysName`** asks whether a *text shows* a name, as written, whole word, any case. A script
+  check asks whether a *voice says* it, and where (which word, so when). `one-name` therefore matches names in the line's
+  words as spoken (`names.js`), the same words `said-again` compares. What `saysName` knew about scripts written without
+  spaces (`UNSPACED`) moved to one leaf, `src/spoken/unspaced.js`, which both now read — not a second copy.
+- **The one tokenizer**: a line's words as a voice's aligner splits them, each compared as `normSpeech` compares — the rule
+  the recorded takes already matched lines by (`src/voice/takes.js · wordsOf, matchKey`). It moved to
+  `src/spoken/words.js` (the voice door re-exports it from `takes.js` as before; the main door hands out `wordsOf`), so the
+  voice door and the script checks split a line one way.
+- **"Numbers and abbreviations as spoken"**: the shown↔spoken map (`src/spoken · spokenMap` with `autoRules()`, or the
+  rules the voice was made with) — "3" is said "three", "UI" "U I". The checks never compare the text as written.
+- **"A line"**: the narration step's `{id, text}` line; no second notion. Times come from a clip's `words` (the voice
+  cache's own record) or from the estimate below; the storyboard door's scenes carry no times, so they are not a source.
+- **Not there before, built here**: an estimate of speaking time (nothing in the library had one), the repeated-run
+  search (`repeats.js`), the name search (`names.js`), and the glossary's `not` list.
+
+### Readings
+
+Where the design leaves a choice, the reading that reports more.
+
+- **Where times come from, so the 8 s window means the same.** Every word as spoken has a start and an end on the film.
+  With a voice (`words`), the voice's own: a word takes its start from the voice word its first letter is in and its end
+  from the one its last letter is in (`said.js · timed`), so an aligner that splits or joins words still times each. The
+  voice's words must spell the line as spoken, letter for letter, or they are refused as another text's (the line was
+  edited after it was voiced). With no voice, the estimate: word k of a line from `at` is `[at + k/3, at + (k + 1)/3)` s —
+  `CHOREOGRAPHY.speakingRate`, 3 words a second (180 a minute), chosen brisk so sayings sit as close as a brisk voice puts
+  them; a slower estimate would report fewer. A line with no `at` starts where the one before it ends (no pause assumed:
+  a pause only moves sayings apart). The window is measured the same way in both: from the earlier saying's **last word's
+  end** to the later saying's **first word's start** — the time a listener has had since hearing it, which is shorter than
+  start to start (so it reports more). The message gives both starts; when either line was timed by the estimate it says
+  "about" and "times estimated, no voice yet". Mixed scripts (some lines voiced) are timed line by line.
+- **The same words.** Words as spoken (numbers in words; a slot says what it says), split as the aligner splits them (white
+  space), compared as `normSpeech` compares: case, punctuation and Unicode forms aside ("In the same place!" = "in THE
+  same, place"). "3 apples left" and "three apples left" are the same words; one line letting the rules say "1999" ("one
+  thousand nine hundred ninety-nine") and another slotting it as a year ("nineteen ninety-nine") are not, though they show
+  alike — the listener hears different words. A hyphenated word is one word ("ninety-nine" → "ninetynine"), as the
+  aligner has it.
+- **Across sentence and line ends.** A run may cross both: a listener hears one stream ("…by the / window" and later "by the
+  window" is "by the window" said again). Time, not punctuation, decides.
+- **A longer repeat once.** A run found at its first 3 words is grown while both sayings go on alike, and reported once,
+  whole (quoted up to 12 words, then "…"). The later saying's words are not looked at again as the start of another; a
+  phrase said three times is two findings (the second against the first, the third against the second). A saying that
+  starts inside the earlier one is the same breath, not a saying again ("one two one two one" has no 3-word run said
+  again; "one two three one two three" has one).
+- **Function words count.** "It is a … it is a" is reported. There is no list of function words to pad or skip: such a
+  list is one language's and a guess about what matters, which the design leaves out (no synonyms, no stemming). The
+  setting is the dial — `least: 4` stops three-word runs of small words. Said here so a reader knows why "of the …" can be
+  a finding.
+- **Scripts written without spaces** (Han, Kana, Thai, Lao, Khmer, Myanmar): each run between spaces is one "word", so a
+  repeat (or a name) inside it is not found. Such a line is a `note` naming it — never a silent pass.
+- **What `one-name` can honestly say from a glossary alone.** The glossary is its only knowledge; it never guesses that two
+  words mean one thing. From `{thing: [names]}` alone it can say: a name two things share (a warning: said, it could mean
+  either), and a thing no line names (a note). It can NOT say "the counter is called the till": nothing in `{counter:
+  ['counter']}` ties "till" to the counter. **So the glossary takes one more field, `not`** — `{counter: {names:
+  ['counter'], not: ['till']}}`: the words someone might call the thing that are not its names. With it, the design's
+  example is produced honestly: `"counter" is called "till" at 12.0 s; its names are "counter"`. A not-name of one thing
+  that is a name of another is taken as the other's when said, so calling the first by it cannot be found: a note, not a
+  warning and not a pass. A name on its own thing's names and not-list is refused. The thing is quoted as named in the
+  glossary (`"counter"`, not the design's "the counter": a thing named "Ana" would read "the Ana"). The longest name
+  wins where two could start at one word ("front counter" before "counter"); a shared name said names each thing that
+  owns it.
+- **`checkChoreography` judges the glossary now**, against `lines` when given (by the library's default rules; call
+  `oneName` with `rules` for a voice made with others). With a glossary and no lines, the glossary itself is judged and a
+  note says the narration was not. **Names on screen are not judged**: the drawn record carries no words (a mark's `note`
+  is a recorder's remark, not drawn text), so every check with a glossary adds the note `names on screen are not judged:
+  the drawn record carries no words yet (a later round) — not passed`. `checkChoreography` uses decision 6's 8 s and 3
+  words; `saidAgain` takes others (`window` up to 600 s, `least` 2 to 32).
+
+### Case table (round 2)
+
+Each row is one test in `test/choreography-script.test.js`. Times "about" are the estimate (3 words a second).
+
+| # | check | input | expected verdict | expected message (words) |
+|---|---|---|---|---|
+| S1 | said-again | voiced: "They waited in the same place." at 30 s, "And then, in the same place, it rained." at 33 s | warn | `"in the same place" again at 34.0 s (said at 31.2 s) · fix: reword one` |
+| S2 | said-again | "the old gate" ends at 3.0 s; said again from 11.0 s (8.0 s later), then from 11.5 s (8.5 s) | warn at 8.0 s; pass at 8.5 s | `"the old gate" again at 11.0 s (said at 1.5 s)` |
+| S3 | said-again | "the red door at the end of the hall" in two lines | warn once, whole | `"the red door at the end of the hall" again at about 4.0 s …` |
+| S3b | said-again | a 14-word repeat; a 130-letter word | warn, quoted short | `"one two … twelve …"` |
+| S4 | said-again | "They sat by the" / "window. All day." / "Now by the window…" | warn (across a line end) | `"by the window" again at about 2.7 s (said at about 0.7 s: …)` |
+| S5 | said-again | "3 apples left" / "three apples left"; "It was 1999, then." twice, once slotted "nineteen ninety-nine" | warn; pass | `"three apples left" again …`; — |
+| S6 | said-again | no repeat | pass, judged | — |
+| S7 | said-again | "Turn the key." three times | two warnings | each against the saying before |
+| S8 | said-again | "one two one two one"; "one two three one two three" | pass; warn | `"one two three" again …` |
+| S9 | said-again | "It is a cat. It is a dog."; then `least: 4` | warn; pass | `"It is a" again …` |
+| S10 | said-again | "In the same place!" / "in THE same, place" | warn | `"in THE same, place" again …` |
+| S11 | said-again | a line without spaces | note | `"ja" has words in a script written without spaces (…)` |
+| S12 | said-again | only silent lines; no lines | not run | `not run: no line says anything: every line is silent`; `not run: the script has no lines` |
+| S13 | said-again | a voice timed as the estimate; a slow voice (2.5 s a word) | warn (no "about"); pass | `"The bridge at dawn" again at 3.3 s (said at 0.7 s)` |
+| S14 | said-again | a repeat 9.0 s apart under 8 s, 9 s, 30 s with least 4, least 2 | pass; warn; pass; warn | `"Mix the paint" again at about 10.0 s …` |
+| N1 | one-name | `{counter: {names: ['counter'], not: ['till']}}`; "Pay at the till…" voiced, then estimated | warn | `"counter" is called "till" at 11.8 s; its names are "counter" · fix: say "counter", or add "till" to its names (and take it off its not-list)` |
+| N2 | one-name | "order" a name of ticket and request | warn | `"order" is a name of "ticket" and "request": said, it could mean either` |
+| N3 | one-name | "till" on counter's not-list and a name of drawer | note | `"till" is on "counter"'s not-list and a name of "drawer": … cannot be found` |
+| N4 | one-name | a thing no line names | note | `"cup" is never named in the lines (its names are "cup" and "mug")` |
+| N4b | one-name | five names; a 50-letter thing | note, quoted short | `… "beaker" and 2 more` |
+| N5 | one-name | a clean script | pass, judged | — |
+| N6 | one-name | names "front counter", not "counter" | pass; warn on "counter" alone | `"desk" is called "counter" at about 1.0 s` |
+| N7 | one-name | name "gate 3"; "GATE three", "Gate 3" | pass | — |
+| N8 | one-name | no lines | warn (shared) + note | `names in the narration are not judged: no lines were given (lines)` |
+| N9 | one-name | things named `__proto__`, `constructor` | judged as data; no prototype touched | `"constructor" is called "maker" …` |
+| N10 | one-name | a line without spaces | notes | `… so a name inside it is not found` |
+| N11 | one-name | no glossary | not run | `not run: there is no glossary (glossary: {thing: [name, …]})` |
+| N12 | checkChoreography | lines and a glossary beside a drawn record | both critics judge; screen note | `names on screen are not judged: the drawn record carries no words yet (a later round) — not passed` |
+
+Beside the table: every refusal (the line and the field: `lines[1].at is at or after lines[0]'s start (5.0 s) — not 4`;
+`lines[0].words spell "other words" and the line as spoken is "two words": …`; the glossary's thing and name); the rules a
+voice was made with; the chart (`runChoreographyCheck`) equal to `checkChoreography` with lines and a glossary. Properties
+(`test/choreography-script.property.test.js`, seeded): a script with no repeated run of `least` words gives no warning;
+said-again warns exactly when a quadratic oracle finds a run said again in the window, estimated or voiced; one-name warns
+once per not-name said, at its time. Counted cost (`test/choreography-script-cost.test.js`).
+
+### Bounds (round 2)
+
+At most 20,000 lines, 2,000,000 letters and 200,000 words as spoken (and as many timed words) in a script
+(`CHOREOGRAPHY.mostLines`, `mostLetters`, `mostWords`); a line at most 10,000 letters; a glossary at most 1,024 things of 64
+names, each name at most 32 words as spoken. The repeated-run search builds one key of `least` words a position, keeps at most
+`least` earlier positions a key and grows each word at most once: at most (2·least + 1) steps a word, so 200,000 words of
+"a a a …" cost under 1.4 million steps at `least` 3. The name search walks a trie of words from each position, at most as
+deep as the longest name: at most 32 steps a word, however many names. Counted, never timed (`test/choreography-script-cost.test.js`).
+At most 100 findings of each level are kept whole and listed (warnings first); the rest are counted exactly in one closing
+finding (`66565 more said-again warnings not listed (the first 100 are)`), their words never built.

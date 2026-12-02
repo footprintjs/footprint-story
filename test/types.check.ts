@@ -490,3 +490,16 @@ export const choreography: unknown[] = [CHOREOGRAPHY.settle.value + CHOREOGRAPHY
 runChoreographyCheck({ drawn: drawnFrames }, { recorders: [] }).then(({ result, snapshot }) => result.findings.length + Object.keys(snapshot.sharedState).length);
 // @ts-expect-error a role is one of the closed list
 export const badRole: DrawnMark = { ...drawnMark, role: 'bogus' };
+
+// 0.43.0: the script checks (round 2), on their own and inside checkChoreography; a line's words as the aligner splits them
+import { saidAgain, oneName } from 'footprint-story/choreography';
+import type { ScriptLine, Glossary, ScriptCheck } from 'footprint-story/choreography';
+import { wordsOf } from 'footprint-story';
+const scriptLines: ScriptLine[] = [{ id: 'a', text: 'They waited in the same place.', at: 30, words: [{ text: 'They', start: 0, end: 0.3 }] }, { text: 'It took 12 ms.', slots: [['12 ms', 'twelve milliseconds']] }];
+const scriptGlossary: Glossary = { counter: { names: ['counter'], not: ['till'] }, cup: ['cup', 'mug'] };
+const saidCheck: ScriptCheck<'said-again'> = saidAgain(scriptLines, { window: 8, least: 3, rules: autoRules() });
+const nameCheck: ScriptCheck<'one-name'> = oneName(scriptLines, scriptGlossary);
+export const scriptChecks: unknown[] = [saidCheck.findings[0]?.message, saidCheck.measures['said-again'], nameCheck.notRun[0]?.critic, oneName(null, scriptGlossary).findings,
+  checkChoreography({ drawn: drawnFrames, glossary: scriptGlossary, lines: scriptLines }).measures['one-name'], CHOREOGRAPHY.saidAgainWindow.value + CHOREOGRAPHY.speakingRate.value, wordsOf('a b')[1]];
+// @ts-expect-error a glossary entry is names, or {names, not}
+export const badGlossary: Glossary = { counter: { not: ['till'] } };

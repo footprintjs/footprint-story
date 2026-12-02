@@ -2,7 +2,8 @@
 //
 //   const { result, snapshot } = await runChoreographyCheck({ drawn, plan, framings }, { sink, recorders: [controlDepRecorder()] })
 //                                → read → quiet-stage → labels-clear → rest-beside → route-shape → owner-alpha
-//                                  → stray-after-hide → home-frame → hero-size → keyword-hold → rests → collect
+//                                  → stray-after-hide → home-frame → hero-size → keyword-hold → rests
+//                                  → said-again → one-name → collect
 //
 // WHY a chart of the same functions: a run's record is its debug log, and the design asks that it replace a film's
 // hand-written director's notes (docs/design/2026-12-choreography.md §2). Each stage runs one step of
@@ -13,7 +14,7 @@
 // The drawn record is read before the run (a refusal rejects in checkChoreography's words) and handed to the stages
 // beside the state, bound into the chart as humanflow binds a tool's models: a film's frames are megabytes, and the
 // record keeps what must be explained. The `read` stage writes the record's summary and digest (`drawn`), and the plan,
-// the framings and the glossary whole; each critic's stage writes its measures, findings and the reason it did not run.
+// the framings, the glossary and the script's lines whole; each critic's stage writes its measures, findings and the reason it did not run.
 import { flowChart, FlowChartExecutor } from 'footprintjs';
 import { CHECK_STEPS } from '../choreography/steps.js';
 import { readCheck } from '../choreography/input.js';

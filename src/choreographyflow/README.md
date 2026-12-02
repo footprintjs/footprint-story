@@ -4,7 +4,7 @@
 so a check leaves a record of what every critic read and found:
 
 ```
-read → quiet-stage → labels-clear → rest-beside → route-shape → owner-alpha → stray-after-hide → home-frame → hero-size → keyword-hold → rests → collect
+read → quiet-stage → labels-clear → rest-beside → route-shape → owner-alpha → stray-after-hide → home-frame → hero-size → keyword-hold → rests → said-again → one-name → collect
 ```
 
 ```js
@@ -18,9 +18,9 @@ const { result, snapshot } = await runChoreographyCheck({ drawn, plan, framings 
 await sink.close();
 console.log(await whyFromRecord({ file: 'runs/check.record.jsonl', control: controlEdges(snapshot.commitLog, control), key: 'findings' }));
 // findings = [{"critic":"quiet-stage","who":"b1","level":"warn","message":"\"b1\" changes while \"hero\" travels (10.0–11.0 s, settled 11.15 s)", …}, …]
-// collect (collect#11) [wrote: findings, notRun, measures]
+// collect (collect#13) [wrote: findings, notRun, measures]
 //   quiet-stage (quiet-stage#1) ← via quiet-stage [wrote: quiet-stage]
-//     read (read#0) ← via drawn [wrote: drawn, plan, framings, glossary]
+//     read (read#0) ← via drawn [wrote: drawn, plan, framings, glossary, lines]
 //   labels-clear (labels-clear#2) ← via labels-clear [wrote: labels-clear]
 //   …
 ```
@@ -36,11 +36,12 @@ same input — a seeded property test over random records and plans (`test/chore
 drift.
 
 **What the record keeps.** The `read` stage writes the drawn record as a summary — `{frames, marks, from, to, digest}`,
-the digest FNV-1a over the record's JSON (`src/seed/seeded.js`) — and the plan, the framings and the glossary whole. The
+the digest FNV-1a over the record's JSON (`src/seed/seeded.js`) — and the plan, the framings, the glossary and the script's lines whole. The
 frames themselves are handed to each stage beside the state, never put in it: a film's frames are megabytes, the record
 keeps what must be explained, and the digest names the very record judged (the mapflow precedent,
-`src/mapflow/README.md`). Each critic's stage reads `drawn`, `plan` and `framings` and writes its own key; `collect`
-reads the ten and writes `findings`, `notRun` and `measures`. Run with `writeProvenance: 'reads-prefix'`.
+`src/mapflow/README.md`). Each drawn critic's stage reads `drawn`, `plan` and `framings`, each script critic's (round 2:
+`said-again`, `one-name`) `lines` and `glossary`, and writes its own key; `collect` reads the twelve and writes `findings`,
+`notRun` and `measures`. Run with `writeProvenance: 'reads-prefix'`.
 
 **What it gives.** `runChoreographyCheck(input, {sink, recorders})` → `{result, snapshot}`: the result (frozen plain
 data, equal to `checkChoreography`'s) and the run's snapshot. The input is read before the run, so a refusal rejects in
