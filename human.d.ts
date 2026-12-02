@@ -4,6 +4,8 @@
  * nothing. Nothing here draws.
  */
 
+import type { Rig, RigInput, Pose } from './body.js';
+
 /** A point on the frame, [x, y], in px (y down). */
 export type HumanPoint = readonly [number, number];
 
@@ -174,7 +176,7 @@ export function faceSpin(angle: number, spin: number, seconds: number, faces?: n
 
 // ── models ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type HumanFamily = 'reach' | 'pen' | 'letter' | 'settle' | 'fall' | 'throw' | 'hang' | 'sketch' | 'roll' | 'slide' | 'tumble';
+export type HumanFamily = 'reach' | 'pen' | 'letter' | 'settle' | 'fall' | 'throw' | 'hang' | 'sketch' | 'roll' | 'slide' | 'tumble' | 'limb';
 export type HumanDo = 'reach' | 'draw' | 'write' | 'settle' | 'fall' | 'throw' | 'hang' | 'sketch' | 'roll' | 'slide' | 'tumble';
 export const HUMAN_FAMILIES: readonly HumanFamily[];
 export const HUMAN_DOS: Readonly<Record<HumanDo, HumanFamily>>;
@@ -231,14 +233,21 @@ export function stoppingCoefficient(options: { readonly along: number; readonly 
 export type HumanOptions = Readonly<Record<string, number | string | boolean>>;
 /** What an author writes: what happens. Each family reads its own keys (see src/human/README.md). */
 export interface HumanIntent {
-  readonly do: HumanDo;
+  /** A thing's do (HUMAN_DOS), or, with `body`, a body's (BODY_DOS). */
+  readonly do: HumanDo | HumanBodyDo;
+  /** The name of a rig handed in as `bodies`: this intent is that body's move. */
+  readonly body?: string;
   readonly name?: string;
   readonly who?: string;
   readonly model?: string | ({ readonly name: string } & HumanOptions);
   readonly [key: string]: unknown;
 }
 /** What a model is handed beside the intent. */
-export interface HumanContext { readonly who: string; readonly name: string | null; readonly options: HumanOptions; random(): number; readonly frame: HumanPoint | null }
+export interface HumanContext { readonly who: string; readonly name: string | null; readonly options: HumanOptions; random(): number; readonly frame: HumanPoint | null;
+  /** A body's move only: the rig it moves (read), and the pose it starts from (the end of that body's move before, or its rest pose standing at `from`). */
+  readonly body?: Rig; readonly start?: Pose }
+/** A model's check: a critic's name, or, for a body model, the critic and the point of the plan it reads (plan.points[point]: a part whose end it follows). */
+export type HumanCheck = string | { readonly critic: string; readonly point: string };
 /** A flat record of the numbers (and words, true/false) a plan or a critic chose by: data for a record, beside the words. */
 export type HumanBasis = Readonly<Record<string, number | string | boolean | null>>;
 /** A plan: plain data with how long the move takes; `why` in words, `basis` its numbers, `pushes` how many pushes it is made of; `turnVector` (a roll's) its wheel's turn per px of travel, so a wrapper turns it as it moves it. */
@@ -256,7 +265,7 @@ export interface HumanModel {
   check?(options: HumanOptions): void;
   plan(intent: any, context: HumanContext): HumanPlan;
   sample(plan: any, t: number): { readonly x: number; readonly y: number; readonly [key: string]: HumanSampleValue };
-  readonly checks?: readonly string[];
+  readonly checks?: readonly HumanCheck[];
 }
 /** A sampled track, as the critics read it. */
 /** A sampled track, as the critics read it: each sample whole, and the plan (a wrapped one as it is). */
@@ -274,8 +283,9 @@ export interface HumanCritic {
 }
 export interface HumanSettings { readonly models?: readonly HumanModel[] | null; readonly critics?: readonly HumanCritic[] | null }
 /** A move, as planMove gives it: frozen plain data a record keeps. */
-export interface HumanMove { readonly model: string; readonly family: HumanFamily; readonly do: HumanDo; readonly who: string; readonly options: HumanOptions; readonly choice: { readonly by: 'named' | 'usual' }; readonly reason: string; readonly plan: HumanPlan; readonly checks: readonly string[]; readonly wrappers?: readonly WrapperName[] }
-export function planMove(intent: HumanIntent, settings?: (HumanSettings & { readonly frame?: HumanPoint }) | null): HumanMove;
+export interface HumanMove { readonly model: string; readonly family: HumanFamily; readonly do: HumanDo | HumanBodyDo; readonly who: string; readonly options: HumanOptions; readonly choice: { readonly by: 'named' | 'usual' }; readonly reason: string; readonly plan: HumanPlan; readonly checks: readonly HumanCheck[]; readonly wrappers?: readonly WrapperName[] }
+/** `bodies`: the rigs an intent's `body` may name (at most MOST_BODIES); `start`: a body's start pose (left out: its rest pose standing at the intent's `from`). */
+export function planMove(intent: HumanIntent, settings?: (HumanSettings & { readonly frame?: HumanPoint; readonly bodies?: readonly (Rig | RigInput)[] | null; readonly start?: Pose }) | null): HumanMove;
 export function sampleMove(move: HumanMove, t: number, settings?: HumanSettings | null): HumanSample;
 export function sampleTrack(move: HumanMove, settings?: (HumanSettings & { readonly rate?: number }) | null): HumanTrack;
 /** The rate a checked track starts at (120 a second), the most one step may turn (30°, radians) and travel (16 px) before the rate rises. */
@@ -314,6 +324,39 @@ export const ADDED_BELLS: Readonly<Record<WrapperName, number>>;
 /** The pushes a plan is made of: its model's own, and the bells each wrapper adds when it makes motion (what sampleTrack hands the critics). */
 export function wrappedPushes(plan: HumanPlan, sampleInner: (plan: any, t: number) => { readonly x: number; readonly y: number }): number;
 
+// ── bodies ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The do words a body's move may say (an intent that names a body), and the family each means. */
+export type HumanBodyDo = 'reach' | 'point';
+export const BODY_DOS: Readonly<Record<HumanBodyDo, 'limb'>>;
+/** The model each body do uses when the intent names none: reach → ik-reach, point → ik-point. */
+export const USUAL_BODY_MODELS: Readonly<Record<HumanBodyDo, string>>;
+/** The most bodies one list may move (8). */
+export const MOST_BODIES: number;
+/** The hands a body's move may name: 'near' (chain arm-n, the usual) and 'far' (arm-f). */
+export const HANDS: readonly ('near' | 'far')[];
+/** The share of the arm's reach a point holds the hand at (0.9), and past which the spine leans (0.95). */
+export const POINT_REACH: number;
+export const LEAN_FROM: number;
+/** The most whole-turn jumps of a free joint one plan may hold (64). */
+export const MOST_WHOLE_TURNS: number;
+/** A limb plan (ik-reach, ik-point): its driver (the hand's min-jerk plan, wrapped or not), the start and end poses, the rig, and what the critics read. */
+export interface LimbPlan extends HumanPlan {
+  readonly body: string; readonly rig: Rig; readonly start: Pose; readonly end: Pose; readonly driver: HumanPlan; readonly driverModel: 'min-jerk';
+  readonly hand: 'near' | 'far'; readonly chain: string; readonly chainParts: readonly number[];
+  readonly spine: { readonly parts: readonly number[]; readonly parent: number } | null;
+  readonly look: { readonly part: number; readonly from: number; readonly to: number; readonly held: boolean } | null;
+  readonly aim: 'to' | 'toward'; readonly target: HumanPoint; readonly toward?: HumanPoint; readonly points: { readonly hand: string };
+  readonly stand: HumanPoint; readonly shoulder: HumanPoint; readonly armReach: number; readonly leanFrom: number;
+  readonly turns: readonly { readonly part: number; readonly at: number; readonly by: number }[];
+}
+/** A body's sample: the centre of mass, each part's end and world angle (rig order, never jumping a turn), each foot down (1), and the clamp (px), whether a limit bound (0 or 1) and the part most clamped (its place, or −1). */
+export interface LimbSample extends HumanSample { readonly points: readonly HumanPoint[]; readonly angles: readonly number[]; readonly down: readonly number[]; readonly clamp: number; readonly bound: number; readonly clampPart: number }
+/** The body move made again around another driver (a wrapped one): its seconds, pushes, end pose and turns follow. */
+export function bodyAround(plan: LimbPlan, driver: HumanPlan): LimbPlan;
+/** A body's move wrapped through its driver (the hand), innermost first, as an intent's wrap says them: the arm follows by IK, the body never slides. */
+export function wrapBody(move: HumanMove, wraps: readonly HumanWrapEntry[]): HumanMove;
+
 // ── critics ────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const HUMAN_CRITICS: readonly string[];
@@ -336,6 +379,9 @@ export const SPIN_FLOOR: number;
 export const MOST_RUN_SECONDS: number;
 export const MOST_RUN: number;
 export const RESTING: number;
+/** The most a body's hand may end from where it reached (1 px), and the most a joint's clamp may move the hand (1 px). */
+export const REACH_RANGE_MOST: number;
+export const JOINT_LIMIT_MOST: number;
 export interface HumanFinding { readonly critic: string; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string; readonly basis: HumanBasis | null }
 export function checkMove(move: HumanMove, settings?: (HumanSettings & { readonly rate?: number }) | null): { readonly measures: Readonly<Record<string, number | null>>; readonly bases: Readonly<Record<string, HumanBasis | null>>; readonly findings: readonly HumanFinding[] };
 
@@ -354,7 +400,7 @@ export type HumanWrapEntry = { readonly wrapper: WrapperName; readonly [option: 
 /** An intent as an author writes it in a list: an intent, and the wrappers it asks for, innermost first. */
 export type HumanIntentEntry = HumanIntent & { readonly wrap?: readonly HumanWrapEntry[] };
 /** Each intent's choice: its family by its do, its model by the first rule that held (the rule's words), and whether the model is a tool's own. */
-export interface HumanChoice { readonly who: string; readonly do: HumanDo; readonly family: HumanFamily; readonly model: string; readonly by: 'named' | 'usual'; readonly rule: string; readonly own: boolean }
+export interface HumanChoice { readonly who: string; readonly do: HumanDo | HumanBodyDo; readonly family: HumanFamily; readonly model: string; readonly by: 'named' | 'usual'; readonly rule: string; readonly own: boolean; readonly body?: string }
 /** A move's sampled track, summed up: at most SUMMARY_POINTS points [t, x, y]. */
 export interface HumanTrackSummary { readonly seconds: number; readonly count: number; readonly pushes: number; readonly distance: number; readonly peakSpeed: number; readonly bounds: readonly [number, number, number, number]; readonly points: readonly (readonly [number, number, number])[] }
 /** What planIntents gives: the last state of HUMAN_STEPS, each list in the intents' order. */
@@ -381,14 +427,14 @@ export function intentKey<W extends keyof typeof PER_INTENT>(what: W, i: number)
 export type HumanIntentDuration = Readonly<{ seconds: number; wrappers?: string; planned?: number | null }> & Readonly<Record<string, number | string | boolean | null>>;
 /** The per-intent keys of planIntents' result. */
 export type HumanPerIntent = {
-  readonly [key: `model-${number}`]: { readonly model: string; readonly family: HumanFamily; readonly by: 'named' | 'usual'; readonly rule: string; readonly own: boolean };
+  readonly [key: `model-${number}`]: { readonly model: string; readonly family: HumanFamily; readonly by: 'named' | 'usual'; readonly rule: string; readonly own: boolean; readonly body?: string };
   readonly [key: `duration-${number}`]: HumanIntentDuration;
   readonly [key: `findings-${number}`]: readonly { readonly critic: string; readonly level: 'warn' | 'note'; readonly fix: string }[];
 };
 /** A step of the intent decider: the keys it reads and writes, and its pure run; a step that chooses has `decides` and `branches`. */
 export interface HumanStep {
   readonly name: string; readonly about: string; readonly reads: readonly string[]; readonly writes: readonly string[];
-  run(state: any, tools?: { readonly models?: readonly HumanModel[]; readonly critics?: readonly HumanCritic[] }): any;
+  run(state: any, tools?: { readonly models?: readonly HumanModel[]; readonly critics?: readonly HumanCritic[]; readonly bodies?: readonly Rig[] }): any;
   readonly input?: true;
   /** The per-intent prefixes it writes (PER_INTENT): one key per intent each. */
   readonly each: readonly string[];
@@ -400,7 +446,7 @@ export const HUMAN_STEPS: readonly HumanStep[];
 /** The keys the read step writes: intents, wraps, frame. */
 export const HUMAN_INPUT: readonly string[];
 /** An author's intents decided: per intent the model and why, the plan and its basis, the wrapped move, a track summary, the critics' measures and findings. Frozen plain data. */
-export function planIntents(intents: readonly HumanIntentEntry[], settings?: (HumanSettings & { readonly frame?: HumanPoint | null }) | null): HumanIntentsResult;
+export function planIntents(intents: readonly HumanIntentEntry[], settings?: (HumanSettings & { readonly frame?: HumanPoint | null; readonly bodies?: readonly (Rig | RigInput)[] | null }) | null): HumanIntentsResult;
 
 // ── hand-drawn strokes: declared beside their code (src/human/strokes/types.d.ts), handed out by this door ─────────
 

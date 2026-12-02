@@ -10,6 +10,8 @@
 //   sampleMove(move, 0.4)            → { x, y, progress }: the same t, the same answer
 //   checkMove(move).findings         → [] — or [{critic, level, message, fix}]: what looks wrong, in words, and the fix
 //   sampleMove(overshoot(planMove({ do: 'throw', from: [0, 600], to: [600, 600] }), { by: 12 }), 0.5)   → a throw landing 12 px past
+//   planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [470, 400] }], { bodies: [humanRig({ name: 'ana', height: 350 })] })
+//                                    → a body's reach: the hand by minimum jerk, the arm by IK (footprint-story/body)
 
 // laws — the maths of a body's moves
 export { minJerk, minJerkSpeed, minJerkAccel, MIN_JERK_PEAK } from './src/timing/minJerk.js';
@@ -58,6 +60,13 @@ export { GROUND_PLANES, MOST_GROUND_SPEED, OFF_LINE, stoppingCoefficient } from 
 // wrappers — a move reshaped by the animation principles, read by sampleMove like any other
 export { anticipate, followThrough, hold, overshoot, basePlan, isWrapped, BY_SHARE, MIN_TRAVEL, MOST_WRAPPERS, WRAPPER_NAMES, ADDED_BELLS, wrappedPushes } from './src/human/models/wrap.js';
 
+// bodies — a body's moves (the limb family: ik-reach, ik-point), planned from intents that name a body: the human laws
+// on the hand, IK on the joints (footprint-story/body), wrapped through the driver (src/human/body/README.md)
+export { BODY_DOS, USUAL_BODY_MODELS, MOST_BODIES } from './src/human/body/bodies.js';
+export { POINT_REACH, HANDS } from './src/human/body/limb.js';
+export { bodyAround, LEAN_FROM, MOST_WHOLE_TURNS } from './src/human/body/solve.js';
+export { wrapBody } from './src/human/body/wrapBody.js';
+
 // critics — what still looks wrong, measured and said
 export { HUMAN_CRITICS, FINDING_LEVELS } from './src/human/critics/registry.js';
 export { checkMove } from './src/human/critics/check.js';
@@ -69,6 +78,8 @@ export { VOLUME_MOST } from './src/human/critics/volume.js';
 export { CONTACT_MOST } from './src/human/critics/contact.js';
 export { ROLL_SLIP_MOST } from './src/human/critics/rollSlip.js';
 export { SPIN_MOST, SPIN_FLOOR, MOST_RUN, MOST_RUN_SECONDS, RESTING } from './src/human/critics/spin.js';
+export { REACH_RANGE_MOST } from './src/human/critics/reachRange.js';
+export { JOINT_LIMIT_MOST } from './src/human/critics/jointLimit.js';
 
 // the intent decider — an author's intents in, every move decided: steps in one list, run in order (footprint-story/humanflow runs the same list as a chart)
 export { HUMAN_STEPS, HUMAN_INPUT, planIntents } from './src/human/intents/steps.js';

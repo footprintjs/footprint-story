@@ -37,7 +37,7 @@ export const LEAN_FROM = 0.95;
 export const TURN_RATE = 240;
 export const MOST_TURN_STEPS = 4096;
 /** The most whole-turn jumps a plan may hold (ours): past it the move spins a free joint round and round. */
-export const MOST_TURNS = 64;
+export const MOST_WHOLE_TURNS = 64;
 const TURN = 2 * Math.PI;
 
 // a plan's rig is plain data (a record keeps it); read once per object, so a track does not read it again each sample
@@ -106,7 +106,7 @@ function turnsOf(rig, plan) {
         if (mid <= lo || mid >= hi) break;
         if (Math.round((rawAngles(rig, plan, mid)[i] - a0[i]) / TURN) === 0) lo = mid; else hi = mid;
       }
-      if (out.length >= MOST_TURNS) refuse(`a ${plan.hand} hand's move turns a free joint of rig "${rig.name}" round more than ${MOST_TURNS} times — give the joint a limit, or a target that does not circle it`);
+      if (out.length >= MOST_WHOLE_TURNS) refuse(`a ${plan.hand} hand's move turns a free joint of rig "${rig.name}" round more than ${MOST_WHOLE_TURNS} times — give the joint a limit, or a target that does not circle it`);
       out.push(Object.freeze({ part: i, at: hi, by: -jump }));
     });
     t0 = t1; a0 = a1;
