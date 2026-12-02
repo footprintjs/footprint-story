@@ -198,9 +198,13 @@ export function sampleWalk(plan, t) {
 
 // ---- balance ------------------------------------------------------------------------------------------------------
 
-/** The centre of mass at t, and its velocity (central difference over 1 ms, the plan sampled twice more: pure). */
+/** The centre of mass at t, and its velocity: a central difference over VELOCITY_STEP each side (the plan sampled twice
+ *  more: pure). WHY so short: the centre's speed changes fast about a heel strike (a child's walk most), and a
+ *  millisecond each side overstated it by a tenth there; at 1e-5 s the difference agrees with 1e-6 s to 1e-6 px/s, far
+ *  above the float noise (1e-13 px over 1e-5 s). */
+export const VELOCITY_STEP = 1e-5;
 function centreAndVelocity(rig, plan, t) {
-  const at = (u) => centreOf(rig, placeParts(rig, walkPoseAt(rig, plan, u).pose)), h = 1e-3;
+  const at = (u) => centreOf(rig, placeParts(rig, walkPoseAt(rig, plan, u).pose)), h = VELOCITY_STEP;
   const c = at(t), a = at(Math.max(0, t - h)), b = at(Math.min(plan.seconds, t + h)), dt = Math.min(plan.seconds, t + h) - Math.max(0, t - h);
   return { c, v: [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt] };
 }
