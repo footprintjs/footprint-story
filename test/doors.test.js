@@ -49,6 +49,11 @@ const GEOM = 'src/geom/';
 /** The package's one name rule, a leaf that imports nothing: the human door's strategy names and the body door's
  *  bodies, parts and chains, so the two can never disagree on a name. */
 const NAME_RULE = 'src/names/name.js';
+/** The flat-plane leaf (0.42.0): convex polygons cut exactly (moved from src/shot/) and the slab clip of a stretch to a box
+ *  (moved out of src/isometric/under.js · crossesBox). Its files import only each other; exactly the doors that use it
+ *  reach it — the shot door (cut-off shares), the isometric door (a way through a box of words), the choreography door
+ *  with the choreographyflow door that runs its critics (a plate's covered share, a route under a device). */
+const PLANE = 'src/plane/';
 const GEOM_DOORS = ['geometry.js', 'shot.js', 'human.js', 'humanflow.js'];
 /** The body maths (footprint-story/body's folder). Since 0.40.0 the human door's body moves (src/human/body/) solve on it,
  *  so the human and humanflow doors reach it — never the reverse: the body door never loads src/human. */
@@ -72,12 +77,12 @@ test('every source file is behind exactly one door, only the voice door reaches 
   assert.ok([...pure, ...voice, ...motion].every((f) => !f.startsWith('src/storyboard/')), 'src/storyboard loads only through its own door');
   assert.ok(board.every((f) => f === 'storyboard.js' || f.startsWith('src/storyboard/')), 'the storyboard door reaches nothing else');
   assert.ok([...pure, ...voice, ...motion, ...board].every((f) => !f.startsWith('src/shot/')), 'src/shot loads only through its own door');
-  assert.ok(shot.every((f) => f === 'shot.js' || f.startsWith('src/shot/') || f.startsWith(GEOM) || f === MIN_JERK), 'the shot door reaches nothing else (but the geometry leaf and the minimum-jerk law)');
+  assert.ok(shot.every((f) => f === 'shot.js' || f.startsWith('src/shot/') || f.startsWith(GEOM) || f === MIN_JERK || f.startsWith(PLANE)), 'the shot door reaches nothing else (but the geometry leaf, the minimum-jerk law and the plane leaf)');
   assert.ok([...pure, ...voice, ...motion, ...board, ...shot].every((f) => !f.startsWith('src/isometric/')), 'src/isometric loads only through its own door');
-  assert.ok(iso.every((f) => f === 'isometric.js' || f.startsWith('src/isometric/') || f === SEED), 'the isometric door reaches nothing else (but the shared seed rule)');
+  assert.ok(iso.every((f) => f === 'isometric.js' || f.startsWith('src/isometric/') || f === SEED || f.startsWith(PLANE)), 'the isometric door reaches nothing else (but the shared seed rule and the plane leaf)');
   assert.ok([...pure, ...voice, ...motion, ...board, ...shot, ...iso].every((f) => !f.startsWith('src/layout/')), 'src/layout loads only through its own door');
   assert.ok(layout.every((f) => f === 'layout.js' || f.startsWith('src/layout/')), 'the layout door reaches nothing else');
-  const files = ['spoken', 'sentences', 'captions', 'chapters', 'said', 'differs', 'voice', 'motion', 'storyboard', 'shot', 'isometric', 'layout', 'geom', 'timing', 'body', 'names'].flatMap((d) => readdirSync(path.join(root, 'src', d)).filter((f) => f.endsWith('.js')).map((f) => `src/${d}/${f}`));
+  const files = ['spoken', 'sentences', 'captions', 'chapters', 'said', 'differs', 'voice', 'motion', 'storyboard', 'shot', 'isometric', 'layout', 'geom', 'timing', 'body', 'names', 'plane'].flatMap((d) => readdirSync(path.join(root, 'src', d)).filter((f) => f.endsWith('.js')).map((f) => `src/${d}/${f}`));
   const geometry = [...reach('geometry.js').keys()].map(relative), body = [...reach('body.js').keys()].map(relative);
   assert.ok(geometry.every((f) => f === 'geometry.js' || f.startsWith(GEOM)), 'the geometry door reaches nothing else');
   for (const f of files) assert.ok(pure.includes(f) || voice.includes(f) || motion.includes(f) || board.includes(f) || shot.includes(f) || iso.includes(f) || layout.includes(f) || geometry.includes(f) || body.includes(f), `${f} is behind no door`);

@@ -15,6 +15,7 @@
  */
 import { readGrid } from './grid.js';
 import { FAR, finite, framePoints, own, refuse, shown, stored } from './thing.js';
+import { slabClip } from '../plane/slab.js';
 
 /** The floor under a box is found in squares this many tiles a side (the router's lattice step, at its finest usual). */
 export const UNDER_CELL = 0.5;
@@ -96,7 +97,8 @@ export function floorUnder(box, grid, options = undefined) {
 /**
  * Whether a way on the frame, through `points` ([[x, y], …], straight between), passes strictly inside a box {x, y, w,
  * h}: a stretch of it that runs inside the box, not one along its edge or touching a corner. Each stretch is clipped to
- * the box's slab along x and along y in turn; what is left of it, if anything, is inside both.
+ * the box's slab along x and along y in turn; what is left of it, if anything, is inside both (src/plane/slab.js · slabClip,
+ * shared with the choreography door's route critic since 0.42.0).
  */
 export function crossesBox(points, box) {
   const way = framePoints(points, 'crossesBox: the way', { anyNumber: true });
@@ -106,14 +108,6 @@ export function crossesBox(points, box) {
   return way.slice(1).some(([qx, qy], k) => {
     const [px, py] = way[k];
     if (![px, py, qx, qy].every(Number.isFinite)) return false;
-    let t0 = 0, t1 = 1;
-    for (const [delta, lo, hi, from] of [[qx - px, x, x + w, px], [qy - py, y, y + h, py]]) {
-      if (Math.abs(delta) < 1e-12) { if (!(from > lo + 1e-9 && from < hi - 1e-9)) return false; continue; }
-      let a = (lo - from) / delta, b = (hi - from) / delta;
-      if (a > b) [a, b] = [b, a];
-      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
-      if (t1 - t0 <= 1e-9) return false;
-    }
-    return true;
+    return slabClip(px, py, qx, qy, x, y, x + w, y + h) !== null;   // the shared clip (src/plane/slab.js)
   });
 }

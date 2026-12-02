@@ -5,7 +5,7 @@
 import { rayAt } from './lens.js';
 import { meet } from './solid.js';
 import { nearerArea } from './nearer.js';
-import { areaOf, clipTo, rectangle } from './polygon.js';
+import { areaOf, clipTo, rectangle } from '../plane/polygon.js';
 
 const NEGLIGIBLE = 1e-12;
 const frameOf = (lens) => rectangle(0, 0, lens.w, lens.h);
