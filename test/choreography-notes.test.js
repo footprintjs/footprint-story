@@ -7,7 +7,10 @@ import { film, mark, hero, ramp, said, check } from './choreographyFrames.js';
 test('keyword-hold: a key word shown 0.3 s in a record of 5.0–5.3 s — not run, every showing being cut (the reviewer\'s probe)', () => {
   const r = check('keyword-hold', { drawn: film({ from: 5, to: 5.3 }, () => [mark('K', 'keyword', [100, 100, 200, 130])]) });
   assert.deepEqual(r.findings, []);
-  assert.equal(r.notRun, 'not run: every showing of a key word is cut by the record\'s ends, so how long each is held is not known');
+  assert.equal(r.notRun, 'not run: every showing of a key word is cut by the record\'s ends before it has held long enough, so how long each is held is not known');
+  // one cut that already held long enough read: judged, and it passes
+  const long = check('keyword-hold', { drawn: film({ from: 5, to: 6.5 }, () => [mark('K', 'keyword', [100, 100, 200, 130])]) });
+  assert.deepEqual([long.findings, long.notRun], [[], null]);
   assert.ok(r.all.notRun.some((n) => n.critic === 'keyword-hold'), 'listed among the critics that did not run');
 });
 
@@ -34,4 +37,10 @@ test('owner-alpha: a part whose owner is drawn in no frame is a note; owned mark
 test('stray-after-hide: an owner drawn in no frame is a note — when it hides cannot be seen', () => {
   const r = check('stray-after-hide', { drawn: film({ from: 1, to: 2 }, (t) => [mark('plug-a', 'part', [0, 0, 8, 8], { owner: 'route-9', alpha: ramp(t, 1.2, 1.5, 1, 0) })]) });
   assert.deepEqual(r.findings.map((f) => [f.level, f.message]), [['note', '"route-9" owns 1 mark but is drawn in no frame, so when it hides is not seen']]);
+});
+
+test('rests: a stillness cut by the record\'s end short of its limit is a note — it may run on; past its limit already, a warning', () => {
+  const ends = (stillFrom) => film({ from: 10, to: 12 }, (t) => [mark('hero', 'hero', [100 + 30 * Math.min(t, stillFrom), 400, 240 + 30 * Math.min(t, stillFrom), 500])]);
+  assert.deepEqual(check('rests', { drawn: ends(11.7) }).findings.map((f) => [f.level, said(f)]), [['note', 'the record ends on a still screen (0.3 s from 11.7 s): how long it rests is not known (at most 0.5 s) · fix: check a record that runs past the stillness']]);
+  assert.deepEqual(check('rests', { drawn: ends(11) }).findings.map((f) => f.level), ['warn']);
 });

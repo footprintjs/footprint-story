@@ -54,8 +54,8 @@ will be pinned to pass these critics, or say why.
 | `stray-after-hide` | R5: when an owner hides, its marks go, nothing unowned stays in its last box, nothing in that box changes as it fades | every hide (a note for an owner drawn in no frame) | no mark has an owner |
 | `home-frame` | R6: every stop inside the safe area under `framings.home`; an overview leaves home only on a named moment; a drill-down starts home and comes back | each stop; each stretch away from home (a note when no stop is drawn) | no `framings.home`; or no stop drawn and the camera never leaves home |
 | `hero-size` | R7: the hero at least 170 px wide at 1080p | each hero, at its narrowest | no hero |
-| `keyword-hold` | R7: a key word held by the reading law, 0.3 s a word and at least 1 s, from whole to leaving | each showing (a note for one cut by the record's ends) | no key word; or every showing cut by the record's ends |
-| `rests` | R9: a planned rest ≤ 1.0 s, an unplanned stillness ≤ 0.5 s, none in the opening 6 s | each still stretch | one frame |
+| `keyword-hold` | R7: a key word held by the reading law, 0.3 s a word and at least 1 s, from whole to leaving | each showing (a note for one cut by the record's ends short of its need) | no key word; or every showing cut short by the record's ends |
+| `rests` | R9: a planned rest ≤ 1.0 s, an unplanned stillness ≤ 0.5 s, none in the opening 6 s | each still stretch (a note for one cut by the record's ends short of its limit) | one frame |
 
 A record with **no marks** gives `not run: the kit marks nothing (owned(…))` from every critic, never a pass (case 34).
 A critic that had something to judge and found it clear says so in `measures` (a quiet stage with no flight, labels
@@ -129,14 +129,14 @@ Where the design leaves a choice, this is the reading taken — the one that rep
 - **hero-size** judges every frame the hero is seen, an entrance that grows it from nothing included.
 - **keyword-hold**: "whole" is the showing's fullest — alpha within one level of its highest, box within 0.2 px of its
   widest and tallest. Words are counted from `plan.keywords[].text`; a key word the plan does not spell is held to the
-  least, 1 s, and named by its mark. A showing cut by an end of the record (`cut`: `start`, `end` or `both`) is not
-  judged — its length is unknown — so it is a `note` naming the word and the end; when every showing is cut the critic is
-  `not run`.
+  least, 1 s, and named by its mark. A showing cut by an end of the record (`cut`: `start`, `end` or `both`) that has
+  not yet held long enough cannot be judged — its length is unknown — so it is a `note` naming the word and the end (one
+  that already held long enough read, and passes); when no showing can be judged the critic is `not run`.
 - **rests**: the screen changes when any mark enters, leaves, or changes alpha, sig or its frame box faster than 0.2 px
   a frame — a camera move is motion here. In the opening a stillness counts once it outlasts the settle gap (0.15 s),
   planned or not; a planned rest is a still stretch that holds its `at`, listed in `plan.plannedRests` (named apart from
-  round 4's `rests`, where a resting piece stands). A stretch that runs to the record's end is
-  judged as far as it is seen.
+  round 4's `rests`, where a resting piece stands). A stretch that runs off an end of the record is judged as far as it
+  is seen: already past its limit, a warning; short of it, a note (it may run on past the record).
 - **The glossary** is read and kept; round 2's `one-name` critic judges it.
 
 ## Bounds

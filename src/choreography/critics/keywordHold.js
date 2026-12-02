@@ -11,8 +11,9 @@
  * word that fades or grows in is counted from when it has arrived, and one that fades out from when it starts to go.
  * Its words are the plan's (`keywords: [{id, text}]`, counted between spaces); a key word the plan does not spell is
  * held to the least, 1 s, and named by its mark. A showing cut by an end of the record (`cut`: 'start', 'end' or 'both')
- * cannot be judged — how long it was held is not known — so it is a `note` naming the word and the end that cut it, never a
- * silent pass; when every showing is cut, the critic is `not run` and says why.
+ * that has not yet held long enough cannot be judged — how long it was held is not known — so it is a `note` naming the
+ * word and the end that cut it, never a silent pass (one that already held long enough read, and passes); when no showing
+ * can be judged, the critic is `not run` and says why.
  */
 import { CHOREOGRAPHY } from '../numbers.js';
 import { defineCritic, warn, note, seen } from './critic.js';
@@ -46,13 +47,14 @@ export const keywordHold = defineCritic({
       }
     }
     // a showing cut by the record's ends cannot be judged: when every one is, the critic did not run (idleFor says why)
-    return out.some((e) => e.basis.cut === null) ? out : null;
+    // (one cut that already holds long enough is judged: it read, whatever the record leaves out)
+    return out.some((e) => e.basis.cut === null || e.value >= e.basis.need - 1e-9) ? out : null;
   },
   idleFor({ drawn: frames }) {
-    return frames.some((f) => f.marks.some((m) => m.role === 'keyword' && seen(m))) ? 'every showing of a key word is cut by the record\'s ends, so how long each is held is not known' : 'no key word is drawn';
+    return frames.some((f) => f.marks.some((m) => m.role === 'keyword' && seen(m))) ? 'every showing of a key word is cut by the record\'s ends before it has held long enough, so how long each is held is not known' : 'no key word is drawn';
   },
   finding(value, who, basis) {
-    if (basis.cut !== null) {
+    if (basis.cut !== null && value < basis.need - 1e-9) {
       const where = { start: 'is already shown when the record starts', end: 'is still shown when the record ends', both: 'is shown from the record\'s start to its end' }[basis.cut];
       return note(`${quoted(basis.text ?? who)} ${where}, so how long it is held is not known (seen whole ${span(value)} s; it needs ${needText(basis.need)})`, `check a record that ${basis.cut === 'end' ? 'runs until it leaves' : basis.cut === 'start' ? 'starts before it enters' : 'starts before it enters and runs until it leaves'}`);
     }

@@ -113,7 +113,7 @@ test('the check\'s input: the plan, the framings and the glossary are read whole
   refused({ glossary: { counter: [3] } }, 'glossary.counter[0] is words');
   // read and kept: a narrowed safe area moves the labels-clear edge, and a glossary is accepted for round 2
   const r = checkChoreography({ drawn: film({ from: 0, to: 0.1 }, () => [mark('L', 'label', [100, 100, 180, 124])]), plan: { safe: [200, 40, 1560, 700] }, glossary: { counter: ['counter', 'desk'] } });
-  assert.deepEqual(r.findings.map((f) => f.message), ['label "L" sits 106 px past the safe area\'s left edge']);
+  assert.deepEqual(r.findings.filter((f) => f.critic === 'labels-clear').map((f) => f.message), ['label "L" sits 106 px past the safe area\'s left edge']);
 });
 
 test('readDrawn refuses a name whose role changes between frames, naming both frames and both roles', () => {

@@ -12,10 +12,11 @@
  * frame moves faster than 0.2 px a frame (marks.js · stepMost) — a camera move is motion here. A still stretch runs from a sample to the last sample
  * after it that nothing changed in; its seconds are the time between the two. In the opening a stillness counts once it
  * outlasts the settle gap (0.15 s): a pause shorter than a mover's own settle is part of the motion. A planned rest is
- * a still stretch that holds its `at`. A stretch that runs to the record's end is judged as far as it is seen.
+ * a still stretch that holds its `at`. A stretch that runs off an end of the record is judged as far as it is seen: past
+ * its limit already, a warning; short of it, a note — it may run on past the record.
  */
 import { CHOREOGRAPHY } from '../numbers.js';
-import { defineCritic, warn } from './critic.js';
+import { defineCritic, warn, note } from './critic.js';
 import { indexOf, stepMost } from '../marks.js';
 import { boxDiff } from '../boxes.js';
 import { moment, span, up } from '../words.js';
@@ -43,13 +44,19 @@ export const rests = defineCritic({
       const from = frames[k].t, to = frames[end].t, rest = planned.find((r) => r.at >= from - 1e-9 && r.at <= to + 1e-9);
       const inOpening = from < opening - 1e-9;
       const limit = inOpening ? CHOREOGRAPHY.settle.value : rest ? CHOREOGRAPHY.plannedRest.value : CHOREOGRAPHY.unplannedRest.value;
-      out.push({ who: null, value: to - from, basis: { from, to, planned: rest?.why ?? null, opening: inOpening, limit } });
+      const cut = k === 0 && end === frames.length - 1 ? 'both' : k === 0 ? 'start' : end === frames.length - 1 ? 'end' : null;
+      out.push({ who: null, value: to - from, basis: { from, to, planned: rest?.why ?? null, opening: inOpening, limit, cut } });
       k = end;
     }
     return out.length ? out : [{ who: null, value: 0, basis: { from: null, to: null, planned: null, opening: false, limit: CHOREOGRAPHY.unplannedRest.value } }];
   },
   finding(value, who, basis) {
-    if (!(value > basis.limit + 1e-9)) return null;
+    if (!(value > basis.limit + 1e-9)) {
+      // a stillness the record cuts short of its limit may run on past it: said, never passed in silence
+      if (!basis.cut) return null;
+      const where = { start: 'the record starts on', end: 'the record ends on', both: 'the whole record is' }[basis.cut];
+      return note(`${where} a still screen (${span(value)} s from ${moment(basis.from)} s): how long it rests is not known (at most ${span(basis.limit)} s)`, `check a record that ${basis.cut === 'end' ? 'runs past the stillness' : basis.cut === 'start' ? 'starts before the stillness' : 'starts before the stillness and runs past it'}`);
+    }
     const planned = CHOREOGRAPHY.plannedRest.value.toFixed(1), unplanned = CHOREOGRAPHY.unplannedRest.value.toFixed(1), over = up(value - basis.limit, 1);
     if (basis.opening) return warn(`still ${span(value)} s in the opening (at ${moment(basis.from)} s; the first ${CHOREOGRAPHY.opening.value} s keep moving)`, `start the next change sooner, or move the rest past ${CHOREOGRAPHY.opening.value} s`);
     if (basis.planned !== null) return warn(`the planned rest at ${moment(basis.from)} s (${basis.planned}) is still ${span(value)} s (planned: at most ${planned} s)`, `shorten it by ${over} s`);
