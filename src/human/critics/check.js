@@ -34,7 +34,10 @@ function pointTrack(track, point, critic) {
   const names = track.plan.points, rig = track.plan.rig, part = isRecord(names) && Object.hasOwn(names, point) ? names[point] : undefined;
   const i = typeof part === 'string' && isRecord(rig) && Array.isArray(rig.parts) ? rig.parts.findIndex((p) => isRecord(p) && p.name === part) : -1;
   if (i < 0) refuse(`${track.who}: the critic "${critic}" reads the point ${shown(point)}, which the plan does not name (plan.points: {${point}: a part of its rig})`);
-  const along = (samples) => Object.freeze(samples.map((s) => {
+  // a corrective step's hand is the reach's from where the step ends (body/strategy.js): while it steps, the hand only
+  // rides along with the body, and a hand's critic reads the reach it was planned as
+  const from = track.plan.kind === 'corrective-step' && finite(track.plan.reachFrom) ? track.plan.reachFrom : -Infinity;
+  const along = (samples) => Object.freeze(samples.filter((s) => !(s.t < from)).map((s) => {
     const p = Array.isArray(s.points) ? s.points[i] : undefined;
     if (!Array.isArray(p)) refuse(`${track.who}: the critic "${critic}" reads ${shown(point)}, the end of part "${part}", and a sample gives no points[${i}]`);
     return Object.freeze({ ...s, x: p[0], y: p[1] });

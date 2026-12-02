@@ -33,6 +33,7 @@ import { placeParts, centreOf } from '../../body/pose.js';
 import { twoBone } from '../../body/twoBone.js';
 import { minJerkModel } from '../models/minJerk.js';
 import { isWrapped, sampleWrapped, wrappedPushes } from '../models/wrap.js';
+import { sampleWalk } from './walk.js';
 
 /** The share of the arm's reach past which the spine leans (§3). A hand that STARTS further out (an arm hanging almost
  *  straight, or held out by the move before) starts the lean where it starts (`plan.leanFrom`, px): else the first
@@ -204,6 +205,12 @@ export function aroundRig(rig, plan, driver) {
 /** The body at t, from its plan (its rig resolved) alone. Pure. */
 export function sampleLimb(plan, t) {
   if (!plan.rig) refuse(`a limb move's plan names its rig ("${plan.body}"): sample it through sampleMove with the bodies it was planned with ({bodies: [rig]})`);
+  // a corrective step (strategy.js): the walk, then the reach from where it ended; while it steps the hand has no path
+  // of its own to miss, and no arm is solved to clamp
+  if (plan.kind === 'corrective-step') {
+    if (t < plan.reachFrom) return { ...sampleWalk({ ...plan.step, rig: plan.rig }, t), miss: 0 };
+    return sampleLimb({ ...plan.reach, rig: plan.rig }, t - plan.reachFrom);
+  }
   const rig = rigFor(plan.rig), d = driverAt(plan.driver, t), s = solveAt(rig, plan, [d.x, d.y], d.progress, t);
   const placed = placeParts(rig, s.pose), [x, y] = centreOf(rig, placed), hand = placed[plan.chainParts[1]].end;
   return { x, y, points: placed.map((p) => [p.end[0], p.end[1]]), angles: placed.map((p) => p.angle), down: rig.feet.map(() => 1), clamp: s.clamp, bound: s.bound, clampPart: s.clampPart, miss: Math.hypot(hand[0] - d.x, hand[1] - d.y) };

@@ -25,7 +25,8 @@
  *
  * The plane is the side plane (§1): a walk goes along its floor, every point of the path on the start's floor (stairs and
  * slopes come later), each point no nearer the start than the one before along the way the body faces (a turn round
- * flips facing, a rig's own field: a later round). Pure: the same rig, path and gait give the same plan, bit for bit.
+ * flips facing, a rig's own field: a later round) — or, with `back: true`, along the way behind it: steps backward, the
+ * body still facing its way, as a corrective step back is taken (the walk's gait numbers kept, ours: one or two steps). Pure: the same rig, path and gait give the same plan, bit for bit.
  */
 import { finite, readList, readPoint, readRecord, refuse, shown, stored } from './read.js';
 import { infoOf, rigOf } from './rig.js';
@@ -53,7 +54,7 @@ const ON_FLOOR = 1e-6;
 /** A walk shorter than this (px) goes nowhere: refused (ours, under a pixel cannot be seen). */
 export const LEAST_WALK = 1e-3;
 
-const GAIT_KEYS = ['pace', 'speed'];
+const GAIT_KEYS = ['pace', 'speed', 'back'];
 
 /** The rig's legs, one a foot in the rig's order: the two-bone chain that ends where the foot starts. Refused: a rig that
  *  has not exactly two feet, or a foot with no two-bone leg above it. (Internal to src/body; the walk model reads it.) */
@@ -80,6 +81,8 @@ export const legLengthOf = (rig) => { const r = rigOf(rig); return Math.min(...l
 export function gaitOf(rig, gait = {}) {
   const r = rigOf(rig);
   readRecord(gait ?? {}, GAIT_KEYS, 'a walk\'s gait');
+  const back = stored(gait ?? {}, 'back', "a walk's back");
+  if (back !== undefined && typeof back !== 'boolean') refuse(`a walk's back is true (steps backward, the body still facing its way) or false — not ${shown(back)}`);
   const pace = stored(gait ?? {}, 'pace', "a walk's pace"), speed = stored(gait ?? {}, 'speed', "a walk's speed");
   if (pace !== undefined && speed !== undefined) refuse(`a walk gives pace or speed, not both — pace: ${shown(pace)}, speed: ${shown(speed)}`);
   const L = legLengthOf(r), fastest = Math.sqrt(WALK_RUN_FROUDE * GRAVITY * L);
@@ -99,14 +102,16 @@ export function gaitOf(rig, gait = {}) {
 
 const round = (n) => Math.round(n * 100) / 100;
 
-/** The path read: 2 to MOST_PATH_POINTS floor points, on the start's floor, never back along the way the body faces. */
-function readPath(r, path) {
+/** The path read: 2 to MOST_PATH_POINTS floor points, on the start's floor, never back along the way it goes: the way
+ *  the body faces, or straight behind it for a walk stepping back (`back`). */
+function readPath(r, path, back) {
   const points = readList(path, "a walk's path (the floor point it stands on, then the places it walks through)", { least: 2, most: MOST_PATH_POINTS }).map((p, i) => readPoint(p, `a walk's path[${i}]`));
-  const [x0, y0] = points[0], f = r.facing;
+  const [x0, y0] = points[0], f = back ? -r.facing : r.facing;
   let length = 0;
   for (let i = 1; i < points.length; i += 1) {
     const [x, y] = points[i], along = f * (x - points[i - 1][0]);
     if (Math.abs(y - y0) > ON_FLOOR) refuse(`a walk's path[${i}] is [${x}, ${y}], off the floor it stands on (y ${y0}): in the side plane a walk stays on its floor — give [${x}, ${y0}] (stairs and slopes come later)`);
+    if (along < 0 && back) refuse(`a walk's path[${i}] lies in front of rig "${r.name}", and it steps back: every place behind the one before`);
     if (along < 0) refuse(`a walk's path[${i}] lies behind rig "${r.name}" (it faces ${f === 1 ? '+x' : '−x'}): turning round flips facing, the rig's own — a turn step comes in a later round; walk ${f === 1 ? 'right' : 'left'}, or hand in the rig facing ${-f}`);
     length += along;
   }
@@ -117,10 +122,10 @@ function readPath(r, path) {
 
 /** The footsteps from a path and a gait: the gait numbers, the standing contacts, the footsteps (see the head of the file). Frozen. */
 export function planSteps(rig, path, gait = {}) {
-  const r = rigOf(rig), legs = legsOf(r), g = gaitOf(r, gait), { x0, y0, length } = readPath(r, path);
+  const r = rigOf(rig), legs = legsOf(r), g = gaitOf(r, gait), back = stored(gait ?? {}, 'back', "a walk's back") === true, { x0, y0, length } = readPath(r, path, back);
   const n = Math.max(1, Math.ceil(length / g.step - 1e-9));
   if (n + 1 > MOST_STEPS) refuse(`a walk of ${Math.round(length)} px is ${n + 1} footsteps at a step of ${round(g.step)} px — at most ${MOST_STEPS}: split it into walks`);
-  const s = length / n, T = g.stepSeconds, f = r.facing, lift = 2 * DOUBLE_SHARE * T, stance = 2 * STANCE_SHARE * T;
+  const s = length / n, T = g.stepSeconds, f = back ? -r.facing : r.facing, lift = 2 * DOUBLE_SHARE * T, stance = 2 * STANCE_SHARE * T;
   const seconds = (n + 1) * T + lift;
   const place = (k) => Object.freeze([x0 + f * (k === n ? length : k * s), y0]);
   const lead = 0, other = 1, footOf = (k) => (k % 2 === 1 ? lead : other);
@@ -129,6 +134,6 @@ export function planSteps(rig, path, gait = {}) {
   const footsteps = [];
   for (let k = 1; k <= n; k += 1) footsteps.push(contact(footOf(k), place(k), [k * T, k === n ? seconds : k * T + stance]));
   footsteps.push(contact(footOf(n) === lead ? other : lead, place(n), [(n + 1) * T, seconds]));
-  return Object.freeze({ gait: g, facing: f, floor: y0, from: Object.freeze([x0, y0]), to: place(n), distance: length, steps: n, step: s, stepSeconds: T, seconds,
+  return Object.freeze({ gait: g, facing: r.facing, travel: back ? -1 : 1, floor: y0, from: Object.freeze([x0, y0]), to: place(n), distance: length, steps: n, step: s, stepSeconds: T, seconds,
     lead: legs[lead].footName, standing, footsteps: Object.freeze(footsteps) });
 }

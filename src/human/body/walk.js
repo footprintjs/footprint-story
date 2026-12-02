@@ -15,7 +15,8 @@
  *      KNEE_SOFT — and in double support it is held at the lowest height from which both planted ankles lie within that
  *      arc. So every planted knee is bent at least KNEE_SOFT while the body walks, and every planted ankle is in reach:
  *      a planted ankle is put where its footstep is, exactly, and holds (two-bone IK, closed form).
- *   2. a swinging foot travels to its next footstep by minimum jerk, lifted on a bow that peaks mid-swing (LIFT);
+ *   2. a swinging foot travels to its next footstep by minimum jerk, lifted on a bow that peaks mid-swing (LIFT): 16u²(1 − u)²,
+ *      still at both ends, so a foot leaves the floor and sets down on it softly and the leg never snaps straight;
  *   3. each leg is solved by twoBone from the hip to its ankle, the rig's foot height above the footstep's place; the
  *      foot is laid flat while down (as far as the ankle's window lets it: at push-off the trailing heel may lift, the
  *      ankle holds) and pitches by minimum jerk, toe down and back to flat, in the swing (TOE_PITCH);
@@ -33,7 +34,7 @@ import { planSteps, legsOf, GRAVITY } from '../../body/steps.js';
 import { minJerk } from '../../timing/minJerk.js';
 import { intentKeys, round } from '../models/options.js';
 import { floorOf, rigDigest } from './bodies.js';
-import { supportOf, overSupport, BALANCE_MARGIN } from './measures.js';
+import { supportOf, overSupport, BALANCE_MARGIN, HEEL_SHARE } from './measures.js';
 
 /** The stance knee's least bend while walking (rad, ours): a straight stance knee reads as stilts; the arc it sets then
  *  sets the hip's height. */
@@ -85,13 +86,13 @@ function frameOf(rig, start, steps, who) {
  */
 export function buildWalk(rig, start, spec) {
   const { who } = spec, f = rig.facing, stand = floorOf(rig, start);
-  const steps = planSteps(rig, [stand, ...spec.path], spec.gait ?? {});
+  const steps = planSteps(rig, [stand, ...spec.path], { ...(spec.gait ?? {}), ...(spec.back ? { back: true } : {}) });
   const fr = frameOf(rig, start, steps, who);
   const contacts = Object.freeze([...steps.standing, ...steps.footsteps].map((c) => Object.freeze({ foot: c.foot, place: c.place, down: c.down })));
   const g = steps.gait;
   const basis = { body: rig.name, legLength: g.legLength, froude: g.froude, pace: g.pace, speed: g.speed, stride: g.stride, step: steps.step, steps: steps.steps, cadence: g.cadence, perMinute: g.perMinute, seconds: steps.seconds };
   const plan = { kind: 'walk', seconds: steps.seconds, pushes: steps.footsteps.length, body: rig.name, rigDigest: rigDigest(rig), first: spec.first === true, start, end: start,
-    steps: { from: steps.from, to: steps.to, distance: steps.distance, steps: steps.steps, step: steps.step, stepSeconds: steps.stepSeconds, seconds: steps.seconds, lead: steps.lead, facing: f },
+    steps: { from: steps.from, to: steps.to, distance: steps.distance, steps: steps.steps, step: steps.step, stepSeconds: steps.stepSeconds, seconds: steps.seconds, lead: steps.lead, facing: f, travel: steps.travel },
     contacts, frame: { ...fr, legs: fr.legs.map((l) => ({ foot: l.foot, chain: l.chain, parts: [...l.parts] })) }, aim: 'to', target: [...steps.to], stand: [...stand],
     points: Object.fromEntries(fr.legs.map((l, j) => [`ankle-${j}`, rig.parts[l.parts[1]].name])), basis,
     why: `${steps.footsteps.length} footsteps over ${round(steps.distance, 1)} px: a step of ${round(steps.step, 1)} px at ${round(g.perMinute, 0)} steps a minute (Froude ${round(g.froude, 2)}: ${g.pace ? `pace '${g.pace}'` : `speed ${round(g.speed, 0)} px/s`}), the stride from the leg's ${round(g.legLength, 1)} px` };
@@ -140,7 +141,7 @@ function footAt(plan, j, t) {
       if (t >= c.down[0] || i === 0) return { at: ankle(c.place), down: t >= c.down[0] && t <= c.down[1] ? 1 : 0, pitch: 0 };
       // swinging from the contact before to this one
       const b = mine[i - 1], u = (t - b.down[1]) / (c.down[0] - b.down[1]), m = minJerk(u);
-      const from = ankle(b.place), to = ankle(c.place), lift = LIFT * plan.basis.legLength * Math.sin(Math.PI * u);
+      const from = ankle(b.place), to = ankle(c.place), lift = LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
       const pitch = TOE_PITCH * (u < 0.5 ? minJerk(2 * u) : minJerk(2 - 2 * u));
       return { at: [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m - lift], down: 0, pitch };
     }
@@ -151,15 +152,16 @@ function footAt(plan, j, t) {
 
 /** The pose at t from the plan and its rig, and what the solve reports. Pure. */
 export function walkPoseAt(rig, plan, t) {
-  const { frame: fr, steps, start } = plan, f = fr.facing, tt = Math.min(Math.max(t, 0), steps.seconds);
+  const { frame: fr, steps, start } = plan, f = fr.facing, d = f * steps.travel, tt = Math.min(Math.max(t, 0), steps.seconds);
   const { x, v } = hipTravel(steps, tt), h = hipHeight(steps, fr, tt, x);
-  const hip = [fr.x0 + f * x, fr.ankleY - h];
+  const hip = [fr.x0 + d * x, fr.ankleY - h];
   const feet = fr.legs.map((_, j) => footAt(plan, j, tt));
   const angles = [...start.angles];
-  if (fr.lean >= 0) angles[fr.lean] += f * LEAN * Math.min(1, v / (steps.step / steps.stepSeconds));
+  if (fr.lean >= 0) angles[fr.lean] += f * steps.travel * LEAN * Math.min(1, v / (steps.step / steps.stepSeconds));
   fr.arms.forEach((part, j) => {
     if (part < 0) return;
-    const phi = Math.min(1, Math.max(-1, (f * (feet[j].at[0] - hip[0])) / (0.6 * steps.step)));
+    // read against the gait's own step (not the evened one), so a short step swings the arms a little, not all the way
+    const phi = Math.min(1, Math.max(-1, (f * (feet[j].at[0] - hip[0])) / (0.3 * plan.basis.stride)));
     angles[part] += f * ARM_SWING * phi;
   });
   let pose = { root: [hip[0] - fr.hipOffset[0], hip[1] - fr.hipOffset[1]], turn: start.turn, angles };
@@ -205,19 +207,21 @@ function centreAndVelocity(rig, plan, t) {
 
 /**
  * The walk's balance margin (§4): at each heel strike the extrapolated centre of mass (XCoM = x + v / √(g / L), Hof,
- * Gazendam & Sinke 2005) must lie behind the new foot's toe, BALANCE_MARGIN of a foot inside it; and standing at the
+ * Gazendam & Sinke 2005) must lie behind the new foot's toe (in front of its heel, stepping back), BALANCE_MARGIN of a
+ * foot inside it; and standing at the
  * start and at the end, the centre over the feet (the still rule, measures.js · supportOf). `value`: px past the edge at
  * the worst moment (under 0: inside by that much); `at`; `side` ('toes' | 'heels'); `xcom` at that moment, or null.
  */
 export function walkBalance(rig, plan) {
-  const L = plan.basis.legLength, w0 = Math.sqrt(GRAVITY / L), f = plan.frame.facing;
+  const L = plan.basis.legLength, w0 = Math.sqrt(GRAVITY / L), f = plan.frame.facing, travel = plan.steps.travel, d = f * travel;
   const footLength = Math.max(...plan.frame.legs.map((l) => rig.parts[l.foot].length)), m = BALANCE_MARGIN * footLength;
   let value = -Infinity, at = 0, side = 'toes', xcom = null;
   const see = (o, t, s, xc) => { if (o > value) { value = o; at = t; side = s; xcom = xc; } };
   for (const c of plan.contacts.slice(2)) {
     const t = c.down[0], { c: centre, v } = centreAndVelocity(rig, plan, t), x = centre[0] + v[0] / w0;
-    const toe = c.place[0] + f * footLength;
-    see(f * (x - toe) + m, t, 'toes', x);
+    // the new foot's far edge the way the body goes: its toe walking on, its heel stepping back
+    const edge = travel === 1 ? c.place[0] + f * footLength : c.place[0] - f * HEEL_SHARE * footLength;
+    see(d * (x - edge) + m, t, travel === 1 ? 'toes' : 'heels', x);
   }
   for (const t of [0, plan.seconds]) {
     const span = supportOf(rig, walkPoseAt(rig, plan, t).pose), cx = centreAndVelocity(rig, plan, t).c[0], o = overSupport(cx, span);

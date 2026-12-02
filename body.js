@@ -14,3 +14,4 @@ export { restPose, placeParts, centreOf } from './src/body/pose.js';
 export { windowAngle, clampPose, mirrorPose } from './src/body/limits.js';
 export { twoBone, REACH_TOLERANCE } from './src/body/twoBone.js';
 export { fabrik } from './src/body/fabrik.js';
+export { planSteps, gaitOf, PACE_FROUDE, WALK_RUN_FROUDE, STANCE_SHARE, DOUBLE_SHARE, MOST_STEPS } from './src/body/steps.js';
