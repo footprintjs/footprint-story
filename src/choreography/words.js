@@ -22,3 +22,15 @@ export const boxText = (b) => `[${b.map((v) => Math.round(v)).join(', ')}]`;
 export const quoted = (id) => JSON.stringify(id);
 /** Names said together: "hero", or "a" and "b", or "a", "b" and "c". */
 export const together = (ids) => (ids.length === 1 ? quoted(ids[0]) : `${ids.slice(0, -1).map(quoted).join(', ')} and ${quoted(ids.at(-1))}`);
+/**
+ * Words said, as a script check quotes them: the words as the voice says them (a number in words), the punctuation at
+ * either end dropped, at most 12 words and 120 letters — past that the first are shown, then "…", so a message stays a
+ * line a person reads (and within a finding's 400 letters) however long the repeat.
+ */
+export function phrase(words) {
+  const MOST_WORDS = 12, MOST_LETTERS = 120;
+  let s = words.slice(0, MOST_WORDS).map((w) => w.raw).join(' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const cut = words.length > MOST_WORDS || s.length > MOST_LETTERS;
+  if (s.length > MOST_LETTERS) s = s.slice(0, MOST_LETTERS);
+  return cut ? `${s} …` : s;
+}

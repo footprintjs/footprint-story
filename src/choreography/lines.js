@@ -1,0 +1,92 @@
+/**
+ * A film's script, read: its lines in the order said — the narration step's line (`{id, text}`, src/voice/narrate.js,
+ * '' says nothing) with what a script check needs to time it.
+ *
+ *   readLines([{ id?, text, at?, words?, slots? }, …], what = 'lines', rules = DEFAULT_RULES)
+ *     → the lines, checked and frozen, as given — or a refusal naming the line and the field:
+ *       "choreography: lines[3].at is at or after lines[2]'s start (12.0 s) — not 10"
+ *   sayingsOf(lines) → {words: [{raw, norm, line, start, end}], lines: [{who, at, end, voiced, count, unspaced}], rules}
+ *
+ *   id     the line's name (optional; a name once): findings name the line by it, else as lines[i]
+ *   text   the line as written ('' says nothing), at most 10,000 letters
+ *   at     its start on the film, seconds (optional): left out, it starts where the line before it ends (0 for the first)
+ *          — so a script with no times yet is said back to back, which puts sayings no further apart than the film will
+ *   words  the voice's timed words, [{text, start, end}] in seconds from the line's start (a clip's `words`, as
+ *          footprint-story/voice · clipFor gives them): left out, the line is timed by the estimate (said.js)
+ *   slots  the line's slots, [[shown, spoken], …], as src/spoken · spokenMap takes them: a number said by hand
+ *
+ * The lines' words as spoken — and so the reading's cost — are worked out once, as they are read, and remembered for the
+ * frozen list (a WeakMap), so the two script critics read nothing twice. WHY refuse rather than skip: a check over a line it
+ * could not time would pass what it never heard.
+ */
+import { CHOREOGRAPHY } from './numbers.js';
+import { refuse, shown, readRecord, readList, readName, readNumber, guarded } from './read.js';
+import { moment } from './words.js';
+import { DEFAULT_RULES, saidWords, timed } from './said.js';
+import { UNSPACED } from '../spoken/unspaced.js';
+
+export const LINE_KEYS = Object.freeze(['id', 'text', 'at', 'words', 'slots']);
+/** The most letters one line's text holds. Ours: a bound, ten times a storyboard's notes (src/storyboard/words.js · MOST.notes). */
+export const MOST_TEXT = 10000;
+const SAID = new WeakMap();
+
+/** The voice's timed words, read: [{text, start, end}], starts in order, each start at or before its end. */
+function readVoice(v, what) {
+  const most = CHOREOGRAPHY.mostWords.value;
+  return Object.freeze(readList(v, what, most).map((w, k) => {
+    const at = `${what}[${k}]`, r = readRecord(w, ['text', 'start', 'end'], at);
+    if (typeof r.text !== 'string' || r.text.length > MOST_TEXT) refuse(`${at}.text is the word as the voice said it — not ${shown(r.text)}`);
+    readNumber(r.start, `${at}.start`, { lo: 0 });
+    readNumber(r.end, `${at}.end`, { lo: r.start });
+    return Object.freeze({ text: r.text, start: r.start, end: r.end });
+  }).map((w, k, all) => {
+    if (k && w.start < all[k - 1].start) refuse(`${what}[${k}].start is at or after the word before it (${all[k - 1].start} s) — not ${w.start}: a voice says its words in order`);
+    return w;
+  }));
+}
+
+/** The slots, read as plain pairs (a getter is never run); spokenMap checks what they say. */
+const readSlots = (v, what) => Object.freeze(readList(v, what, 1024).map((pair, k) => Object.freeze(readList(pair, `${what}[${k}]`, 2))));
+
+/** The lines, read (see the module's header). */
+export function readLines(v, what = 'lines', rules = DEFAULT_RULES) {
+  return guarded(what, () => readAll(v, what, rules));
+}
+
+function readAll(v, what, rules) {
+  const list = readList(v, what, CHOREOGRAPHY.mostLines.value), ids = new Set(), out = [], words = [], lines = [];
+  let end = 0, start = null;
+  list.forEach((x, i) => {
+    const at = `${what}[${i}]`, r = readRecord(x, LINE_KEYS, at);
+    if (typeof r.text !== 'string' || r.text.length > MOST_TEXT) refuse(`${at}.text is the line as written ('' says nothing), at most ${MOST_TEXT} letters — not ${shown(r.text)}`);
+    if (r.id !== undefined) {
+      readName(r.id, `${at}.id`);
+      if (ids.has(r.id)) refuse(`${at}.id is "${r.id}" again: one line a name`);
+      ids.add(r.id);
+    }
+    if (r.at !== undefined) {
+      readNumber(r.at, `${at}.at`, { lo: 0 });
+      if (start !== null && r.at < start) refuse(`${at}.at is at or after ${what}[${i - 1}]'s start (${moment(start)} s) — not ${r.at}: lines are listed in the order said`);
+    }
+    const slots = r.slots === undefined ? undefined : readSlots(r.slots, `${at}.slots`);
+    const voice = r.words === undefined ? null : readVoice(r.words, `${at}.words`);
+    const said = saidWords(r.text, { slots, rules }, at);
+    if (words.length + said.length > CHOREOGRAPHY.mostWords.value) refuse(`${what}: a script check reads at most ${CHOREOGRAPHY.mostWords.value} words as spoken — ${at} passes it: check the script in parts`);
+    start = r.at ?? end;
+    const t = timed(said, voice, start, at);
+    const unspaced = said.filter((w) => UNSPACED.test(w.raw)).map((w) => w.raw);
+    for (const w of t.words) words.push(Object.freeze({ ...w, line: i }));
+    lines.push(Object.freeze({ who: r.id ?? at, at: start, end: t.end, voiced: voice !== null, count: said.length, unspaced: Object.freeze(unspaced) }));
+    end = t.end;
+    out.push(Object.freeze({ ...(r.id !== undefined ? { id: r.id } : {}), text: r.text, ...(r.at !== undefined ? { at: r.at } : {}), ...(voice ? { words: voice } : {}), ...(slots ? { slots } : {}) }));
+  });
+  const read = Object.freeze(out);
+  SAID.set(read, Object.freeze({ words: Object.freeze(words), lines: Object.freeze(lines), rules }));
+  return read;
+}
+
+/** The lines as said, worked out when they were read; a list read elsewhere (a copy) is read again, by the default rules. */
+export function sayingsOf(lines) {
+  if (!SAID.has(lines)) return SAID.get(readLines(lines));
+  return SAID.get(lines);
+}

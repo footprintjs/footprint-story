@@ -41,6 +41,13 @@ export const CHOREOGRAPHY = Object.freeze({
   frame: n(Object.freeze([1600, 900]), 'px', 'StoryReel\'s frame: the drawn record\'s boxes are frame px at 1600 × 900', 'the frame a drawn record is measured in'),
   safe: n(Object.freeze([40, 40, 1560, 700]), 'px', 'StoryReel\'s safe area (KEYWORD.safe: 40–1560 × 40–700 of 1600 × 900)', 'the safe area, unless the plan narrows it (plan.safe)'),
   at1080: n(1.2, 'ratio', '1920 ÷ 1600: the frame\'s px at 1080p', 'a width in frame px times this is its width at 1080p'),
+  // R10 script checks (round 2): decision 6 sets the window and the run as settings — this design's own choice, not
+  // measured and not the trial's (the trial had no script check)
+  saidAgainWindow: n(8, 's', 'design setting (decision 6): this design\'s own choice, not measured', 'a run of words said again within this long after its last saying ended is said again'),
+  saidAgainLeast: n(3, 'words', 'design setting (decision 6): this design\'s own choice, not measured', 'the fewest words a run said again has'),
+  speakingRate: n(3, 'words a second', 'ours: a brisk narrator, 180 words a minute — chosen fast, so before a voice exists the estimate never puts two sayings further apart than a brisk voice would say them (it reports more, never less); not measured', 'before a line is voiced, each of its words as spoken is given 1 ÷ this many seconds, from the line\'s start'),
+  mostLines: n(20000, 'lines', 'ours: a bound — a long film\'s script with room to spare', 'the most lines a script check reads'),
+  mostWords: n(200000, 'words', 'ours: a bound — over 18 hours of speech at the speaking rate', 'the most words as spoken a script check reads, in all its lines (and the most timed words a line\'s voice gives)'),
   // ours — what the design leaves to the code
   seen: n(1 / 255, 'alpha', 'ours: one level of an 8-bit channel, the least change a screen shows', 'an alpha under this is not seen; alphas closer than this are equal'),
   bendTurn: n(Math.acos(0.99) * 180 / Math.PI, 'degrees', 'ours: the turn under which fs isometric/hairpins.js reads two stretches as one way (cosine 0.99, about 8.1°)', 'a curve (a run of turns one way) turning at least this much in all is a bend'),

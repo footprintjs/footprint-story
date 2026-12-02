@@ -4,6 +4,7 @@
 
 // spoken — one text as shown and as spoken
 export { normSpeech } from './src/spoken/normSpeech.js';
+export { wordsOf } from './src/spoken/words.js';
 export { numberWords } from './src/spoken/digits.js';
 export { SPELL, SAY, autoRules } from './src/spoken/rules.js';
 export { findSlot, checkSlots } from './src/spoken/slots.js';

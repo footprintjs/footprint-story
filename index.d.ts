@@ -8,6 +8,8 @@
 
 /** Letters, their combining marks and digits only, NFKC, lower case: how two spellings of what is said are compared (கடை is not கட). */
 export function normSpeech(text: string): string;
+/** A line's words as a voice's aligner splits them: on white space ("  Hello,   world! " → ['Hello,', 'world!']). The one rule the recorded takes and the script checks split a line by. */
+export function wordsOf(text: string): string[];
 /** A whole number (0 to 999 999 999 999 999) in words: 42 → "forty-two", 1000000 → "one million". */
 export function numberWords(n: number): string;
 /** Words a voice misreads as a word, and how to say them: spelled (UI → "U I", API → "A P I", APIs → "A P Is"). Every other acronym stays as written. */

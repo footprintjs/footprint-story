@@ -66,3 +66,31 @@ export const safeOf = (plan) => plan.safe ?? CHOREOGRAPHY.safe.value;
  *  than 2^22, CHOREOGRAPHY.mostAllMarks) — a key no name can collide with, and cheap to count by the million. */
 export function namer() { const ids = new Map(); return (id) => ids.get(id) ?? (ids.set(id, ids.size), ids.size - 1); }
 export const PAIR = 2 ** 22;
+
+/**
+ * A script critic (R10, round 2): the same shape, but it reads the script's lines and the glossary, never the drawing —
+ * so a record with no marks does not stop it, and it can be judged with no drawn record at all (script.js · saidAgain,
+ * oneName). `script: true` tells the check's steps so. Its input is already read (input.js or script.js).
+ */
+export function defineScriptCritic({ name, limit, idle, idleFor = undefined, measure, finding }) {
+  return Object.freeze({ name, limit, idle, finding, script: true,
+    idleFor: (input) => (idleFor ? idleFor(input) : idle),
+    measure: (input, options = undefined) => {
+      const got = measure(input, { count: options?.count });
+      return got && got.length ? Object.freeze(got) : null;
+    } });
+}
+
+/**
+ * The entries a script critic lists, at most CHOREOGRAPHY.mostFindings of each level kept whole, the rest only counted —
+ * so a script that says "the the the …" a hundred thousand times neither builds a hundred thousand entries nor words them.
+ * `add(level, entry)`; `entries()` gives the kept ones then a closing entry per level that had more ({who: null, value: n,
+ * basis: {unlisted: n, level}}, which the listing counts with the closing finding).
+ */
+export function capped(most = CHOREOGRAPHY.mostFindings.value) {
+  const kept = { warn: 0, note: 0 }, more = { warn: 0, note: 0 }, out = [];
+  return {
+    add(level, entry) { if (kept[level] < most) { kept[level] += 1; out.push(entry); } else more[level] += 1; },
+    entries: () => [...out, ...['warn', 'note'].filter((l) => more[l]).map((l) => ({ who: null, value: more[l], basis: { unlisted: more[l], level: l } }))],
+  };
+}
