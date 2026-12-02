@@ -27,6 +27,9 @@ import { seeded } from '../../seed/seeded.js';
 import { familyOf, modelsWith, chooseModel } from './registry.js';
 import { basePlan, isWrapped, sampleWrapped, wrappedPushes } from './wrap.js';
 import { BASE_RATE, stepNeed } from './resolve.js';
+import { readBodies, bodyOf, bodyFamilyOf, standingPose, USUAL_BODY_MODELS } from '../body/bodies.js';
+import { bodyAround } from '../body/solve.js';
+import { readPose } from '../../body/pose.js';
 
 export const MOST_TRACK_SAMPLES = 100000;
 /** The most numbers or points one list in a sample may hold (a hanging chain's links, say). */
@@ -65,26 +68,44 @@ export function whoOf(intent, fallback) {
 /** A move planned from an intent: the model chosen and why, its options checked once, its plan as frozen plain data. */
 export function planMove(intent, settings = undefined) {
   if (!isRecord(intent)) refuse(`planMove takes an intent {do, …} ({do: 'reach', from: [x, y], to: [x, y]}) — not ${shown(intent)}`);
-  if (settings !== undefined && settings !== null && !isRecord(settings)) refuse(`planMove's settings are {models, critics, frame}, or none — not ${shown(settings)}`);
+  if (settings !== undefined && settings !== null && !isRecord(settings)) refuse(`planMove's settings are {models, critics, frame, bodies, start}, or none — not ${shown(settings)}`);
   const set = (k) => (settings ? stored(settings, k, `planMove's ${k}`) : undefined);
   const { who, name: rawName } = whoOf(intent, (name) => (name !== undefined ? `"${name}"` : 'the move'));
   const copy = plainCopy(intent, `${who} (an intent)`);
-  const doWord = copy.do, family = familyOf(doWord, who);
+  // a body's move (an intent naming a body: docs/design/2026-11-bodies.md §6) reads its do in BODY_DOS and is planned
+  // from a start pose: `start` given (the end of that body's move before), else the rig's rest pose standing at `from`
+  const rig = bodyOf(copy, readBodies(set('bodies'), 'planMove'), who), body = rig ? startOf(rig, copy, set('start'), who) : null;
+  if (!rig && set('start') !== undefined) refuse(`${who}: planMove's start is a body's pose, for an intent that names its body — this one names none`);
+  const doWord = copy.do, family = rig ? bodyFamilyOf(doWord, who) : familyOf(doWord, who);
   const frame = set('frame') === undefined ? null : readPoint(set('frame'), "planMove's frame (its width and height)");
   const models = modelsWith(set('models'), set('critics'));
   const { named, options } = readModelEntry(copy.model, who);
-  const { model, how, by } = chooseModel(models, family, named, doWord, who);
+  const { model, how, by } = rig ? chooseModel(models, family, named, doWord, who, USUAL_BODY_MODELS[doWord]) : chooseModel(models, family, named, doWord, who);
   for (const k of Object.keys(options)) if (!model.options.includes(k)) refuse(`${who}'s model "${model.name}" takes ${model.options.length ? model.options.join(', ') : 'no options'} — not ${shown(k)}`);
   if (model.check) model.check(options);
   const shape = Object.fromEntries(Object.keys(copy).filter((k) => !UNSEEDED_KEYS.includes(k) && k !== 'model' && k !== 'name').map((k) => [k, copy[k]]));
   const random = seeded(canonical(['human', model.name, options, rawName ?? null, shape]));
-  const context = Object.freeze({ who, name: rawName ?? null, options, random, frame });
+  const context = Object.freeze(rig ? { who, name: rawName ?? null, options, random, frame, body: rig, start: body } : { who, name: rawName ?? null, options, random, frame });
   const plan = plainCopy(model.plan(copy, context), `${who}: the model "${model.name}"'s plan`);
   if (!isRecord(plan) || !(finite(plan.seconds) && plan.seconds >= 0 && plan.seconds <= MOST_SECONDS)) refuse(`${who}: the model "${model.name}"'s plan is {seconds, …}: how long the move takes, from 0 to ${MOST_SECONDS} s — not ${shown(isRecord(plan) ? plan.seconds : plan)}`);
   if (plan.pushes !== undefined && !(Number.isInteger(plan.pushes) && plan.pushes >= 0 && plan.pushes <= 100000)) refuse(`${who}: the model "${model.name}"'s plan's pushes is how many pushes the move is made of, a whole number from 0 — not ${shown(plan.pushes)}`);
   if (plan.basis !== undefined && !(isRecord(plan.basis) && Object.values(plan.basis).every((v) => v === null || typeof v !== 'object'))) refuse(`${who}: the model "${model.name}"'s plan's basis is a flat record of the numbers it chose by ({distance: 500, bits: 3.75, …}) — not ${shown(plan.basis)}`);
   const why = typeof plan.why === 'string' && plan.why.trim() ? ` — ${plan.why}` : '';
   return Object.freeze({ model: model.name, family, do: doWord, who, options, choice: Object.freeze({ by }), reason: `do: '${doWord}' → ${model.name}, ${how}${why}`, plan, checks: model.checks });
+}
+
+/**
+ * A body's start pose: the one handed in (`start`: the end of that body's move before, which planIntents folds in), else
+ * the rig's rest pose standing at the intent's `from`. Only a body's first move gives `from` (§6): one place, one meaning.
+ */
+function startOf(rig, intent, start, who) {
+  const from = stored(intent, 'from', `${who}'s from`);
+  if (start !== undefined) {
+    if (from !== undefined) refuse(`${who}: only a body's first move gives from — "${rig.name}" moves on from where its move before ended; leave from out`);
+    return readPose(rig, start);
+  }
+  if (from === undefined) refuse(`${who} is "${rig.name}"'s first move: give from: [x, y], the place on the floor where it stands`);
+  return standingPose(rig, readPoint(from, `${who}'s from (where "${rig.name}" stands)`));
 }
 
 /** The move's model, found by its name (a tool's own handed in again: a record keeps no code). */
@@ -154,6 +175,10 @@ export function sampleTrack(move, settings = undefined) {
   // a wrapped move also carries its model's own plan, sampled alone: the critics score the model and the wrappers apart
   if (isWrapped(move.plan)) {
     const own = basePlan(move.plan);
+    track.base = Object.freeze({ seconds: own.seconds, pushes: own.pushes ?? 1, samples: walk({ ...move, plan: own }, rate) });
+  } else if (isRecord(move.plan.driver) && isWrapped(move.plan.driver) && typeof move.plan.body === 'string') {
+    // a body's move wrapped through its driver: its model's own move is the body around the driver's own plan
+    const own = bodyAround(move.plan, basePlan(move.plan.driver));
     track.base = Object.freeze({ seconds: own.seconds, pushes: own.pushes ?? 1, samples: walk({ ...move, plan: own }, rate) });
   }
   return Object.freeze(track);

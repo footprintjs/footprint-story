@@ -111,6 +111,8 @@ export function basePlan(plan) {
 /** The move being wrapped, checked: one planMove made (a plan with its seconds), at most MOST_WRAPPERS deep already. */
 function readMove(move, name) {
   if (!isRecord(move) || typeof move.model !== 'string' || !isRecord(move.plan)) refuse(`${name} wraps a move planMove made — not ${shown(move)}`);
+  // a body's move is never wrapped from outside: a rigid shift would slide its feet (body/wrapBody.js wraps its driver)
+  if (isRecord(move.plan.driver) && typeof move.plan.body === 'string') refuse(`${typeof move.who === 'string' ? move.who : 'the move'} is a body's move: wrap its hand, not the whole body — wrapBody(move, [{wrapper: '${name === 'followThrough' ? 'follow-through' : name}'}]), or the intent's wrap in planIntents`);
   const who = typeof move.who === 'string' ? move.who : 'the move', seconds = stored(move.plan, 'seconds', `${who}'s plan's seconds`);
   if (!(finite(seconds) && seconds >= 0)) refuse(`${who}: ${name} wraps a plan with its seconds (from 0) — not ${shown(seconds)}`);
   let depth = 0;
@@ -185,6 +187,9 @@ export function overshoot(move, options = undefined) {
   const tail = settleSeconds(feel);
   return wrapped(move, 'overshoot', move.plan, d + tail, { share, by, feel, tail }, `arrives ${byWords(by)} past the end and settles back over ${round(tail)} s`, { share, by, added: tail });
 }
+
+/** Each wrapper by its name, as an intent's `wrap` names it. */
+export const WRAPPER_FNS = Object.freeze({ anticipate, 'follow-through': followThrough, hold, overshoot });
 
 /** The unit direction from a to b, or null when they are under MIN_TRAVEL apart. */
 function unit(a, b) {

@@ -12,5 +12,7 @@ import { hatchGaps } from '../strokes/hatchGaps.js';
 import { pace } from '../strokes/pace.js';
 import { rollSlip } from './rollSlip.js';
 import { spin } from './spin.js';
+import { reachRange } from './reachRange.js';
+import { jointLimit } from './jointLimit.js';
 
-export const BUILT_IN_CRITICS = Object.freeze([jerk, penSpeed, arc, spacing, volume, contact, stretch, penLifts, strokeOrder, hatchGaps, pace, rollSlip, spin]);
+export const BUILT_IN_CRITICS = Object.freeze([jerk, penSpeed, arc, spacing, volume, contact, stretch, penLifts, strokeOrder, hatchGaps, pace, rollSlip, spin, reachRange, jointLimit]);
