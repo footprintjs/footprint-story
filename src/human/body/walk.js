@@ -164,8 +164,8 @@ function windowOf(rig, i, shin) {
   return [a[0] + k, a[1] + k];
 }
 
-/** The most a planted foot pitches about its toe (rad, ours): about the steepest a foot leaves the floor at in gait. */
-const MOST_HEEL = Math.PI / 3;
+/** The most a planted foot pitches (rad, ours, about 70°): a little past the steepest a foot leaves the floor at in gait. */
+const MOST_HEEL = 1.2;
 /** Where in its stance a heel may start to lift (shares of a step after the foot lands, tried in turn; ours: heel-off
  *  comes about 30–40% into the cycle, Perry & Burnfield). */
 const HEEL_FROM = Object.freeze([0.6, 0.5, 0.4, 0.3]);
