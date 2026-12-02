@@ -15,13 +15,13 @@
  *      KNEE_SOFT — and in double support it is held at the lowest height from which both planted ankles lie within that
  *      arc. So every planted knee is bent at least KNEE_SOFT while the body walks, and every planted ankle is in reach:
  *      a planted ankle is put where its footstep is, exactly, and holds (two-bone IK, closed form).
- *   2. a swinging foot travels to its next footstep by minimum jerk, lifted on a bow that peaks mid-swing (LIFT): 16u²(1 − u)²,
+ *   2. a swinging foot travels to its next footstep by minimum jerk, lifted on a bow that peaks mid-swing (FOOT_LIFT): 16u²(1 − u)²,
  *      still at both ends, so a foot leaves the floor and sets down on it softly and the leg never snaps straight;
  *   3. each leg is solved by twoBone from the hip to its ankle, the rig's foot height above the footstep's place; the
  *      foot is laid flat while down (as far as the ankle's window lets it: at push-off the trailing heel may lift, the
  *      ankle holds) and pitches by minimum jerk, toe down and back to flat, in the swing (TOE_PITCH);
  *   4. the arms swing opposite to the legs (ARM_SWING), each with its own side's leg; the torso leans into the walk by
- *      LEAN as the hip moves at the walk's speed.
+ *      WALK_LEAN as the hip moves at the walk's speed.
  * The hip starts and stops at rest: it leaves the start pose's height and place over the first step and comes back to
  * that height over the feet together at the end, so a walk ends in its start pose moved along the floor (§6: a body's
  * next move starts from it). Both ankles must stand under the hip at the start (standing, as every body's move leaves it).
@@ -41,11 +41,11 @@ import { supportOf, overSupport, BALANCE_MARGIN, HEEL_SHARE } from './measures.j
 export const KNEE_SOFT = 0.1;
 /** The swinging foot's lift at mid-swing, as a share of the hip height (ours): clears the floor visibly at frame size;
  *  real toe clearance (1–2 cm) would not show. */
-export const LIFT = 0.08;
+export const FOOT_LIFT = 0.08;
 /** The arms' swing either way (rad, ours): visible, opposite to the legs; amplitudes vary widely between people. */
 export const ARM_SWING = 0.3;
 /** The torso's lean into the walk at the walk's speed (rad, ours): a small lean reads as going somewhere. */
-export const LEAN = 0.05;
+export const WALK_LEAN = 0.05;
 /** The swinging foot's toe-down pitch at mid-swing (rad, ours): a foot carried flat through the air reads as a skate. */
 export const TOE_PITCH = 0.25;
 /** The most a planted ankle may miss its footstep before the walk is refused (px): the solve is closed form, so anything
@@ -141,7 +141,7 @@ function footAt(plan, j, t) {
       if (t >= c.down[0] || i === 0) return { at: ankle(c.place), down: t >= c.down[0] && t <= c.down[1] ? 1 : 0, pitch: 0 };
       // swinging from the contact before to this one
       const b = mine[i - 1], u = (t - b.down[1]) / (c.down[0] - b.down[1]), m = minJerk(u);
-      const from = ankle(b.place), to = ankle(c.place), lift = LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
+      const from = ankle(b.place), to = ankle(c.place), lift = FOOT_LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
       const pitch = TOE_PITCH * (u < 0.5 ? minJerk(2 * u) : minJerk(2 - 2 * u));
       return { at: [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m - lift], down: 0, pitch };
     }
@@ -157,7 +157,7 @@ export function walkPoseAt(rig, plan, t) {
   const hip = [fr.x0 + d * x, fr.ankleY - h];
   const feet = fr.legs.map((_, j) => footAt(plan, j, tt));
   const angles = [...start.angles];
-  if (fr.lean >= 0) angles[fr.lean] += f * steps.travel * LEAN * Math.min(1, v / (steps.step / steps.stepSeconds));
+  if (fr.lean >= 0) angles[fr.lean] += f * steps.travel * WALK_LEAN * Math.min(1, v / (steps.step / steps.stepSeconds));
   fr.arms.forEach((part, j) => {
     if (part < 0) return;
     // read against the gait's own step (not the evened one), so a short step swings the arms a little, not all the way
