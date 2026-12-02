@@ -26,7 +26,7 @@ them on a canvas, StoryDeck plays them in a page.
 npm install footprint-story
 ```
 
-Thirteen doors, nothing else. A door loads only when you import it, so a page that only captions never loads motion:
+Fifteen doors, nothing else. A door loads only when you import it, so a page that only captions never loads motion:
 
 | door | what | runs |
 |---|---|---|
@@ -42,12 +42,14 @@ Thirteen doors, nothing else. A door loads only when you import it, so a page th
 | `footprint-story/human` | how people move and draw: minimum jerk, Fitts's law, the two-thirds power law, sigma-lognormal strokes, a seeded tremor; the paths they run on; light physics (a throw, a fall, a bounce, a hanging chain, a spring settle); named models that plan a move from an intent, wrappers that reshape it, critics that say what still looks wrong, and hand-drawn strokes (a drawing's order, each stroke's pace and width, hatching, a boil) | anywhere — browser or Node; no dependencies |
 | `footprint-story/geometry` | angles between points and the twist about a line, angles that wrap round, quaternions, slerp and squad (Shoemake), spherical places and great circles, a camera's look and its lean | anywhere — browser or Node; no dependencies |
 | `footprint-story/humanflow` | the intent decider built as a footprintjs chart, one stage per step, so a run's record says why each move got its model and its duration | wherever `footprintjs` runs; needs `footprintjs`, the caller's |
+| `footprint-story/choreography` | who moves, where, when, and what stays still meanwhile: ten critics over a film's drawn record (quiet stage, labels clear, rests beside stops, routes, parts that follow their owner, the home frame, hero size, key-word holds, rests), each finding in words with its fix | anywhere — browser or Node; no dependencies |
+| `footprint-story/choreographyflow` | the choreography check built as a footprintjs chart, one stage per critic, so a check leaves the record a director's notes used to be | wherever `footprintjs` runs; needs `footprintjs`, the caller's |
 | `footprint-story/body` | a body as data: a rig of parts (the usual person from a height), a pose and where it puts each part, the centre of mass, joint limits and the facing mirror, two-bone IK in closed form, FABRIK for a longer chain, footsteps from a path (the gait from the leg) | anywhere — browser or Node; no dependencies |
 | `footprint-story` (also) | `oneLine`, `errorText`: a row of a tool's reply stays one line whatever a project's files hold | anywhere |
 | `footprint-story` (also) | `differsProblem`, `differsLines`, `timeWords` …: the rules for a part that differs from the real thing | anywhere |
 
 What may join: only what both tools use, and only the shared words and maths — each tool keeps its own drawing. A
-new topic gets its own door; a door becomes a package of its own only if it ever needs a dependency of its own (the record, mapflow and humanflow doors need none:
+new topic gets its own door; a door becomes a package of its own only if it ever needs a dependency of its own (the record, mapflow, humanflow and choreographyflow doors need none:
 `footprintjs` and `foottrace` are the caller's, optional peers that both tools already have) or a release
 pace of its own.
 
@@ -626,6 +628,29 @@ takes a `measure` too. The break rule is a named choice on both: `wrapWords(…,
 and `wordsToFit(…, { break: 'even' | 'fill' })` (even the usual), so a deck or film can let its writer pick and its
 record can name the rule used. More in [src/layout/README.md](src/layout/README.md).
 
+## Who moves, and what stays still (choreography)
+
+A film's pieces travel from stop to stop while names and key words come and go. Most of what goes wrong is not
+drawing: something else moves while the hero travels, a label lies on a device, a resting piece hides its stop, a
+cable's plugs stay black after the cable fades. `footprint-story/choreography` checks a **drawn record** — what a kit
+drew, frame by frame: each mark's box, alpha, owner, role and a digest of its drawing — and says each fault in words
+with its fix:
+
+```js
+import { checkChoreography } from 'footprint-story/choreography';
+
+checkChoreography({ drawn: frames, plan: { reactions: [{ of: 'hero', mark: 'b1', because: 'lights as it lands' }] }, framings: { home } }).findings;
+// [{ critic: 'labels-clear', who: 'L', level: 'warn', message: 'label "L" lies over device "D" (38 % of the plate)',
+//    fix: 'place it as a callout (callout: true), or move it 38 px left, the nearest clear side' }, …]
+```
+
+Ten critics (`quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`,
+`heroSize`, `keywordHold`, `rests`), every number in one table with its basis (`CHOREOGRAPHY`), a record with no marks
+`not run` from every critic — never a pass. Plain data in, plain data out: StoryReel records a kit's drawing and words
+the findings at their time. `footprint-story/choreographyflow` · `runChoreographyCheck` runs the same check as a
+footprintjs chart, so a check leaves a record. More in [src/choreography/README.md](src/choreography/README.md) and the
+design, [docs/design/2026-12-choreography.md](docs/design/2026-12-choreography.md).
+
 ## API
 
 | export | does |
@@ -678,9 +703,11 @@ record can name the rule used. More in [src/layout/README.md](src/layout/README.
 | `/human` `BODY_DOS`, `USUAL_BODY_MODELS`, `MOST_BODIES`, `HANDS`, `POINT_REACH`, `LEAN_FROM`, `MOST_WHOLE_TURNS`, `bodyAround`, `wrapBody`, `REACH_RANGE_MOST`, `JOINT_LIMIT_MOST`, `BALANCE_MOST`, `KNEE_SOFT`, `FOOT_LIFT`, `ARM_SWING`, `WALK_LEAN`, `TOE_PITCH`, `STRATEGY_RULES`, `BACK_PACE`, `FOOT_SLIDE_MOST` | a body's moves: the `limb` family (`ik-reach`, `ik-point`) and the `walk` family (`footsteps`, 0.41.0) on a rig handed in as `bodies`, the hand by the human laws and the joints by IK, wrapped through the driver, the corrective step (§11.3), `reach-range`, `joint-limit`, `balance` and `foot-slide` with tried fixes: [src/human/body/README.md](src/human/body/README.md) |
 | `/mapflow` `mapFlow`, `runMapFlow` | the map's steps as a footprintjs chart, and a run of it with the reads kept (needs footprintjs, the caller's): [src/mapflow/README.md](src/mapflow/README.md) |
 | `/humanflow` `humanFlow`, `runHumanFlow` | the intent decider's steps as a footprintjs chart, and a run of it with the reads kept (needs footprintjs, the caller's): [src/humanflow/README.md](src/humanflow/README.md) |
+| `/choreography` `checkChoreography`, `readDrawn`, `CHOREOGRAPHY`, `DRAWN_ROLES`, `DRAWN_KINDS`, `quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`, `heroSize`, `keywordHold`, `rests` | the choreography critics over a drawn record, each finding in words with its fix; the record read and refused naming the frame and the field; every number with its basis: [src/choreography/README.md](src/choreography/README.md) |
+| `/choreographyflow` `runChoreographyCheck` | the check as a footprintjs chart, the drawn record kept as a summary and its digest (needs footprintjs, the caller's): [src/choreographyflow/README.md](src/choreographyflow/README.md) |
 | `/body` `readRig`, `humanRig`, `restPose`, `placeParts`, `centreOf`, `windowAngle`, `clampPose`, `mirrorPose`, `twoBone`, `fabrik`, `planSteps`, `gaitOf`, `PACE_FROUDE`, `WALK_RUN_FROUDE`, `STANCE_SHARE`, `DOUBLE_SHARE`, `MOST_STEPS`, `MOST_PARTS`, `MOST_CHAIN`, `MOST_LENGTH`, `REACH_TOLERANCE` | a body as data: a rig read and refused in words, the usual person (Winter's tables), forward kinematics, the centre of mass, the window rule and the one clamp, the facing mirror, two-bone IK by Kahan's angles, FABRIK for a chain of 2 to 16, footsteps from a path with the gait numbers and contact phases (0.41.0): [src/body/README.md](src/body/README.md) |
 
-Types ship with every door (`index.d.ts`, `voice.d.ts`, `motion.d.ts`, `storyboard.d.ts`, `shot.d.ts`, `isometric.d.ts`, `layout.d.ts`, `record.d.ts`, `mapflow.d.ts`, `human.d.ts`, `humanflow.d.ts`, `geometry.d.ts`, `body.d.ts`). Each `src/` folder has a README saying why it exists.
+Types ship with every door (`index.d.ts`, `voice.d.ts`, `motion.d.ts`, `storyboard.d.ts`, `shot.d.ts`, `isometric.d.ts`, `layout.d.ts`, `record.d.ts`, `mapflow.d.ts`, `human.d.ts`, `humanflow.d.ts`, `geometry.d.ts`, `body.d.ts`, `choreography.d.ts`, `choreographyflow.d.ts`). Each `src/` folder has a README saying why it exists.
 
 ## What is guaranteed
 
@@ -694,7 +721,7 @@ Types ship with every door (`index.d.ts`, `voice.d.ts`, `motion.d.ts`, `storyboa
 - **What moved from a tool frames, breaks and judges as the tool did**: the differs rules (StoryDeck 0.28.0 and
   StoryReel 0.33.0), a whole map's build (StoryReel 0.38.0), `frameZoom` (StoryDeck 0.28.0's cameras, to the last bit) and `wrapWords` / `narrowestWidth`
   (StoryReel 0.33.0's line breaking) are compared against copies of that code in `test/control/`.
-- **The main, motion, storyboard, shot, isometric, layout, human, geometry and body doors run in a browser**: nothing they reach imports a Node module, and the main
+- **The main, motion, storyboard, shot, isometric, layout, human, geometry, body and choreography doors run in a browser**: nothing they reach imports a Node module, and the main
   door never loads motion (an architecture test).
 
 The differences from the code it replaced are few and named in the [CHANGELOG](CHANGELOG.md).

@@ -1,6 +1,7 @@
 # Choreography — a director for pieces that travel, as one chart
 
-Status: design, 2026-12-02. Nothing built. It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
+Status: design, 2026-12-02. Round 1 built in 0.42.0 (`footprint-story/choreography`, `footprint-story/choreographyflow`;
+the readings it took are in `src/choreography/README.md`). It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
 chart) and the critic shape of `docs/design/2026-11-human-motion.md`. Round 1's case table is at the end of section 6.
 
 ## Why

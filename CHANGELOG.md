@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.42.0 — choreography critics
+
+- **A new door, `footprint-story/choreography`** (`docs/design/2026-12-choreography.md`, round 1; `src/choreography/`,
+  its README with every reading taken). Who moves, where, when, and what stays still meanwhile, checked over a film's
+  **drawn record** — frame by frame, each mark's `{id, owner, role, box, alpha, kind, sig}` under the frame's camera
+  `{z, tx, ty}` — as plain data; nothing here draws. `readDrawn(frames)` reads the record and refuses a bad one naming
+  the frame and the field (`frame 12, mark 3: role is one of hero, piece, … — not "bogus"`); roles and kinds are closed
+  lists (`DRAWN_ROLES`, `DRAWN_KINDS`), a named mark has a role, owners form chains that end (a ring is refused, found
+  in one pass however long the chain). `checkChoreography({drawn, plan?, framings?, glossary?})` → `{findings, notRun,
+  measures}`: every finding `{critic, who, level: 'warn', message, fix}` in the design's words with the fix; `notRun`
+  the critics that had nothing to judge and why; `measures` what each critic judged and the numbers it read. A record
+  with no marks gives `not run: the kit marks nothing (owned(…))` from every critic, never a pass.
+- **Ten critics, each exported by name** (the human critics' shape, `measure` giving one entry per thing judged):
+  `quietStage` (R1: nothing changes — box, alpha or content `sig` — while a mover travels and settles, but its own
+  parts, the camera and declared reactions), `labelsClear` (R2: a label's plate clear of devices, the hero, stops, the
+  legend and other plates, inside the safe area, with the nearest clear side), `restBeside` (R3: a resting piece leaves
+  its stop and badge 90 % visible, with the nearest side with room), `routeShape` (R4: one bend, no fold, detour ≤ 1.25,
+  stroke ≥ 3 px at 1080p, under no device, crossing no route, a plug at each end), `ownerAlpha` and `strayAfterHide`
+  (R5: a part fades with its owner and goes when it hides), `homeFrame` (R6: every stop inside the safe area under
+  home, with the zoom that keeps them; an overview's and a drill-down's camera grammar), `heroSize` (R7: 170 px at
+  1080p), `keywordHold` (R7: StoryReel's reading law, decision 3), `rests` (R9: a planned rest ≤ 1.0 s, an unplanned
+  one ≤ 0.5 s, none in the opening 6 s).
+- **Every number in one table, `CHOREOGRAPHY`**, each `{value, unit, basis, about}`: the trial's marked `'trial
+  setting'` (none is measured or published), StoryReel's frame, safe area and reading law named as such, and the few
+  this package chose marked `ours:` with why. "px a frame" is a speed (0.2 px a frame at 30 frames a second), so a
+  record sampled at any rate reads alike.
+- **A new door, `footprint-story/choreographyflow` · `runChoreographyCheck`**: the same check as a footprintjs chart
+  (read → one stage per critic → collect), built the way `mapflow` is — footprintjs an optional peer, each stage the
+  very function `checkChoreography` runs, the result equal (a seeded property test). The record keeps the drawn record
+  as a summary and its FNV-1a digest, never its frames, and each critic's measures, findings and reason under its own
+  key, so `whyFromRecord` walks a finding back to the critic and the record it read.
+- **A flat-plane leaf, `src/plane/`**: `polygon.js` moved from `src/shot/` unchanged, and `slabClip` taken out of
+  `isometric/under.js · crossesBox` with its arithmetic and tolerances as they were, so the shot door's cut-off, the
+  isometric way-through-words test and the choreography critics' covered shares and route-under-device lengths are one
+  law (crossesBox's property test against StoryDeck 0.27.0's copy holds). No door hands it out.
+- **Tests:** one per row of the design's 35-row case table (row number in the name), a control per critic that finds
+  its fault rebuilt as plain data, the properties (a record with no change passes quiet-stage and R5, judged and not
+  "not run"; a lone flight passes at every sample rate; `runChoreographyCheck` equals `checkChoreography`), counted-cost
+  tests for owner chains (20,000 marks, at most one look-up a mark), the doors (the choreography door pure, reaching its
+  folder, the seed rule, the plane leaf and the turns reader only).
+- **Types:** `choreography.d.ts`, `choreographyflow.d.ts`.
+
 ## 0.41.0 — a body walks
 
 - **Footsteps from a path on the body door** (`docs/design/2026-11-bodies.md` §4, round 2A; `src/body/steps.js`, its
