@@ -72,6 +72,7 @@ test('case 9 · quiet-stage: as 1, device "d1" moves 3 px a frame from 10.5 s, i
   const r = quiet({ drawn: film(WINDOW, (t) => { const x = ramp(t, 10.5, 10.8, 0, 27); return [hero(t), mark('d1', 'device', [800 + x, 200, 900 + x, 300])]; }) });
   assert.equal(r.findings.length, 1);
   assert.ok(r.findings[0].message.startsWith('"d1" moves while "hero" travels'), r.findings[0].message);
+  assert.equal(said(r.findings[0]), '"d1" moves while "hero" travels (10.0–11.0 s, settled 11.15 s) · fix: start it at 11.15 s or later, or declare it a reaction of "hero" with a reason');
 });
 
 test('control · quiet-stage finds its fault rebuilt as plain data: a device pulses and a cable fades in while the hero flies; its own plug rides with it; the camera pans', () => {

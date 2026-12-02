@@ -9,7 +9,8 @@
  * A frame: `t` its time in seconds (0 or more, each frame later than the one before); `view` the camera it was drawn
  * under — frame = world × z + [tx, ty], the canvas's own setTransform(z, 0, 0, z, tx, ty); `marks` in the order drawn.
  * A mark: `id` its name, or null for a call drawn outside any mark (`unowned`: seen by every check, named by none);
- * `owner` the id of the mark it belongs to, or null (owners form chains that end: a ring is refused); `role` one of DRAWN_ROLES (null only when unowned); `box` its drawn
+ * A name keeps one role through the record (a role that changes is refused, naming both frames); anything thrown while
+ * reading (a Proxy's trap) is refused naming the frame and the mark. `owner` the id of the mark it belongs to, or null (owners form chains that end: a ring is refused); `role` one of DRAWN_ROLES (null only when unowned); `box` its drawn
  * extent [x0, y0, x1, y1] in frame px at 1600 × 900; `alpha` its drawn alpha, 0 to 1; `kind` one of DRAWN_KINDS; `sig` a
  * digest of what was drawn under it, in its own coordinates (a pure move keeps it, a change of colour, text or drawing
  * changes it); `note` (optional) words the recorder adds — an opaque layer's reason.
@@ -18,7 +19,7 @@
  * an unreadable record is refused; everything a readable record shows is judged, and the judgements warn.
  */
 import { CHOREOGRAPHY, DRAWN_ROLES, DRAWN_KINDS } from './numbers.js';
-import { refuse, shown, stored, isRecord, finite, onlyKeys, readBox, readNumber, readName, readWords, FAR } from './read.js';
+import { refuse, shown, stored, isRecord, finite, onlyKeys, readBox, readNumber, readName, readWords, guarded, FAR } from './read.js';
 import { findRing } from './owners.js';
 
 const FRAME_KEYS = Object.freeze(['t', 'view', 'marks']);
@@ -57,8 +58,8 @@ function readMark(m, what) {
   return Object.freeze({ id, owner, role, box, alpha, kind, sig, ...(note !== undefined ? { note } : {}) });
 }
 
-/** One frame, read; `i` its index. */
-function readFrame(f, i, before, total) {
+/** One frame, read; `i` its index; `roles` each name's role and the frame it was first read in (one name, one role). */
+function readFrame(f, i, before, total, roles) {
   const what = `frame ${i}`;
   if (!isRecord(f)) refuse(`${what} is {t, view, marks} — not ${shown(f)}`);
   onlyKeys(f, FRAME_KEYS, what);
@@ -72,10 +73,14 @@ function readFrame(f, i, before, total) {
   const ids = new Set();
   const read = Array.from({ length: marks.length }, (_, k) => {
     if (!Object.hasOwn(marks, k)) refuse(`${what}, mark ${k} is missing (a hole in the list)`);
-    const mark = readMark(stored(marks, k, `${what}, mark ${k}`), `${what}, mark ${k}`);
+    const mark = guarded(`${what}, mark ${k}`, () => readMark(stored(marks, k, `${what}, mark ${k}`), `${what}, mark ${k}`));
     if (mark.id !== null) {
       if (ids.has(mark.id)) refuse(`${what}, mark ${k}: "${mark.id}" is drawn twice in one frame — one mark a name (draw both parts inside one owned(…), or name them apart)`);
       ids.add(mark.id);
+      // a name keeps its role through the record: a critic that followed "hero" as a hero must not meet it as a stop
+      const was = roles.get(mark.id);
+      if (!was) roles.set(mark.id, { role: mark.role, frame: i });
+      else if (was.role !== mark.role) refuse(`${what}, mark ${k}: "${mark.id}" is a ${mark.role} here and a ${was.role} in frame ${was.frame} — one name keeps one role (name them apart)`);
     }
     return mark;
   });
@@ -88,14 +93,20 @@ function readFrame(f, i, before, total) {
 
 /** The drawn record, read: a frozen list of frames (see the module's header). */
 export function readDrawn(frames) {
+  return guarded('the drawn record', () => readFrames(frames));
+}
+
+function readFrames(frames) {
   const most = CHOREOGRAPHY.mostFrames.value;
   if (!Array.isArray(frames)) refuse(`a drawn record is a list of frames [{t, view, marks}, …] — not ${shown(frames)}`);
   if (frames.length > most) refuse(`a drawn record holds at most ${most} frames — not ${frames.length}: sample fewer a second`);
-  const out = [];
+  const out = [], roles = new Map();
   let before = null, total = 0;
   for (let i = 0; i < frames.length; i += 1) {
-    if (!Object.hasOwn(frames, i)) refuse(`frame ${i} is missing (a hole in the list)`);
-    const f = readFrame(stored(frames, i, `frame ${i}`), i, before, total);
+    const f = guarded(`frame ${i}`, () => {
+      if (!Object.hasOwn(frames, i)) refuse(`frame ${i} is missing (a hole in the list)`);
+      return readFrame(stored(frames, i, `frame ${i}`), i, before, total, roles);
+    });
     out.push(f);
     before = f.t;
     total += f.marks.length;

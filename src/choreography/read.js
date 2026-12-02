@@ -84,6 +84,19 @@ export function readPoint(v, what) {
   return Object.freeze(p);
 }
 
+/**
+ * Reading `what` with `read()`: a refusal of this door's passes as it is; anything else thrown on the way — a Proxy's trap,
+ * a host object that refuses to be looked at — is said as this door's refusal, naming `what`, never a bare error.
+ */
+export function guarded(what, read) {
+  try { return read(); } catch (e) {
+    if (e instanceof Error && typeof e.message === 'string' && e.message.startsWith('choreography: ')) throw e;
+    let said;
+    try { said = e instanceof Error ? String(e.message) : String(e); } catch { said = 'a value that cannot be shown'; }
+    refuse(`${what} could not be read: reading it threw (${said.length > 120 ? `${said.slice(0, 120)}…` : said}) — give plain data`);
+  }
+}
+
 /** A value frozen all the way down (plain data, no cycles). */
 export function deepFreeze(v) {
   if (v && typeof v === 'object') { Object.freeze(v); for (const k of Object.keys(v)) deepFreeze(v[k]); }

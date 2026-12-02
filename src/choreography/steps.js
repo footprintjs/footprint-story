@@ -21,6 +21,7 @@ import { readCheck, asRead } from './input.js';
 import { readFinding } from './finding.js';
 import { fnv1a } from '../seed/seeded.js';
 import { deepFreeze } from './read.js';
+import { CHOREOGRAPHY } from './numbers.js';
 
 export const NOTHING_MARKED = 'not run: the kit marks nothing (owned(…))';
 
@@ -31,14 +32,27 @@ function drawnSummary(frames) {
   return { frames: frames.length, marks, from: frames[0]?.t ?? null, to: frames.at(-1)?.t ?? null, digest: `fnv1a32:${(h ?? fnv1a('')).toString(16).padStart(8, '0')}` };
 }
 
-/** One critic over the check: its measures, its findings in words, or why it did not run. */
+/**
+ * One critic over the check: its measures, its findings in words, or why it did not run. At most
+ * CHOREOGRAPHY.mostFindings findings are listed; past them one closing finding says exactly how many more there were
+ * (a critic that keeps a list of its own hands the count over as a closing entry, basis.unlisted), and the measures of
+ * the unlisted are dropped with them — a frame of thousands of faults is never a list of thousands.
+ */
 function judge(critic, state, held) {
   if (!state.drawn.marks) return { measures: null, findings: [], notRun: NOTHING_MARKED };
-  const measures = critic.measure(asRead({ drawn: held.drawn, plan: state.plan, framings: state.framings, glossary: held.glossary }));
-  if (!measures) return { measures: null, findings: [], notRun: `not run: ${critic.idle}` };
-  const findings = [];
-  for (const { who, value, basis } of measures) { const f = readFinding(critic.finding(value, who, basis), critic.name, who); if (f) findings.push(f); }
-  return { measures: measures.map((m) => ({ who: m.who, value: m.value, basis: m.basis })), findings, notRun: null };
+  const input = asRead({ drawn: held.drawn, plan: state.plan, framings: state.framings, glossary: held.glossary }), measures = critic.measure(input);
+  if (!measures) return { measures: null, findings: [], notRun: `not run: ${critic.idleFor(input)}` };
+  const most = CHOREOGRAPHY.mostFindings.value, findings = [], kept = [];
+  let unlisted = 0;
+  for (const { who, value, basis } of measures) {
+    if (who === null && basis.unlisted) { unlisted += basis.unlisted; kept.push({ who, value, basis }); continue; }
+    const f = readFinding(critic.finding(value, who, basis), critic.name, who);
+    if (f && findings.length >= most) { unlisted += 1; continue; }
+    if (f) findings.push(f);
+    kept.push({ who, value, basis });
+  }
+  if (unlisted) findings.push(readFinding({ level: 'warn', message: `${unlisted} more ${critic.name} finding${unlisted === 1 ? '' : 's'} not listed (the first ${most} are)`, fix: 'fix the listed ones and check again; the fixes of the rest are not worked out' }, critic.name, null));
+  return { measures: kept, findings, notRun: null };
 }
 
 export const CHECK_STEPS = Object.freeze([

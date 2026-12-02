@@ -480,7 +480,7 @@ import type { DrawnFrame, DrawnMark, ChoreographyCheck, ChoreographyPlan, Choreo
 import { runChoreographyCheck } from 'footprint-story/choreographyflow';
 const drawnMark: DrawnMark = { id: 'hero', owner: null, role: 'hero', box: [100, 400, 240, 500], alpha: 1, kind: 'path', sig: '9f3a' };
 const drawnFrames: DrawnFrame[] = [{ t: 0, view: { z: 1, tx: 0, ty: 0 }, marks: [drawnMark, { id: null, owner: null, role: null, box: [0, 0, 1, 1], alpha: 0.4, kind: 'opaque', sig: 'e7d2', note: 'a layer' }] }];
-const choreoPlan: ChoreographyPlan = { reactions: [{ of: 'hero', mark: 'b1', because: 'lights as it lands' }], groups: '(a b)', rests: [{ at: 3, why: 'a beat' }], routes: [{ id: 'a→b', from: 'a.out', to: 'b.in', points: [[0, 0], [100, 0]], width: 3 }], film: 'drill-down' };
+const choreoPlan: ChoreographyPlan = { reactions: [{ of: 'hero', mark: 'b1', because: 'lights as it lands' }], groups: '(a b)', plannedRests: [{ at: 3, why: 'a beat' }], routes: [{ id: 'a→b', from: 'a.out', to: 'b.in', points: [[0, 0], [100, 0]], width: 3 }], film: 'drill-down' };
 const choreoCheck: ChoreographyCheck = checkChoreography({ drawn: readDrawn(drawnFrames), plan: choreoPlan, framings: { home: { z: 1, tx: 0, ty: 0 } } });
 const choreoCritics: ChoreographyCritic[] = [quietStage, labelsClear, restBeside, routeShape, ownerAlpha, strayAfterHide, homeFrame, heroSize, keywordHold, rests];
 const choreoMeasures: readonly ChoreographyMeasure[] | null = quietStage.measure({ drawn: drawnFrames });

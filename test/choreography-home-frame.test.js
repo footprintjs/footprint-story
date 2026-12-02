@@ -13,9 +13,10 @@ test('case 26 · home-frame: one stop 36 px past the safe area\'s right edge und
   const r = check('home-frame', { drawn: film({ from: 1, to: 1.2, view: HOME }, () => [...STOPS, mark('S7', 'stop', [1556, 300, 1596, 340])]), framings: { home: HOME } });
   assert.equal(r.findings.length, 1);
   assert.ok(said(r.findings[0]).startsWith('stop "S7" sits 36 px past the safe area\'s right edge'));
-  assert.ok(said(r.findings[0]).endsWith('fix: home zoom 0.59 keeps every stop inside'));
-  // 0.62 × (1560 − 800) ÷ (1596 − 800) = 0.59196…, rounded down so the stop lands inside
-  assert.equal(said(r.findings[0]), 'stop "S7" sits 36 px past the safe area\'s right edge under "home" · fix: home zoom 0.59 keeps every stop inside');
+  // 0.62 × (1560 − 800) ÷ (1596 − 800) = 0.59196…, rounded down so the stop lands inside; about the safe area's centre,
+  // which home puts at world (0, 0), so the offsets stay 800 and 370 — the whole view printed, as the fix must be applied
+  assert.ok(said(r.findings[0]).endsWith('fix: home {z: 0.59, tx: 800, ty: 370} keeps every stop inside'));
+  assert.equal(said(r.findings[0]), 'stop "S7" sits 36 px past the safe area\'s right edge under "home" · fix: home {z: 0.59, tx: 800, ty: 370} keeps every stop inside');
   assert.ok(Math.abs(r.measures.find((m) => m.who === 'S7').basis.zoom - 0.62 * 760 / 796) < 1e-12);
 });
 
@@ -46,5 +47,32 @@ test('control · home-frame finds its fault rebuilt as plain data: a stop drawn 
   const r = check('home-frame', { drawn, framings: { home: HOME }, plan: { moments: [{ at: 10, until: 12, why: 'the close-up' }] } });
   assert.deepEqual(r.findings.map((f) => f.message), ['stop "S9" sits 71 px past the safe area\'s right edge under "home"']);
   // the stop's right edge, 1340 world px from home's centre, fits the 760 px to the safe edge at 760 ÷ 1340 = 0.567…
-  assert.equal(r.findings[0].fix, 'home zoom 0.56 keeps every stop inside');
+  assert.equal(r.findings[0].fix, 'home {z: 0.56, tx: 800, ty: 370} keeps every stop inside');
+});
+
+/** The view a home-frame fix prints, read back from its words. */
+const printedView = (fix) => { const m = /^home \{z: ([\d.-]+), tx: ([\d.-]+), ty: ([\d.-]+)\} keeps every stop inside$/.exec(fix); assert.ok(m, fix); return { z: Number(m[1]), tx: Number(m[2]), ty: Number(m[3]) }; };
+
+test('the home-frame fix, applied exactly as printed, clears its finding — the reviewer\'s probe (home at the frame\'s corner, a stop at world x 0–20) and case 26', () => {
+  for (const [home, stops] of [[{ z: 1, tx: 0, ty: 0 }, [mark('S0', 'stop', [0, 300, 20, 320]), mark('S1', 'stop', [700, 300, 760, 360])]], [HOME, [...STOPS, mark('S7', 'stop', [1556, 300, 1596, 340])]]]) {
+    const drawn = film({ from: 1, to: 1.2, view: home }, () => stops);
+    const before = check('home-frame', { drawn, framings: { home } });
+    assert.equal(before.findings.length, 1);
+    const fixed = printedView(before.findings[0].fix);
+    // the stops stay where they are in the world: drawn again under the printed home
+    const again = film({ from: 1, to: 1.2, view: fixed }, () => stops.map((m) => ({ ...m, box: [0, 1, 2, 3].map((i) => (m.box[i] - (i % 2 ? home.ty : home.tx)) / home.z * fixed.z + (i % 2 ? fixed.ty : fixed.tx)) })));
+    assert.deepEqual(check('home-frame', { drawn: again, framings: { home: fixed } }).findings, [], `home ${JSON.stringify(fixed)}`);
+  }
+  // a zoom alone, with home's own offsets, would not have cleared it: the probe the reviewer ran
+  const zoomOnly = check('home-frame', { drawn: film({ from: 1, to: 1.2, view: { z: 0.95, tx: 0, ty: 0 } }, () => [mark('S0', 'stop', [0, 300, 19, 319])]), framings: { home: { z: 0.95, tx: 0, ty: 0 } } });
+  assert.equal(zoomOnly.findings.length, 1);
+});
+
+test('home-frame says why it did not run, truly: no home framing; or a home framing with no stop drawn and a camera that never leaves it', () => {
+  const plain = film({ from: 1, to: 1.2, view: HOME }, () => [mark('hero', 'hero', [700, 400, 900, 500])]);
+  assert.equal(check('home-frame', { drawn: plain }).notRun, 'not run: there is no home framing (framings.home: {z, tx, ty})');
+  assert.equal(check('home-frame', { drawn: plain, framings: { home: HOME } }).notRun, 'not run: no stop is drawn and the camera never leaves "home", so the home framing has nothing to hold');
+  // the camera judged, no stop drawn: a note says the safe area went unchecked
+  const away = check('home-frame', { drawn: film({ from: 49, to: 54, view: pushView(50, 52) }, () => [mark('hero', 'hero', [700, 400, 900, 500])]), framings: { home: HOME }, plan: { film: 'drill-down' } });
+  assert.deepEqual(away.findings.map((f) => [f.level, f.message]), [['note', 'no stop is drawn, so whether "home" keeps every stop inside the safe area is not checked']]);
 });

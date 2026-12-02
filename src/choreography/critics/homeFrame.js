@@ -7,8 +7,8 @@
  *             stretch of frames away from home {who: 'camera', value, basis: {check: 'away', film, from, to, …}} — for an
  *             overview, how many of its frames lie in no named moment (`first`: the first of them); for a drill-down, 1
  *             when the stretch starts the record or never comes back (`start`, `back`), else 0
- *   finding → "stop \"S7\" sits 36 px past the safe area's right edge under \"home\"" · fix "home zoom 0.59 keeps every
- *             stop inside"; "the camera leaves \"home\" at 52.0 s on no named moment (an overview)" · fix "name the
+ *   finding → "stop \"S7\" sits 36 px past the safe area's right edge under \"home\"" · fix "home {z: 0.59, tx: 800,
+ *             ty: 370} keeps every stop inside" (the whole view, checked as printed); "the camera leaves \"home\" at 52.0 s on no named moment (an overview)" · fix "name the
  *             moment, or stay"
  *
  * Needs framings.home (a view {z, tx, ty}). A stop's place is read in the world from every frame it is seen in (frame
@@ -18,7 +18,7 @@
  * ([{at, until, why}]): the camera may be away from home from `at` to `until`.
  */
 import { CHOREOGRAPHY } from '../numbers.js';
-import { defineCritic, warn, seen, safeOf } from './critic.js';
+import { defineCritic, warn, note, seen, safeOf } from './critic.js';
 import { toWorld, toFrame, pastSafe } from '../boxes.js';
 import { moment, down, quoted } from '../words.js';
 
@@ -42,6 +42,23 @@ function keepingZoom(boxes, home, safe) {
   return z;
 }
 
+/**
+ * The home view the fix prints, {z, tx, ty}: the keeping zoom rounded down to a hundredth, about the same centre, its
+ * offsets to a hundredth — then checked as printed, every stop put on the frame under it inside the safe area, and
+ * stepped down a hundredth until it is (a rounded offset can tip a stop on the edge over it). null when no zoom from a
+ * hundredth up keeps them. WHY the whole view: a zoom alone, with home's own offsets, zooms about the frame's corner and
+ * moves the stops — the fix would not clear its finding.
+ */
+function keepingView(boxes, home, safe, zoom) {
+  const sc = [(safe[0] + safe[2]) / 2, (safe[1] + safe[3]) / 2], c = [(sc[0] - home.tx) / home.z, (sc[1] - home.ty) / home.z];
+  const r2 = (v) => Number(v.toFixed(2));
+  for (let z = Number(down(zoom)); z >= 0.01 - 1e-12; z = r2(z - 0.01)) {
+    const view = { z, tx: r2(sc[0] - c[0] * z), ty: r2(sc[1] - c[1] * z) };
+    if (boxes.every((b) => !(pastSafe(toFrame(b, view), safe).by > 0))) return view;
+  }
+  return null;
+}
+
 export const homeFrame = defineCritic({
   name: 'home-frame',
   limit: 0,
@@ -53,11 +70,13 @@ export const homeFrame = defineCritic({
     // stops: every place each was seen, put on the frame under home
     const stops = new Map();
     for (const f of frames) for (const m of f.marks) if (m.role === 'stop' && seen(m)) (stops.get(m.id) ?? stops.set(m.id, []).get(m.id)).push(toWorld(m.box, f.view));
-    const zoom = keepingZoom([...stops.values()].flat(), home, safe);
+    const all = [...stops.values()].flat(), zoom = keepingZoom(all, home, safe);
+    let view;   // worked out once, when some stop is past the safe area
     for (const [id, places] of stops) {
       let worst = { by: 0, edge: null };
       for (const w of places) { const p = pastSafe(toFrame(w, home), safe); if (p.by > worst.by) worst = p; }
-      out.push({ who: id, value: worst.by, basis: { check: 'stop', edge: worst.edge, zoom } });
+      if (worst.by > 0 && view === undefined) view = keepingView(all, home, safe, zoom);
+      out.push({ who: id, value: worst.by, basis: { check: 'stop', edge: worst.edge, zoom, view: worst.by > 0 ? view : null } });
     }
     // the camera's grammar: each stretch of frames away from home
     const film = plan.film ?? 'overview', moments = plan.moments ?? [];
@@ -74,11 +93,19 @@ export const homeFrame = defineCritic({
       }
       k = end + 1;
     }
+    // the camera was judged but no stop is drawn: the safe area under home holds nothing to check — said, not passed
+    if (out.length && !stops.size) out.push({ who: null, value: 0, basis: { check: 'stops' } });
     return out.length ? out : null;
   },
+  idleFor({ drawn: frames, framings }) {
+    if (!framings.home) return 'there is no home framing (framings.home: {z, tx, ty})';
+    return frames.some((f) => f.marks.some((m) => m.role === 'stop' && seen(m))) ? 'nothing to judge' : 'no stop is drawn and the camera never leaves "home", so the home framing has nothing to hold';
+  },
   finding(value, who, basis) {
+    if (basis.check === 'stops') return note('no stop is drawn, so whether "home" keeps every stop inside the safe area is not checked', 'draw the stops inside owned(…, {role: "stop"})');
     if (!(value > 0)) return null;
-    if (basis.check === 'stop') return warn(`stop ${quoted(who)} sits ${Math.round(value)} px past the safe area's ${basis.edge} edge under "home"`, `home zoom ${down(basis.zoom)} keeps every stop inside`);
+    if (basis.check === 'stop') return warn(`stop ${quoted(who)} sits ${Math.round(value)} px past the safe area's ${basis.edge} edge under "home"`,
+      basis.view ? `home {z: ${basis.view.z}, tx: ${basis.view.tx}, ty: ${basis.view.ty}} keeps every stop inside` : 'no home view from zoom 0.01 up keeps every stop inside the safe area: narrow what home must show');
     if (basis.film === 'overview') return warn(`the camera leaves "home" at ${moment(basis.first)} s on no named moment (an overview)`, 'name the moment (plan.moments: [{at, until, why}]), or stay');
     if (basis.start) return warn(`the camera starts away from "home" (a drill-down pushes in from home)`, 'start on "home", then push in');
     return warn(`the camera does not pull back to "home" after ${moment(basis.from)} s (a drill-down)`, 'end the push-in back on "home"');

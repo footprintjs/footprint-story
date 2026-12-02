@@ -5,7 +5,7 @@
  *
  *   measure → entries {who: the route, value, basis: {check, …}}, one per route and check:
  *     drawn    0 when the route's mark (id = the route's id) is drawn in no frame — the checks below on the drawing skip it
- *     bends    how many times it turns (ways.js · bendsOf)                                        limit 1
+ *     bends    how many bends it has, counted by turning, not by corner points (ways.js · bendsOf)  limit 1
  *     detour   its length ÷ the straight line between its ends                                   limit 1.25
  *     fold     how far it runs back on itself along x or y, world px (ways.js · backtrack)       limit 0
  *     stroke   its width at 1080p at the least zoom it is drawn at (width × z × 1.2)             limit 3
@@ -20,7 +20,8 @@
  *
  * The plan holds each way in world px (`routes: [{id, from, to, points, width}]`): the drawn record holds boxes, not ways.
  * A frame's view puts the way on the frame (frame = world × z + [tx, ty]). "Under" means a device drawn after the route
- * in that frame; when the route's own mark is never drawn, every frame is read and every device counts.
+ * in that frame. A route whose own mark is drawn in no frame is a finding of its own (`drawn`), and its stroke, what runs
+ * over it and its plugs are not checked — the finding says so.
  */
 import { CHOREOGRAPHY } from '../numbers.js';
 import { defineCritic, warn, seen } from './critic.js';

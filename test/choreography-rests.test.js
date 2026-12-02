@@ -14,7 +14,7 @@ const moving = (from, to, holds, view = () => ({ z: 1, tx: 0, ty: 0 })) => film(
 const rests = (input) => check('rests', input);
 
 test('case 32 · rests: a planned rest of 0.9 s and an unplanned still of 1.07 s at 101.2 s — warn on the second only', () => {
-  const r = rests({ drawn: moving(95, 104, [[97, 97.9], [101.2, 102.27]]), plan: { rests: [{ at: 97, why: 'let the stop be read' }] } });
+  const r = rests({ drawn: moving(95, 104, [[97, 97.9], [101.2, 102.27]]), plan: { plannedRests: [{ at: 97, why: 'let the stop be read' }] } });
   assert.deepEqual(r.findings.map(said), ['still 1.07 s at 101.2 s, not a planned rest (unplanned: at most 0.5 s; planned: 1.0 s) · fix: shorten the hold before it by 0.6 s, or start the fade sooner']);
   const planned = r.measures.find((m) => m.basis.planned !== null);
   assert.deepEqual([planned.basis.from, planned.basis.planned], [97, 'let the stop be read']);
@@ -29,7 +29,7 @@ test('case 33 · rests: a still of 0.6 s at 2.0 s, inside the first 6 s — warn
 });
 
 test('control · rests finds its fault rebuilt as plain data: a planned rest held past its limit; a camera that pans over a still scene is motion; a pause shorter than the settle in the opening is not a rest', () => {
-  const r = rests({ drawn: moving(40, 46, [[42, 43.2]]), plan: { rests: [{ at: 42, why: 'the beat after the landing' }] } });
+  const r = rests({ drawn: moving(40, 46, [[42, 43.2]]), plan: { plannedRests: [{ at: 42, why: 'the beat after the landing' }] } });
   assert.deepEqual(r.findings.map(said), ['the planned rest at 42.0 s (the beat after the landing) is still 1.2 s (planned: at most 1.0 s) · fix: shorten it by 0.2 s']);
   const panned = rests({ drawn: moving(20, 22, [[20, 22]], (t) => ({ z: 1, tx: -10 * (t - 20), ty: 0 })) });
   assert.deepEqual(panned.findings, []);

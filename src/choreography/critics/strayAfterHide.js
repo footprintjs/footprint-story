@@ -11,16 +11,16 @@
  * Its last box is where the owner was last seen, kept in the world, so a camera move does not shift it. Its fade is the
  * run of frames before the hide in which its alpha only falls. Its marks are those whose chain of owners reaches it.
  */
-import { defineCritic, warn, seen } from './critic.js';
+import { defineCritic, warn, note, seen } from './critic.js';
 import { indexOf, ownsUp, changeOf } from '../marks.js';
 import { toWorld, overlapDepth } from '../boxes.js';
 import { moment, quoted, together } from '../words.js';
 
-/** Every owner some drawn mark names that is itself drawn in some frame. */
+/** Every owner some drawn mark names: those drawn in some frame, and those drawn in none (with how many marks name them). */
 function ownersOf(frames) {
-  const named = new Set(), drawn = new Set();
-  for (const f of frames) for (const m of f.marks) { if (m.owner !== null) named.add(m.owner); if (m.id !== null) drawn.add(m.id); }
-  return [...named].filter((id) => drawn.has(id));
+  const named = new Map(), drawn = new Set();
+  for (const f of frames) for (const m of f.marks) { if (m.owner !== null) named.set(m.owner, (named.get(m.owner) ?? new Set()).add(m.id)); if (m.id !== null) drawn.add(m.id); }
+  return { owners: [...named.keys()].filter((id) => drawn.has(id)), unseen: [...named].filter(([id]) => !drawn.has(id)).map(([id, marks]) => ({ id, marks: marks.size })) };
 }
 
 /** The hides of one owner: [{k, last (frame index it was last seen), until (first frame it is seen again, or the end)}]. */
@@ -67,14 +67,17 @@ function judgeHide(frames, id, { k, last, until }) {
 export const strayAfterHide = defineCritic({
   name: 'stray-after-hide',
   limit: 0,
-  idle: 'no mark is drawn with an owner that is itself drawn',
+  idle: 'no mark is drawn with an owner',
   measure({ drawn: frames }) {
-    const owners = ownersOf(frames);
-    if (!owners.length) return null;
+    const { owners, unseen } = ownersOf(frames);
+    // an owner drawn in no frame never hides where a check can see it: a note each, never a silent pass
+    const notes = unseen.map(({ id, marks }) => ({ who: id, value: 0, basis: { unseen: true, marks } }));
+    if (!owners.length) return notes.length ? notes : null;
     const out = owners.flatMap((id) => hidesOf(frames, id).map((h) => judgeHide(frames, id, h)));
-    return out.length ? out : [{ who: null, value: 0, basis: { hides: 0, owners: owners.length } }];
+    return [...(out.length ? out : [{ who: null, value: 0, basis: { hides: 0, owners: owners.length } }]), ...notes];
   },
   finding(value, who, basis) {
+    if (basis.unseen) return note(`${quoted(who)} owns ${basis.marks} mark${basis.marks === 1 ? '' : 's'} but is drawn in no frame, so when it hides is not seen`, `draw ${quoted(who)} as a mark (owned(…, {id: ${quoted(who)}})), or leave the owner out`);
     if (who === null || !(value > 0)) return null;
     const said = [];
     if (basis.remain.length) said.push(`${basis.remain.length} of its marks ${basis.remain.length === 1 ? 'remains' : 'remain'} (${together(basis.remain)})`);

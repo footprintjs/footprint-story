@@ -2,11 +2,12 @@
  * The plan, the framings and the glossary a check is handed beside the drawn record — what the critics cannot see in
  * drawing: who was meant to move, what may react, which rests were meant, the routes' ways, the named moments.
  *
- *   readPlan({ movers, reactions, groups, rests, routes, keywords, moments, film, safe })   every key optional
+ *   readPlan({ movers, reactions, groups, plannedRests, routes, keywords, moments, film, safe })   every key optional
  *     movers     [{id, why?}]                    marks judged as movers whatever their role (heroes and pieces always are)
  *     reactions  [{of, mark, because}]           `mark` may change while `of` travels; the record keeps `because`
  *     groups     '(a b) (c d)'                   pieces named in one breath move as one (motion/turns.js · readTurns' form)
- *     rests      [{at, why}]                     still stretches the plan means (R9): one holding `at` is planned
+ *     plannedRests [{at, why}]                   still stretches the plan means (R9): one holding `at` is planned — named
+ *                                                apart from round 4's `rests` (where a resting piece stands)
  *     routes     [{id, from, to, points, width}] each route's way in world px, its ports' names, its stroke's world width
  *     keywords   [{id, text?, rides?}]           a key word's words (for the reading law) and the mark it rides with
  *     moments    [{at, until, why}]              the named moments the camera may leave home in (an overview)
@@ -24,7 +25,7 @@ import { refuse, shown, isRecord, onlyKeys, stored, readRecord, readList, readNa
 import { readView } from './drawn.js';
 import { readTurns } from '../motion/turns.js';
 
-export const PLAN_KEYS = Object.freeze(['movers', 'reactions', 'groups', 'rests', 'routes', 'keywords', 'moments', 'film', 'safe']);
+export const PLAN_KEYS = Object.freeze(['movers', 'reactions', 'groups', 'plannedRests', 'routes', 'keywords', 'moments', 'film', 'safe']);
 export const FILMS = Object.freeze(['overview', 'drill-down']);
 /** The most entries a plan's list holds, and the most points a route's way holds. Ours: bounds. */
 const MOST = 1024, MOST_POINTS = 256, MOST_FRAMINGS = 64, MOST_NAMES = 64;
@@ -48,7 +49,7 @@ const READERS = {
     for (const g of groups) for (const name of g) { if (seen.has(name)) refuse(`${w}: "${name}" is in two groups — a piece moves with one group`); seen.add(name); }
     return Object.freeze(groups.map((g) => Object.freeze([...g])));
   },
-  rests: (v, w) => list(v, w, (x, at) => { const r = entry(x, ['at', 'why'], ['at', 'why'], at); return { at: seconds(r.at, `${at}.at`), why: readWords(r.why, `${at}.why`) }; }),
+  plannedRests: (v, w) => list(v, w, (x, at) => { const r = entry(x, ['at', 'why'], ['at', 'why'], at); return { at: seconds(r.at, `${at}.at`), why: readWords(r.why, `${at}.why`) }; }),
   routes: (v, w) => {
     const routes = list(v, w, (x, at) => {
       const r = entry(x, ['id', 'from', 'to', 'points', 'width'], ['id', 'from', 'to', 'points', 'width'], at);

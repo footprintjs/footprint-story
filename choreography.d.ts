@@ -9,7 +9,7 @@ export declare const CHOREOGRAPHY: {
   readonly stroke: ChoreographyNumber; readonly partAlpha: ChoreographyNumber; readonly heroWidth: ChoreographyNumber; readonly readingPerWord: ChoreographyNumber;
   readonly readingLeast: ChoreographyNumber; readonly opening: ChoreographyNumber; readonly plannedRest: ChoreographyNumber; readonly unplannedRest: ChoreographyNumber;
   readonly frame: ChoreographyNumber<readonly [number, number]>; readonly safe: ChoreographyNumber<DrawnBox>; readonly at1080: ChoreographyNumber;
-  readonly seen: ChoreographyNumber; readonly straight: ChoreographyNumber; readonly plugReach: ChoreographyNumber;
+  readonly seen: ChoreographyNumber; readonly bendTurn: ChoreographyNumber; readonly bendGap: ChoreographyNumber; readonly plugReach: ChoreographyNumber; readonly mostFindings: ChoreographyNumber; readonly filmRate: ChoreographyNumber;
   readonly mostFrames: ChoreographyNumber; readonly mostMarks: ChoreographyNumber; readonly mostAllMarks: ChoreographyNumber;
 };
 
@@ -44,7 +44,7 @@ export interface ChoreographyPlan {
   /** Pieces named in one breath, written as an order is: '(a b) (c d)'. */
   readonly groups?: string;
   /** Still stretches the plan means: one holding `at` is planned. */
-  readonly rests?: readonly { readonly at: number; readonly why: string }[];
+  readonly plannedRests?: readonly { readonly at: number; readonly why: string }[];
   /** Each route's way in world px, its ports' names and its stroke's world width. */
   readonly routes?: readonly { readonly id: string; readonly from: string; readonly to: string; readonly points: readonly (readonly [number, number])[]; readonly width: number }[];
   /** A key word's words (for the reading law) and the mark it rides with (exempt from that mark in labels-clear). */

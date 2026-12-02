@@ -1,6 +1,6 @@
 /**
  * R9 · `rests`: motion measured. Where nothing on the screen changes, the film rests; a rest the plan lists
- * (`rests: [{at, why}]`) lasts at most 1.0 s, any other at most 0.5 s, and the opening 6 s hold no still stretch at all.
+ * (`plannedRests: [{at, why}]`) lasts at most 1.0 s, any other at most 0.5 s, and the opening 6 s hold no still stretch at all.
  *
  *   measure → one entry per still stretch: {who: null, value: its seconds, basis: {from, to, planned: why | null,
  *             opening, limit}}; one clear entry when the screen never stands still
@@ -35,7 +35,7 @@ export const rests = defineCritic({
   idle: 'one frame shows no motion: the record needs two frames or more',
   measure({ drawn: frames, plan }) {
     if (frames.length < 2) return null;
-    const out = [], planned = plan.rests ?? [], opening = CHOREOGRAPHY.opening.value;
+    const out = [], planned = plan.plannedRests ?? [], opening = CHOREOGRAPHY.opening.value;
     for (let k = 0; k + 1 < frames.length;) {
       let end = k;
       while (end + 1 < frames.length && !changed(frames[end], frames[end + 1])) end += 1;

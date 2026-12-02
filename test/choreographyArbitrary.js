@@ -49,11 +49,11 @@ export const recordArb = ({ still = false } = {}) => fc.record({
   });
 });
 
-/** A plan that names some of the record's marks: reactions, a group, rests, a route, key words, moments. */
+/** A plan that names some of the record's marks: reactions, a group, planned rests, a route, key words, moments. */
 export const planArb = fc.record({
   reactions: fc.array(fc.record({ of: fc.constantFrom('hero', 'p1'), mark: fc.constantFrom('b1', 'd1', 'L1'), because: fc.constant('it answers the landing') }), { maxLength: 2 }),
   groups: fc.constantFrom('(hero p1)', 'hero p1', '(s1 s2)'),
-  rests: fc.array(fc.record({ at: fc.integer({ min: 0, max: 125 }), why: fc.constant('a beat to read') }), { maxLength: 2 }),
+  plannedRests: fc.array(fc.record({ at: fc.integer({ min: 0, max: 125 }), why: fc.constant('a beat to read') }), { maxLength: 2 }),
   routes: fc.array(fc.record({ id: fc.constantFrom('r1', 'r2'), from: fc.constant('a.out'), to: fc.constant('b.in'),
     points: fc.array(fc.tuple(fc.integer({ min: 0, max: 1500 }), fc.integer({ min: 0, max: 800 })), { minLength: 2, maxLength: 5 }), width: fc.constantFrom(1, 2.5, 3, 4) }), { maxLength: 2 })
     .map((rs) => rs.filter((r, i) => rs.findIndex((x) => x.id === r.id) === i && Math.hypot(r.points.at(-1)[0] - r.points[0][0], r.points.at(-1)[1] - r.points[0][1]) > 0)),

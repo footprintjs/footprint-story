@@ -7,7 +7,7 @@
  */
 import { readDrawn } from './drawn.js';
 import { readPlan, readFramings, readGlossary } from './plan.js';
-import { refuse, shown, isRecord, onlyKeys, stored } from './read.js';
+import { refuse, shown, isRecord, onlyKeys, stored, guarded } from './read.js';
 
 export const CHECK_KEYS = Object.freeze(['drawn', 'plan', 'framings', 'glossary']);
 const READ = new WeakSet();
@@ -22,9 +22,13 @@ export function asRead(parts) {
 /** The check's input, read (see the module's header). */
 export function readCheck(input) {
   if (READ.has(input)) return input;
+  return guarded('a check\'s input', () => readInput(input));
+}
+
+function readInput(input) {
   if (!isRecord(input)) refuse(`a check takes {${CHECK_KEYS.join(', ')}}: the drawn record, and the plan, framings and glossary when there are any — not ${shown(input)}`);
   onlyKeys(input, CHECK_KEYS, 'a check');
   const drawn = stored(input, 'drawn', 'a check\'s drawn');
   if (drawn === undefined) refuse('a check needs drawn: the drawn record, a list of frames [{t, view, marks}, …]');
-  return asRead({ drawn: readDrawn(drawn), plan: readPlan(stored(input, 'plan', 'a check\'s plan')), framings: readFramings(stored(input, 'framings', 'a check\'s framings')), glossary: readGlossary(stored(input, 'glossary', 'a check\'s glossary')) });
+  return asRead({ drawn: readDrawn(drawn), plan: guarded('the plan', () => readPlan(stored(input, 'plan', 'a check\'s plan'))), framings: guarded('the framings', () => readFramings(stored(input, 'framings', 'a check\'s framings'))), glossary: guarded('the glossary', () => readGlossary(stored(input, 'glossary', 'a check\'s glossary'))) });
 }

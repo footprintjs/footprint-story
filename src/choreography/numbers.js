@@ -43,8 +43,10 @@ export const CHOREOGRAPHY = Object.freeze({
   at1080: n(1.2, 'ratio', '1920 ÷ 1600: the frame\'s px at 1080p', 'a width in frame px times this is its width at 1080p'),
   // ours — what the design leaves to the code
   seen: n(1 / 255, 'alpha', 'ours: one level of an 8-bit channel, the least change a screen shows', 'an alpha under this is not seen; alphas closer than this are equal'),
-  straight: n(0.99, 'cosine', 'ours: the cosine above which fs isometric/hairpins.js reads two stretches as one way (about 8°)', 'two stretches of a route turning less than this are one, no bend'),
+  bendTurn: n(Math.acos(0.99) * 180 / Math.PI, 'degrees', 'ours: the turn under which fs isometric/hairpins.js reads two stretches as one way (cosine 0.99, about 8.1°)', 'a run of turns that turns at least this much in all is a bend'),
+  bendGap: n(40, 'world px', 'ours: longer than a rounded corner\'s stretches (a 90° corner of radius 100 px drawn in 4 stretches has 39 px ones)', 'a straight stretch longer than this ends a run of turns: the corners either side are two bends'),
   plugReach: n(1, 'px', 'ours: a route\'s end inside its plug\'s drawn box, give or take a pixel of rounding', 'how near a route\'s end a plug\'s box must reach'),
+  mostFindings: n(100, 'findings', 'ours: a list a person reads — past it, the first are fixed and the check run again', 'the most findings one critic lists; one closing finding says how many more it found, and their fixes are not worked out'),
   mostFrames: n(216000, 'frames', 'ours: a bound — two hours at 30 samples a second', 'the most frames a drawn record holds'),
   mostMarks: n(4096, 'marks', 'ours: a bound', 'the most marks one frame holds'),
   mostAllMarks: n(4000000, 'marks', 'ours: a bound on the work a check does', 'the most marks a drawn record holds in all'),

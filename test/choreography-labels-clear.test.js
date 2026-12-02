@@ -31,9 +31,12 @@ test('case 11 · labels-clear: two label plates 4 px apart (margins of 6 px each
 test('case 12 · labels-clear: key word "K" with rides: "hero" over the hero — pass; over a device it still warns', () => {
   const scene = [mark('hero', 'hero', [400, 400, 540, 500]), mark('K', 'keyword', [420, 380, 520, 410])];
   assert.deepEqual(labels({ drawn: still(scene), plan: { keywords: [{ id: 'K', rides: 'hero' }] } }).findings, []);
-  assert.equal(labels({ drawn: still(scene) }).findings[0].message.split(' (')[0], 'label "K" lies over hero "hero"', 'without the plan saying it rides, a key word over the hero is a fault');
+  // without the plan saying it rides, a key word over the hero is a fault: its plate [414, 374, 526, 416] is 16 of its 42 px
+  // tall over the hero, 38 %, cleared 16 px up
+  assert.deepEqual(labels({ drawn: still(scene) }).findings.map(said), ['label "K" lies over hero "hero" (38 % of the plate) · fix: place it as a callout (callout: true), or move it 16 px up, the nearest clear side']);
+  // riding the hero it is still kept off a device: 26 of its 112 px wide, 23 %; 26 px left clears it (up needs 46)
   const onDevice = labels({ drawn: still([...scene, mark('D', 'device', [500, 370, 600, 420])]), plan: { keywords: [{ id: 'K', rides: 'hero' }] } });
-  assert.deepEqual(onDevice.findings.map((f) => f.message.split(' (')[0]), ['label "K" lies over device "D"']);
+  assert.deepEqual(onDevice.findings.map(said), ['label "K" lies over device "D" (23 % of the plate) · fix: place it as a callout (callout: true), or move it 26 px left, the nearest clear side']);
 });
 
 test('case 13 · labels-clear: a label at alpha 0.2 over a device — pass (not yet a label), and the critic still says it judged', () => {

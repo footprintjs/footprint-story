@@ -89,14 +89,15 @@ test('the check\'s input: the plan, the framings and the glossary are read whole
   assert.throws(() => checkChoreography(null), /a check takes \{drawn, plan, framings, glossary\}/);
   assert.throws(() => checkChoreography({}), /a check needs drawn/);
   assert.throws(() => checkChoreography({ drawn, style: 1 }), /a check takes drawn, plan, framings, glossary/);
-  refused({ plan: [] }, 'the plan is {movers, reactions, groups, rests, routes, keywords, moments, film, safe}');
+  refused({ plan: [] }, 'the plan is {movers, reactions, groups, plannedRests, routes, keywords, moments, film, safe}');
   refused({ plan: { callouts: [] } }, 'the plan takes movers, reactions');
   refused({ plan: { movers: [{ why: 'x' }] } }, 'plan.movers[0] needs id');
   refused({ plan: { reactions: [{ of: 'hero', mark: 'b1' }] } }, 'plan.reactions[0] needs because');
   refused({ plan: { groups: ['a', 'b'] } }, "plan.groups is written as an order is, '(a b) (c d)'");
   refused({ plan: { groups: '(a b) (b c)' } }, 'plan.groups: "b" is in two groups');
   refused({ plan: { groups: '(a b' } }, 'choreography: plan.groups');
-  refused({ plan: { rests: [{ at: -1, why: 'x' }] } }, 'plan.rests[0].at is a number from 0');
+  refused({ plan: { plannedRests: [{ at: -1, why: 'x' }] } }, 'plan.plannedRests[0].at is a number from 0');
+  refused({ plan: { rests: [] } }, 'the plan takes movers, reactions, groups, plannedRests');
   refused({ plan: { routes: [{ id: 'r', from: 'a', to: 'b', points: [[0, 0]], width: 3 }] } }, 'plan.routes[0].points is its way, at least two points');
   refused({ plan: { routes: [{ id: 'r', from: 'a', to: 'b', points: [[0, 0], [5, 5], [0, 0]], width: 3 }] } }, 'its ends are two places');
   refused({ plan: { routes: [{ id: 'r', from: 'a', to: 'b', points: [[0, 0], [9, 0]], width: 0 }] } }, 'plan.routes[0].width is a number above 0');

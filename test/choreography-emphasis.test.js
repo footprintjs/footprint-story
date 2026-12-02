@@ -47,10 +47,12 @@ test('control · hero-size finds its fault rebuilt as plain data: the hero shrin
   assert.deepEqual(r.findings.map(said), ['the hero is 120 px wide at 31.0 s (needs 170) · fix: camera zoom 0.71 or more there']);
 });
 
-test('control · keyword-hold finds its fault rebuilt as plain data: a key word that grows in and is gone in 0.7 s, named by its mark when the plan does not spell it; one cut by the record\'s end is not judged', () => {
+test('control · keyword-hold finds its fault rebuilt as plain data: a key word that grows in and is gone in 0.7 s, named by its mark when the plan does not spell it; one cut by the record\'s end is a note, never a pass', () => {
   const grows = film({ from: 4.5, to: 6.5, rate: 50 }, (t) => { const s = ramp(t, 5, 5.2, 0.2, 1); const a = ramp(t, 5.9, 6, 1, 0); return [a > 0 && t >= 5 ? mark('K', 'keyword', [800 - 70 * s, 380 - 15 * s, 800 + 70 * s, 380 + 15 * s], { alpha: a }) : null]; });
   assert.deepEqual(check('keyword-hold', { drawn: grows }).findings.map(said), ['"K" held 0.7 s (needs 1.00: the reading law, at least 1 s) · fix: hold it to 6.20 s']);
-  const cut = check('keyword-hold', { drawn: grows.slice(0, 60) });
-  assert.deepEqual(cut.findings, []);
-  assert.equal(cut.measures[0].basis.cut, true);
+  // cut by the record's end — with a showing that is not, so the critic ran: the cut one is a note naming the word and the end
+  const two = film({ from: 1, to: 6.5, rate: 50 }, (t) => [t >= 1.5 && t < 3.2 ? mark('W', 'keyword', [100, 100, 200, 130]) : null, ...(grows.find((f) => Math.abs(f.t - t) < 1e-9)?.marks ?? [])]).slice(0, 226);   // ends at 5.5 s, while K is whole
+  const cut = check('keyword-hold', { drawn: two, plan: { keywords: [{ id: 'K', text: 'SO IT LANDS' }] } });
+  assert.deepEqual(cut.findings.map((f) => [f.level, said(f)]), [['note', '"SO IT LANDS" is still shown when the record ends, so how long it is held is not known (seen whole 0.3 s; it needs 1.00) · fix: check a record that runs until it leaves']]);
+  assert.equal(cut.measures.find((m) => m.who === 'K').basis.cut, 'end');
 });
