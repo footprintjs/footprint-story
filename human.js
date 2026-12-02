@@ -64,8 +64,8 @@ export { anticipate, followThrough, hold, overshoot, basePlan, isWrapped, BY_SHA
 // on the hand, IK on the joints (footprint-story/body), wrapped through the driver (src/human/body/README.md)
 export { BODY_DOS, USUAL_BODY_MODELS, MOST_BODIES } from './src/human/body/bodies.js';
 export { POINT_REACH, HANDS } from './src/human/body/limb.js';
-export { bodyAround, LEAN_FROM, MOST_WHOLE_TURNS } from './src/human/body/solve.js';
-export { wrapBody } from './src/human/body/wrapBody.js';
+export { LEAN_FROM, MOST_WHOLE_TURNS } from './src/human/body/solve.js';
+export { wrapBody, bodyAround } from './src/human/body/wrapBody.js';
 
 // critics — what still looks wrong, measured and said
 export { HUMAN_CRITICS, FINDING_LEVELS } from './src/human/critics/registry.js';

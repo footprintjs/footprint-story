@@ -15,6 +15,7 @@
 import { refuse, shown, stored, isRecord } from '../read.js';
 import { readRig } from '../../body/rig.js';
 import { restPose, placeParts } from '../../body/pose.js';
+import { fnv1a } from '../../seed/seeded.js';
 
 /** The `do` words a body's move may say, and the family each means. Round 1C: a reach and a point (walk, look, wave,
  *  sit, stand, jump and fall come in later rounds of docs/design/2026-11-bodies.md). */
@@ -71,3 +72,31 @@ function floorDrop(rig) {
 export const standingPose = (rig, from) => restPose(rig, { root: [from[0], from[1] - floorDrop(rig)] });
 /** The floor point under a pose's root. */
 export const floorOf = (rig, pose) => Object.freeze([pose.root[0], pose.root[1] + floorDrop(rig)]);
+
+// ---- a plan names its rig; it does not copy it -------------------------------------------------------------------
+/** A read rig's digest: FNV-1a over its JSON, so a plan can name the rig it was solved on and refuse another of that name. */
+const digests = new WeakMap();
+export function rigDigest(rig) {
+  let d = digests.get(rig);
+  if (d === undefined) { d = fnv1a(JSON.stringify(rig)).toString(16).padStart(8, '0'); digests.set(rig, d); }
+  return d;
+}
+
+const resolved = new WeakMap();
+/**
+ * A body's plan with its rig beside it, for sampling and critics: the plan names its body and the rig's digest (a record
+ * keeps 17 parts once, in `bodies`, not in every move); the rig is found in the bodies handed in again. Refused when none
+ * of that name was handed in, or one of that name that is not the rig the move was planned on. A plan that names no
+ * rig digest (a thing's move, or a tool's own model that keeps its rig in its plan) comes back as it is.
+ */
+export function planWithRig(plan, bodies, who) {
+  if (!isRecord(plan) || typeof plan.body !== 'string' || typeof plan.rigDigest !== 'string' || plan.rig !== undefined) return plan;
+  const list = readBodies(bodies, 'sampleMove'), rig = list.find((r) => r.name === plan.body);
+  if (!rig) refuse(`${who} moves body "${plan.body}", whose rig is not here: hand it in again ({bodies: [rig]}) — a plan names its rig, it does not copy it`);
+  if (rigDigest(rig) !== plan.rigDigest) refuse(`${who} was planned on another rig named "${plan.body}" (digest ${plan.rigDigest}, this one ${rigDigest(rig)}): hand in the rig it was planned on`);
+  let byRig = resolved.get(plan);
+  if (!byRig) { byRig = new WeakMap(); resolved.set(plan, byRig); }
+  let out = byRig.get(rig);
+  if (!out) { out = Object.freeze({ ...plan, rig }); byRig.set(rig, out); }
+  return out;
+}

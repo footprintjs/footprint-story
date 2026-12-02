@@ -1,7 +1,8 @@
 /**
  * A body's move wrapped through its driver (docs/design/2026-11-bodies.md §6, change 2).
  *
- *   wrapBody(move, wraps)   wraps: [{wrapper, …its options}], innermost first, as an intent's `wrap` says them
+ *   wrapBody(move, wraps, {bodies})   wraps: [{wrapper, …its options}], innermost first, as an intent's `wrap` says
+ *                                     them; `bodies` the rigs it was planned with (a plan names its rig)
  *
  * WHY not the wrapper itself: a wrapper moves a sample's x, y and every point rigidly, which would slide a planted foot
  * and drag a shoulder off its body. So a body's move is never wrapped from outside: each wrapper is handed the move's
@@ -13,12 +14,21 @@ import { refuse, shown, isRecord } from '../read.js';
 import { plainCopy } from '../plain.js';
 import { WRAPPER_FNS, MOST_WRAPPERS } from '../models/wrap.js';
 import { minJerkModel } from '../models/minJerk.js';
-import { bodyAround } from './solve.js';
+import { aroundRig } from './solve.js';
+import { planWithRig } from './bodies.js';
+
+/** The body move made again around another driver (a wrapped one): its seconds, pushes, turns and end pose follow. The
+ *  rig is found in `settings.bodies` (a plan names its rig). */
+export function bodyAround(plan, driver, settings = undefined) {
+  const withRig = planWithRig(plan, isRecord(settings) ? settings.bodies : undefined, 'bodyAround');
+  if (!isRecord(withRig.rig)) refuse(`bodyAround takes a body's plan (a limb move's) — not ${shown(plan)}`);
+  return aroundRig(withRig.rig, withRig, driver);
+}
 
 /** Whether a move is a body's (its plan holds a driver to wrap). */
 export const isBodyMove = (move) => isRecord(move) && isRecord(move.plan) && isRecord(move.plan.driver) && typeof move.plan.body === 'string';
 
-export function wrapBody(move, wraps) {
+export function wrapBody(move, wraps, settings = undefined) {
   if (!isBodyMove(move)) refuse(`wrapBody wraps a body's move (planMove of an intent with a body) — not ${shown(move)}`);
   if (!Array.isArray(wraps) || wraps.length > MOST_WRAPPERS) refuse(`${move.who}: wrapBody's wraps are a list of at most ${MOST_WRAPPERS} [{wrapper: 'anticipate', share: 0.2}] — not ${shown(wraps)}`);
   if (!wraps.length) return move;
@@ -28,5 +38,5 @@ export function wrapBody(move, wraps) {
     const { wrapper, ...options } = w;
     return WRAPPER_FNS[wrapper](m, options);
   }, driver);
-  return plainCopy({ ...move, plan: bodyAround(move.plan, wrapped.plan), reason: wrapped.reason, wrappers: wrapped.wrappers }, `${move.who}: its wrapped move`);
+  return plainCopy({ ...move, plan: bodyAround(move.plan, wrapped.plan, settings), reason: wrapped.reason, wrappers: wrapped.wrappers }, `${move.who}: its wrapped move`);
 }

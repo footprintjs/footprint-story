@@ -27,8 +27,8 @@ import { seeded } from '../../seed/seeded.js';
 import { familyOf, modelsWith, chooseModel } from './registry.js';
 import { basePlan, isWrapped, sampleWrapped, wrappedPushes } from './wrap.js';
 import { BASE_RATE, stepNeed } from './resolve.js';
-import { readBodies, bodyOf, bodyFamilyOf, standingPose, USUAL_BODY_MODELS } from '../body/bodies.js';
-import { bodyAround } from '../body/solve.js';
+import { readBodies, bodyOf, bodyFamilyOf, standingPose, planWithRig, USUAL_BODY_MODELS } from '../body/bodies.js';
+import { aroundRig } from '../body/solve.js';
 import { readPose } from '../../body/pose.js';
 
 export const MOST_TRACK_SAMPLES = 100000;
@@ -85,7 +85,7 @@ export function planMove(intent, settings = undefined) {
   if (model.check) model.check(options);
   const shape = Object.fromEntries(Object.keys(copy).filter((k) => !UNSEEDED_KEYS.includes(k) && k !== 'model' && k !== 'name').map((k) => [k, copy[k]]));
   const random = seeded(canonical(['human', model.name, options, rawName ?? null, shape]));
-  const context = Object.freeze(rig ? { who, name: rawName ?? null, options, random, frame, body: rig, start: body } : { who, name: rawName ?? null, options, random, frame });
+  const context = Object.freeze(rig ? { who, name: rawName ?? null, options, random, frame, body: rig, start: body, first: set('start') === undefined } : { who, name: rawName ?? null, options, random, frame });
   const plan = plainCopy(model.plan(copy, context), `${who}: the model "${model.name}"'s plan`);
   if (!isRecord(plan) || !(finite(plan.seconds) && plan.seconds >= 0 && plan.seconds <= MOST_SECONDS)) refuse(`${who}: the model "${model.name}"'s plan is {seconds, …}: how long the move takes, from 0 to ${MOST_SECONDS} s — not ${shown(isRecord(plan) ? plan.seconds : plan)}`);
   if (plan.pushes !== undefined && !(Number.isInteger(plan.pushes) && plan.pushes >= 0 && plan.pushes <= 100000)) refuse(`${who}: the model "${model.name}"'s plan's pushes is how many pushes the move is made of, a whole number from 0 — not ${shown(plan.pushes)}`);
@@ -133,7 +133,9 @@ function sampleList(v, what) {
 export function sampleMove(move, t, settings = undefined) {
   const model = modelOf(move, settings, 'sampleMove');
   if (!finite(t)) refuse(`sampleMove's t is seconds from the move's start, a finite number — not ${shown(t)}`);
-  const s = isWrapped(move.plan) ? sampleWrapped(move.plan, t, model.sample) : model.sample(move.plan, t), who = `${move.who ?? 'the move'}: the model "${model.name}"'s sample`;
+  // a body's plan names its rig; the rig comes from the bodies handed in again (body/bodies.js · planWithRig)
+  const plan = planWithRig(move.plan, isRecord(settings) ? stored(settings, 'bodies', "sampleMove's bodies") : undefined, move.who ?? 'the move');
+  const s = isWrapped(plan) ? sampleWrapped(plan, t, model.sample) : model.sample(plan, t), who = `${move.who ?? 'the move'}: the model "${model.name}"'s sample`;
   if (!isRecord(s)) refuse(`${who} is {x, y, …} — not ${shown(s)}`);
   const out = {};
   for (const k of Object.keys(s)) {
@@ -171,14 +173,15 @@ export function sampleTrack(move, settings = undefined) {
     rate = finer; samples = walk(move, rate); need = stepNeed(samples);
     if (need > 1 && need > (before / ratio) * 1.5) break;   // it did not shrink with the step: drawn, not aliased
   }
-  const pushes = wrappedPushes(move.plan, model.sample), track = { who: move.who ?? 'the move', family: move.family, model: move.model, seconds: move.plan.seconds, pushes, samples, plan: move.plan, rate, resolved };
+  const plan = planWithRig(move.plan, isRecord(settings) ? stored(settings, 'bodies', "sampleTrack's bodies") : undefined, move.who ?? 'the move');
+  const pushes = wrappedPushes(move.plan, model.sample), track = { who: move.who ?? 'the move', family: move.family, model: move.model, seconds: move.plan.seconds, pushes, samples, plan, rate, resolved };
   // a wrapped move also carries its model's own plan, sampled alone: the critics score the model and the wrappers apart
   if (isWrapped(move.plan)) {
     const own = basePlan(move.plan);
     track.base = Object.freeze({ seconds: own.seconds, pushes: own.pushes ?? 1, samples: walk({ ...move, plan: own }, rate) });
-  } else if (isRecord(move.plan.driver) && isWrapped(move.plan.driver) && typeof move.plan.body === 'string') {
+  } else if (isRecord(move.plan.driver) && isWrapped(move.plan.driver) && isRecord(plan.rig) && typeof plan.rigDigest === 'string') {
     // a body's move wrapped through its driver: its model's own move is the body around the driver's own plan
-    const own = bodyAround(move.plan, basePlan(move.plan.driver));
+    const own = aroundRig(plan.rig, plan, basePlan(move.plan.driver));
     track.base = Object.freeze({ seconds: own.seconds, pushes: own.pushes ?? 1, samples: walk({ ...move, plan: own }, rate) });
   }
   return Object.freeze(track);

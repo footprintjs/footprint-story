@@ -54,7 +54,7 @@ export function checkMove(move, settings = undefined) {
     measures[name] = value;
     bases[name] = basis;
     // a built-in critic that cannot say may still say why in a note (spin: a track too fast to read)
-    const f = value === null ? (typeof critic.note === 'function' ? readFinding(critic.note(basis, track.who), name) : null) : readFinding(critic.finding(value, track.who, basis), name);
+    const f = value === null ? (typeof critic.note === 'function' ? readFinding(critic.note(basis, track.who), name) : null) : readFinding(critic.finding(value, track.who, basis, typeof c === 'string' ? track : undefined), name);
     if (f) findings.push(Object.freeze({ ...f, basis }));
   }
   return Object.freeze({ measures: Object.freeze(measures), bases: Object.freeze(bases), findings: Object.freeze(findings) });

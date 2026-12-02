@@ -1,156 +1,184 @@
 /**
- * A body's limb move, solved at any t from its plan alone (docs/design/2026-11-bodies.md §2, §3, §6).
+ * A body's limb move, solved at any t from its plan and its rig (docs/design/2026-11-bodies.md §2, §3, §6).
  *
- *   limbPlan(fields)          the plan a limb model gives: its driver, the start and end poses, the turns, the seconds
- *   bodyAround(plan, driver)  the same move made again around another driver (a wrapped one): seconds, pushes, end, turns
- *   sampleLimb(plan, t)       {x, y (the centre of mass), points (part ends, rig order), angles (world, rig order),
- *                             down (1 a foot), clamp (px), bound (0 or 1), clampPart (a part's place, or −1)}
+ *   aroundRig(rig, plan, driver)   the move made again around a driver (a wrapped one): seconds, pushes, end, turns
+ *   solveAt(rig, plan, target, progress, t)   the pose at one t, and what the solve reports
+ *   sampleLimb(plan, t)            {x, y (the centre of mass), points (part ends, rig order), angles (world, rig order),
+ *                                  down (1 a foot), clamp (px), bound (0 or 1), clampPart (a part's place, or −1),
+ *                                  miss (px: how far the hand is from where its driver is)} — `plan.rig` resolved
+ *                                  (bodies.js · planWithRig: a plan names its rig, it does not copy it)
  *
  * THE VOLUNTARY LAW (§2): the human laws move an end — the plan's `driver`, an ordinary point move by minimum jerk (a
- * `min-jerk` plan, wrapped or not) — and IK fills the joints at each t: the spine leans by FABRIK when the hand's target
- * is past LEAN_FROM of the arm's reach, then the arm by two-bone IK, then the one clamp (footprint-story/body · twoBone
- * ends in clampPose). A point's head turns toward what it points at by the driver's progress.
- * PURITY (§3): every solve at t starts from the move's START pose, which the plan holds; no sample reads another, so the
- * same t gives the same pose sampled alone, in a track, or at any rate.
- * CONTINUITY (§3): a world angle is a sum of relative angles. A limited joint is read in its window and so never jumps a
- * turn; a FREE joint (no limit) is read nearest its start pose's angle, which jumps a whole turn where the solve passes
- * half a turn from it. Those jumps are found once, when the plan is made (`turns`: each part's whole turns from a time
- * on, placed by bisection to the last float), and added back at sample time, so an angle never jumps across ±π between
- * two samples. A real jump — a joint held at one end of its window and then the other — is a pose, not a number, and the
- * `joint-limit` critic says so.
+ * `min-jerk` plan, wrapped or not) — and IK fills the joints at each t: the spine leans toward the hand's target when it
+ * is past LEAN_FROM of the arm's reach, then the arm by two-bone IK, then each arm joint is held in its window.
+ * PURITY (§3): every solve at t starts from the move's START pose, which the plan holds; no sample reads another.
+ * CONTINUITY: the pose is a continuous function of time, so no part ever jumps between two samples however close:
+ *   - the lean is a turn of the spine at its base, the least that brings the shoulder within `leanFrom` of the target
+ *     (its distance falls steadily as the spine turns toward it, so the least turn is one root, found by bisection),
+ *     faded to nothing as the target comes to lie straight behind the base, where leaning either way is the same and
+ *     neither is chosen. (FABRIK is not used for the lean: with joint windows its answer for a place out of reach is
+ *     not a continuous function of the place — a straight-down reach flipped the spine a radian between two floats.)
+ *   - the arm's two angles are solved WITHOUT limits, read nearest the start pose's, and their whole turns along the
+ *     move are found once when the plan is made (`turns`, by bisection to the last float); so each raw angle runs on
+ *     unbroken from the start, and holding it in its window (the window's reading that holds the start pose) is a clamp
+ *     of a continuous number — continuous too. A joint taken past its limit stays at that end of its window; it never
+ *     flips to the other end.
+ * The one gap left is the circle itself: across the place exactly opposite a joint's window nothing can be continuous
+ * in the TARGET (a circle cannot be laid on an interval without a cut); in time, the cut is never crossed by a jump.
  */
 import { refuse } from '../read.js';
 import { readRig } from '../../body/rig.js';
 import { placeParts, centreOf } from '../../body/pose.js';
 import { twoBone } from '../../body/twoBone.js';
-import { fabrik } from '../../body/fabrik.js';
 import { minJerkModel } from '../models/minJerk.js';
 import { isWrapped, sampleWrapped, wrappedPushes } from '../models/wrap.js';
 
-/** The share of the arm's reach past which the spine leans (§3). WHY the lean starts here, not at full reach: the
- *  shoulder's target is the point nearest it within LEAN_FROM of the arm's reach of the hand, which is the shoulder itself
- *  just at LEAN_FROM — so the lean grows from nothing and the shoulder never jumps. A hand that STARTS further out (an arm
- *  hanging almost straight, or held out by the move before) starts the lean where it starts (`plan.leanFrom`, px): else
- *  the first sample would already lean, and the body would jump from its start pose. */
+/** The share of the arm's reach past which the spine leans (§3). A hand that STARTS further out (an arm hanging almost
+ *  straight, or held out by the move before) starts the lean where it starts (`plan.leanFrom`, px): else the first
+ *  sample would already lean, and the body would jump from its start pose. */
 export const LEAN_FROM = 0.95;
-/** The grid a plan's turns are looked for on: TURN_RATE a second, at most MOST_TURN_STEPS steps (ours). */
-export const TURN_RATE = 240;
-export const MOST_TURN_STEPS = 4096;
-/** The most whole-turn jumps a plan may hold (ours): past it the move spins a free joint round and round. */
+/** The grid a plan's whole turns are looked for on: TURN_RATE a second, at most MOST_TURN_STEPS steps (ours). */
+export const TURN_RATE = 480;
+export const MOST_TURN_STEPS = 8192;
+/** The most whole-turn jumps a plan may hold (ours): past it the move spins a joint round and round. */
 export const MOST_WHOLE_TURNS = 64;
 const TURN = 2 * Math.PI;
 
-// a plan's rig is plain data (a record keeps it); read once per object, so a track does not read it again each sample
-const rigs = new WeakMap();
-export function rigFor(data) {
-  let r = rigs.get(data);
-  if (!r) { r = readRig(data); rigs.set(data, r); }
-  return r;
+// a resolved plan's rig is a read rig; the arm is also solved on a copy with no limits (read once per rig)
+const free = new WeakMap();
+const rigFor = (r) => readRig(r);
+function freeRigOf(rig) {
+  let f = free.get(rig);
+  if (!f) {
+    f = readRig({ name: rig.name, plane: rig.plane, facing: rig.facing, root: rig.root, footHeight: rig.footHeight, parts: rig.parts.map((p) => ({ ...p, limit: null })), chains: rig.chains, feet: rig.feet, loose: rig.loose });
+    free.set(rig, f);
+  }
+  return f;
+}
+
+/** A joint's window as the body faces, in the reading that holds `at` (the start pose's angle): [lo, hi], or null. */
+export function windowAt(rig, i, at) {
+  const limit = rig.parts[i].limit;
+  if (limit === null) return null;
+  const [lo, hi] = rig.facing === 1 ? limit : [-limit[1], -limit[0]];
+  const k = Math.round((at - (lo + hi) / 2) / TURN) * TURN;
+  return [lo + k, hi + k];
 }
 
 /** The driver at t: its own model's sample (min-jerk), through its wrappers. */
-const driverAt = (driver, t) => (isWrapped(driver) ? sampleWrapped(driver, t, minJerkModel.sample) : minJerkModel.sample(driver, t));
+export const driverAt = (driver, t) => (isWrapped(driver) ? sampleWrapped(driver, t, minJerkModel.sample) : minJerkModel.sample(driver, t));
 const clamp01 = (u) => (u > 0 ? (u < 1 ? u : 1) : 0);
+const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
 
-/** The pose at a hand target, from the start pose: look, lean, two-bone, clamp. Gives the pose and what the solve reports. */
-export function solveAt(rig, plan, target, progress) {
-  let pose = plan.start, passes = 0, reached = true, lean = false, spineBound = -1;
-  if (plan.look) {
-    const angles = [...pose.angles];
-    angles[plan.look.part] = plan.look.from + (plan.look.to - plan.look.from) * clamp01(progress);
-    pose = { root: pose.root, turn: pose.turn, angles };
+/** The spine's turn at its base for a hand target: {turn, bound}. Continuous in the target (see the head of the file). */
+function leanAt(plan, target) {
+  const s = plan.spine;
+  if (!s) return { turn: 0, bound: false };
+  const [px, py] = plan.pivot, v = [plan.shoulder[0] - px, plan.shoulder[1] - py], w = [target[0] - px, target[1] - py];
+  const gap = (a) => { const r = rot(v, a); return Math.hypot(w[0] - r[0], w[1] - r[1]); };
+  if (gap(0) <= plan.leanFrom) return { turn: 0, bound: false };
+  const theta = Math.atan2(v[0] * w[1] - v[1] * w[0], v[0] * w[0] + v[1] * w[1]), far = Math.abs(theta);
+  const fade = far <= Math.PI / 2 ? 1 : (1 + Math.cos(2 * (far - Math.PI / 2))) / 2;
+  const most = Math.min(Math.max(theta, s.room[0]), s.room[1]);
+  let turn = most;
+  if (gap(most) <= plan.leanFrom) {
+    // the gap falls steadily from 0 to theta: the least turn that closes it to leanFrom is its one root
+    let lo = 0, hi = most;
+    for (let n = 0; n < 60; n += 1) { const mid = (lo + hi) / 2; if (gap(mid) > plan.leanFrom) lo = mid; else hi = mid; }
+    turn = hi;
   }
-  if (plan.spine) {
-    const [sx, sy] = plan.shoulder, dist = Math.hypot(target[0] - sx, target[1] - sy), most = plan.leanFrom;
-    if (dist > most) {
-      lean = true;
-      const k = most / dist, aim = [target[0] + (sx - target[0]) * k, target[1] + (sy - target[1]) * k];
-      const s = plan.spine, placed = placeParts(rig, pose), f = rig.facing, cx = pose.root[0];
-      // FABRIK solves in the rig's written frame (facing +x): a body facing −1 is mirrored in, and its answer mirrored out
-      const m = (p) => (f === 1 ? [p[0], p[1]] : [2 * cx - p[0], p[1]]);
-      const points = [m(placed[s.parts[0]].start), ...s.parts.map((i) => m(placed[i].end))];
-      const pa = placed[s.parent].angle;
-      const out = fabrik({ points, target: m(aim), limits: s.parts.map((i) => rig.parts[i].limit), parentAngle: f === 1 ? pa : Math.PI - pa });
-      const angles = [...pose.angles];
-      s.parts.forEach((i, k2) => { angles[i] = f * out.angles[k2] + 0; });
-      pose = { root: pose.root, turn: pose.turn, angles };
-      passes = out.passes; reached = out.reached;
-      if (out.bound.length) spineBound = s.parts[out.bound[0]];
-    }
-  }
-  const solved = foldSide(rig, plan, twoBone(rig, pose, plan.chain, target));
-  let clampPart = spineBound, worst = 0;
-  for (const c of solved.clamped) if (Math.abs(c.by) > worst) { worst = Math.abs(c.by); clampPart = rig.parts.findIndex((p) => p.name === c.part); }
-  const clamp = solved.moved.reduce((most, m) => Math.max(most, m.by), 0);
-  return { pose: solved.pose, miss: solved.miss, stretched: solved.stretched, clamped: solved.clamped, clamp, clampPart, bound: solved.clamped.length || spineBound >= 0 ? 1 : 0, lean, passes, reached };
+  return { turn: fade * turn, bound: most !== theta && gap(most) > plan.leanFrom };
 }
 
 /**
- * A free middle joint folded flat (its turn exactly half a turn from the start pose's) has two readings, p ± π, the same
- * pose; two-bone IK's "nearest the start" rule takes one by rounding, while every unfolded solve beside it bends the
- * chain's way (−s · its bend, s the bend side). So a fold is read on the bend's side, p − s·π, and the angle runs on
- * through the fold instead of jumping a turn for as long as it lasts (a hand passing its shoulder). A limited joint is
- * read in its window and never needs it.
+ * A free middle joint folded flat (half a turn from the start pose's angle) has two readings, p ± π, the same pose;
+ * two-bone IK's "nearest the start" takes one by rounding, while every unfolded solve beside it bends the chain's way
+ * (−s · its bend). So a fold is read on the bend's side, p − s·π, and the angle runs on through it.
  */
-function foldSide(rig, plan, solved) {
-  const i = plan.chainParts[1];
-  if (rig.parts[i].limit !== null) return solved;
-  const p = plan.start.angles[i], a = solved.pose.angles[i];
-  if (!(Math.abs(Math.abs(a - p) - Math.PI) <= 1e-9)) return solved;
-  const chain = rig.chains.find((c) => c.name === plan.chain), s = rig.facing * (chain.bend === 'back' ? 1 : -1);
-  const angles = [...solved.pose.angles];
-  angles[i] = p - s * Math.PI;
-  return { ...solved, pose: { root: solved.pose.root, turn: solved.pose.turn, angles } };
+function foldSide(plan, a2, p) {
+  return Math.abs(Math.abs(a2 - p) - Math.PI) <= 1e-9 ? p - plan.bendSide * Math.PI : a2;
 }
 
-/** Each part's world angle in a pose (rig order), before the plan's turns are added. */
-const rawAngles = (rig, plan, t) => { const d = driverAt(plan.driver, t); return placeParts(rig, solveAt(rig, plan, [d.x, d.y], d.progress).pose).map((p) => p.angle); };
+/** The arm's two raw angles (no limits, read nearest the start pose's) for a pose and a target. */
+function armRaw(rig, plan, pose, target) {
+  const [i1, i2] = plan.chainParts, solved = twoBone(freeRigOf(rig), pose, plan.chain, target);
+  return [solved.pose.angles[i1], foldSide(plan, solved.pose.angles[i2], plan.start.angles[i2])];
+}
 
-/** The whole turns each part's world angle jumps by, found on a grid and placed by bisection: [{part, at, by}]. Only a
- *  free joint the solve turns can jump, so a rig whose solved joints all have limits (humanRig) has none. */
+/** The pose before the arm: the start, the head's look by the hand's progress, the spine's lean. */
+function bodyPose(plan, target, progress) {
+  const angles = [...plan.start.angles];
+  if (plan.look) angles[plan.look.part] = plan.look.from + (plan.look.to - plan.look.from) * clamp01(progress);
+  const lean = leanAt(plan, target);
+  if (plan.spine) angles[plan.spine.part] += lean.turn;
+  return { pose: { root: plan.start.root, turn: plan.start.turn, angles }, lean };
+}
+
+const turnsAt = (turns, k, t) => turns.reduce((n, x) => (x.joint === k && t >= x.at ? n + x.by : n), 0);
+
+/** The pose at one t for a hand target, and what the solve reports. */
+export function solveAt(rig, plan, target, progress, t) {
+  const { pose, lean } = bodyPose(plan, target, progress), [i1, i2] = plan.chainParts;
+  const raw = armRaw(rig, plan, pose, target).map((a, k) => a + TURN * turnsAt(plan.turns, k, t));
+  const held = raw.map((a, k) => {
+    const i = plan.chainParts[k], w = windowAt(rig, i, plan.start.angles[i]);
+    return w ? Math.min(Math.max(a, w[0]), w[1]) : a;
+  });
+  const angles = [...pose.angles];
+  angles[i1] = held[0]; angles[i2] = held[1];
+  const out = { root: pose.root, turn: pose.turn, angles };
+  let clamp = 0, clampPart = lean.bound ? plan.spine.part : -1, worst = 0;
+  held.forEach((a, k) => { if (Math.abs(a - raw[k]) > worst) { worst = Math.abs(a - raw[k]); clampPart = plan.chainParts[k]; } });
+  if (worst > 0) {
+    const free = [...angles];
+    free[i1] = raw[0]; free[i2] = raw[1];
+    const a = placeParts(rig, { ...out, angles: free })[i2].end, b = placeParts(rig, out)[i2].end;
+    clamp = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+  return { pose: out, clamp, clampPart, bound: worst > 0 || lean.bound ? 1 : 0, lean: lean.turn };
+}
+
+/** The arm's raw angles at t (no turns added): what the turns are looked for in. */
+const rawAt = (rig, plan, t) => { const d = driverAt(plan.driver, t), { pose } = bodyPose(plan, [d.x, d.y], d.progress); return armRaw(rig, plan, pose, [d.x, d.y]); };
+
+/** The whole turns each raw arm angle jumps by along the move, found on a grid and placed by bisection: [{joint, at, by}]. */
 function turnsOf(rig, plan) {
-  const solved = [...plan.chainParts, ...(plan.spine ? plan.spine.parts : []), ...(plan.look ? [plan.look.part] : [])];
-  if (!(plan.seconds > 0) || solved.every((i) => rig.parts[i].limit !== null)) return [];
+  if (!(plan.seconds > 0)) return [];
   const steps = Math.min(Math.ceil(plan.seconds * TURN_RATE), MOST_TURN_STEPS), out = [];
-  let t0 = 0, a0 = rawAngles(rig, plan, 0);
+  let t0 = 0, a0 = rawAt(rig, plan, 0);
   for (let k = 1; k <= steps; k += 1) {
-    const t1 = k === steps ? plan.seconds : (k * plan.seconds) / steps, a1 = rawAngles(rig, plan, t1);
-    a1.forEach((v, i) => {
-      const jump = Math.round((v - a0[i]) / TURN);
+    const t1 = k === steps ? plan.seconds : (k * plan.seconds) / steps, a1 = rawAt(rig, plan, t1);
+    a1.forEach((v, j) => {
+      const jump = Math.round((v - a0[j]) / TURN);
       if (!jump) return;
       let lo = t0, hi = t1;
       for (let n = 0; n < 80; n += 1) {
         const mid = (lo + hi) / 2;
         if (mid <= lo || mid >= hi) break;
-        if (Math.round((rawAngles(rig, plan, mid)[i] - a0[i]) / TURN) === 0) lo = mid; else hi = mid;
+        if (Math.round((rawAt(rig, plan, mid)[j] - a0[j]) / TURN) === 0) lo = mid; else hi = mid;
       }
-      if (out.length >= MOST_WHOLE_TURNS) refuse(`a ${plan.hand} hand's move turns a free joint of rig "${rig.name}" round more than ${MOST_WHOLE_TURNS} times — give the joint a limit, or a target that does not circle it`);
-      out.push(Object.freeze({ part: i, at: hi, by: -jump }));
+      if (out.length >= MOST_WHOLE_TURNS) refuse(`a ${plan.hand} hand's move turns a joint of rig "${rig.name}" round more than ${MOST_WHOLE_TURNS} times — give a target that does not circle the shoulder`);
+      out.push(Object.freeze({ joint: j, at: hi, by: -jump }));
     });
     t0 = t1; a0 = a1;
   }
   return out;
 }
 
-/** The whole turns to add to part i's world angle at t. */
-const turnsAt = (turns, i, t) => turns.reduce((n, x) => (x.part === i && t >= x.at ? n + x.by : n), 0);
-
-/** The plan around its driver: seconds and pushes from the driver, the end pose solved at the end, and the turns. */
-export function bodyAround(plan, driver) {
-  const rig = rigFor(plan.rig);
+/** The plan around its driver: seconds and pushes from the driver, the turns, and the end pose solved at the end. */
+export function aroundRig(rig, plan, driver) {
   const next = { ...plan, driver, seconds: driver.seconds, pushes: isWrapped(driver) ? wrappedPushes(driver, minJerkModel.sample) : driver.pushes ?? 1 };
-  const d = driverAt(driver, driver.seconds);
-  next.end = solveAt(rig, next, [d.x, d.y], d.progress).pose;
+  delete next.rig;
   next.turns = turnsOf(rig, next);
+  const d = driverAt(driver, driver.seconds);
+  next.end = solveAt(rig, next, [d.x, d.y], d.progress, driver.seconds).pose;
   return next;
 }
 
-/** A limb model's plan, made from its fields: the move's seconds, pushes, end pose and turns follow from its driver. */
-export const limbPlan = (fields) => bodyAround(fields, fields.driver);
-
-/** The body at t, from its plan alone (pure). */
+/** The body at t, from its plan (its rig resolved) alone. Pure. */
 export function sampleLimb(plan, t) {
-  const rig = rigFor(plan.rig), d = driverAt(plan.driver, t), s = solveAt(rig, plan, [d.x, d.y], d.progress);
-  const placed = placeParts(rig, s.pose), [x, y] = centreOf(rig, placed);
-  return { x, y, points: placed.map((p) => [p.end[0], p.end[1]]), angles: placed.map((p, i) => p.angle + TURN * turnsAt(plan.turns, i, t)), down: rig.feet.map(() => 1), clamp: s.clamp, bound: s.bound, clampPart: s.clampPart };
+  if (!plan.rig) refuse(`a limb move's plan names its rig ("${plan.body}"): sample it through sampleMove with the bodies it was planned with ({bodies: [rig]})`);
+  const rig = rigFor(plan.rig), d = driverAt(plan.driver, t), s = solveAt(rig, plan, [d.x, d.y], d.progress, t);
+  const placed = placeParts(rig, s.pose), [x, y] = centreOf(rig, placed), hand = placed[plan.chainParts[1]].end;
+  return { x, y, points: placed.map((p) => [p.end[0], p.end[1]]), angles: placed.map((p) => p.angle), down: rig.feet.map(() => 1), clamp: s.clamp, bound: s.bound, clampPart: s.clampPart, miss: Math.hypot(hand[0] - d.x, hand[1] - d.y) };
 }

@@ -45,7 +45,7 @@ import { wrapBody, isBodyMove } from '../body/wrapBody.js';
 export const HUMAN_INPUT = Object.freeze(['intents', 'wraps', 'frame']);
 const SETTINGS = Object.freeze(['models', 'critics', 'frame', 'bodies']);
 /** The tools as planMove, sampleTrack and checkMove take them. */
-const settingsOf = ({ models, critics }) => ({ models, critics });
+const settingsOf = ({ models, critics, bodies }) => ({ models, critics, bodies });
 /** Each intent's value under its own key (keys.js): {`what-0`: values[0], …}. */
 const perIntent = (what, values) => Object.fromEntries(values.map((v, i) => [intentKey(what, i), v]));
 
@@ -80,7 +80,7 @@ function plan({ intents, choices, frame }, tools) {
   const ends = new Map();
   return { plans: Object.freeze(intents.map((intent, i) => {
     const body = choices[i]?.body, start = body !== undefined ? ends.get(body) : undefined;
-    const move = planMove(intent, { ...settingsOf(tools), ...(frame ? { frame } : {}), ...(body !== undefined ? { bodies: tools.bodies, ...(start ? { start } : {}) } : {}) });
+    const move = planMove(intent, { ...settingsOf(tools), ...(frame ? { frame } : {}), ...(start ? { start } : {}) });
     if (move.model !== choices[i]?.model) refuse(`${move.who}: the choice was ${shown(choices[i]?.model)} and the plan was made by "${move.model}" — the choice and the plan read apart`);
     if (body !== undefined) {
       if (!isRecord(move.plan.end)) refuse(`${move.who}: the model "${move.model}" moves body "${body}" and its plan gives no end pose (plan.end), so the body's next move cannot start from it`);
@@ -93,9 +93,9 @@ function plan({ intents, choices, frame }, tools) {
 // ---- wrap, sample, check, findings -----------------------------------------------------------------------------------
 
 /** Each plan wrapped as its intent asked, innermost first; and each move's duration with the basis it came from. */
-function wrap({ plans, wraps }) {
+function wrap({ plans, wraps }, { bodies } = {}) {
   // a body's move is wrapped through its driver (body/wrapBody.js), never moved rigidly
-  const moves = plans.map((move, i) => (isBodyMove(move) ? wrapBody(move, wraps[i]) : wraps[i].reduce((m, { wrapper, ...options }) => WRAPPER_FNS[wrapper](m, options), move)));
+  const moves = plans.map((move, i) => (isBodyMove(move) ? wrapBody(move, wraps[i], { bodies }) : wraps[i].reduce((m, { wrapper, ...options }) => WRAPPER_FNS[wrapper](m, options), move)));
   // the duration beside the numbers it was chosen by (the model's own plan's basis: Fitts's distance, target and bits
   // for a reach), so a record's answer to "why so long" carries them
   const durations = moves.map((m, i) => Object.freeze({ seconds: m.plan.seconds, model: m.model, basis: plans[i].plan.basis ?? null, wrappers: Object.freeze([...(m.wrappers ?? [])]), who: m.who }));
