@@ -38,19 +38,24 @@ test('done: planIntents plans, samples, checks and explains a reach of ana (350 
   refused(() => sampleMove(m, 0.1, { bodies: [humanRig({ name: 'ana', height: 300 })] }), /was planned on another rig named "ana"/);
 });
 
-test('done: an out-of-reach reach says "walk closer first" — walking is round 2, `from` on a first move — and each fix it offers clears it', () => {
+test('done: an out-of-reach reach says "walk closer first" with a walk that works when applied (0.41.0), `from` on a first move, and each fix it offers clears it', () => {
   const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { bodies });
   const f = warns(r, 'reach-range')[0];
   assert.match(f.message, /^intents\[0\]: the hand ends [\d.]+ px short of to: \[700, 330\] — out of "ana"'s reach from where it stands$/);
-  const m = f.fix.match(/^walk closer first — walking comes in round 2; until then stand there on "ana"'s first move: from: \[(-?\d+), 600\]; or reach nearer: to: \[(-?\d+), (-?\d+)\]$/);
+  const m = f.fix.match(/^walk closer first: \{do: 'walk', body: 'ana', to: \[(-?\d+), 600\]\} before it; or stand there on "ana"'s first move: from: \[(-?\d+), 600\]; or reach nearer: to: \[(-?\d+), (-?\d+)\]$/);
   assert.ok(m, f.fix);
-  assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [Number(m[1]), 600], to: [700, 330] }], { bodies }), 'reach-range').length, 0);
-  assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [Number(m[2]), Number(m[3])] }], { bodies }), 'reach-range').length, 0);
+  // the walk applied: walked there first, the reach as written from where the walk ends — the finding gone
+  const walked = planIntents([{ do: 'walk', body: 'ana', from: [400, 600], to: [Number(m[1]), 600] }, { do: 'reach', body: 'ana', to: [700, 330] }], { bodies });
+  assert.deepEqual(walked.findings, []);
+  assert.deepEqual(walked.plans[1].plan.start, walked.plans[0].plan.end);
+  assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [Number(m[2]), 600], to: [700, 330] }], { bodies }), 'reach-range').length, 0);
+  assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [Number(m[3]), Number(m[4])] }], { bodies }), 'reach-range').length, 0);
   assert.equal(r['duration-0'].lean, true);
-  // a later move cannot stand elsewhere: it says so
-  const later = planIntents([REACH, { do: 'reach', body: 'ana', to: [800, 200] }], { bodies }).findings.find((x) => x.intent === 1 && x.critic === 'reach-range');
-  assert.doesNotMatch(later.fix, /from:/);
-  if (/^no reach from here works/.test(later.fix)) assert.match(later.fix, /walking comes in round 2, and from places only "ana"'s first move$/);
+  // a later move cannot stand elsewhere, but it may walk there first
+  const later = planIntents([REACH, { do: 'reach', body: 'ana', to: [700, 330] }], { bodies }).findings.find((x) => x.intent === 1 && x.critic === 'reach-range');
+  assert.doesNotMatch(later.fix, /from:/); assert.match(later.fix, /^walk closer first: \{do: 'walk', body: 'ana', to: \[\d+, 600\]\} before it/);
+  const behind = planIntents([REACH, { do: 'reach', body: 'ana', to: [100, 300] }], { bodies }).findings.find((x) => x.intent === 1 && x.critic === 'reach-range');
+  assert.doesNotMatch(behind.fix, /do: 'walk'/, 'a walk goes forward: a step back or a turn is a later round');
 });
 
 test('a straight-down reach out of reach is continuous: no part moves more than 2 px between samples 1 ms apart, and its fix works', () => {
@@ -73,7 +78,7 @@ test('a point: the hand to POINT_REACH of the arm on the line toward the place, 
     assert.ok(Math.abs(a1 - a0) > 0.1, 'the head turned'); assert.equal(m.plan.look.held, false);
     assert.ok(rig.facing * (a1 - a0) < 0, 'tipped back to look up');
   }
-  assert.deepEqual(BODY_DOS, { reach: 'limb', point: 'limb' }); assert.deepEqual(USUAL_BODY_MODELS, { reach: 'ik-reach', point: 'ik-point' }); assert.deepEqual(HUMAN_MODELS.limb, ['ik-reach', 'ik-point']);
+  assert.deepEqual(BODY_DOS, { reach: 'limb', point: 'limb', walk: 'walk' }); assert.deepEqual(USUAL_BODY_MODELS, { reach: 'ik-reach', point: 'ik-point', walk: 'footsteps' }); assert.deepEqual(HUMAN_MODELS.limb, ['ik-reach', 'ik-point']);
   assert.deepEqual([POINT_REACH, LEAN_FROM, MOST_BODIES, REACH_RANGE_MOST, JOINT_LIMIT_MOST], [0.9, 0.95, 8, 1, 1]);
   // pointing up behind: held at the shoulder's limit, and the fix that works points more ahead
   const back = planIntents([{ do: 'point', body: 'ana', from: [400, 600], toward: [100, 50] }], { bodies }), f = warns(back, 'joint-limit')[0];
@@ -101,7 +106,7 @@ test("a body's moves run in list order, each from the pose the one before ended 
 test('refusals name the entry and the fix', () => {
   refused(() => planIntents([REACH]), /^human: intents\[0\]'s body is the name of a rig handed in as bodies \(none was\) — not "ana": planIntents\(intents, \{bodies: \[humanRig\(\{name: "ana", height: 350\}\)\]\}\)$/);
   refused(() => planIntents([{ ...REACH, body: 'bo' }], { bodies }), /bodies \("ana"\) — not "bo"/);
-  refused(() => planIntents([{ do: 'walk', body: 'ana', from: [0, 600], to: [9, 9] }], { bodies }), /^human: intents\[0\] names a body, so its do is a body's move: 'reach', 'point' — not "walk" \(walk, look, wave, sit, stand, jump and fall come in later rounds\)$/);
+  refused(() => planIntents([{ do: 'wave', body: 'ana', from: [0, 600] }], { bodies }), /^human: intents\[0\] names a body, so its do is a body's move: 'reach', 'point', 'walk' — not "wave" \(look, wave, sit, stand, jump and fall come in later rounds\)$/);
   refused(() => planIntents([{ ...REACH, hand: 'left' }], { bodies }), /^human: intents\[0\]'s hand is 'near' or 'far'/);
   refused(() => planIntents([{ ...REACH, toward: [1, 1] }], { bodies }), /^human: intents\[0\] \(an intent\) takes do, name, who, model, body, from, to, hand, target, seconds — not "toward"/);
   refused(() => planIntents([{ ...REACH, model: 'min-jerk' }], { bodies }), /the model "min-jerk" is for a reach, and this intent is do: 'reach' \(a limb\) — name a limb model: "ik-reach", "ik-point"/);
@@ -150,16 +155,38 @@ test('wrappers near full reach: the hand\'s miss at every sample is measured, an
   }
 });
 
-test('balance: a lean that carries the centre of mass past the feet is found, with a fix that works', () => {
-  const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [260, 320] }], { bodies }), f = warns(r, 'balance')[0];
-  assert.ok(f, JSON.stringify(r.findings.map((x) => x.critic)));
+test('balance and the corrective step (§11.3): an off-balance reach is found and stepped under — a named strategy, chosen by rule and recorded, never a silent change', () => {
+  // 0.40.0 found this reach past the heels; the decider now takes a step back first (the one 0.40.0 plan that changes)
+  const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [260, 320] }], { bodies }), s = r['strategy-0'], p = r.plans[0].plan;
+  assert.deepEqual(s, { strategy: 'corrective-step', rule: 'the reach leaves the support past the heels: a corrective step back first, the feet under it', over: s.over, side: 'heels', stepTo: [213, 600] });
+  assert.ok(s.over > 0, 'found: the reach as written leaves the support');
+  assert.deepEqual(r.findings, []);
+  assert.equal(p.kind, 'corrective-step'); assert.equal(p.step.steps.travel, -1); assert.equal(r['contacts-0'].back, true); assert.equal(r['contacts-0'].footsteps, 3);
+  assert.match(r.moves[0].reason, /^do: 'reach' → ik-reach, the usual for do: 'reach' — a corrective step first — 3 footsteps over 187 px/);
+  assert.equal(r['duration-0'].corrective, 'step back'); assert.equal(r['duration-0'].stepTo, 213);
+  const end = sampleMove(r.moves[0], p.seconds, { bodies }), hand = ana.parts.findIndex((q) => q.name === 'forearm-n');
+  assert.ok(Math.hypot(end.points[hand][0] - 260, end.points[hand][1] - 320) < 1e-9 * 116.2, 'the reach as written, from where the step ends');
+  for (const k of ['strategy-0', 'contacts-0']) assert.ok(JSON.stringify(r[k]).length < 1000, k);
+  // past the toes (a rig carrying a heavy hand): a step forward
+  const bo = humanRig({ name: 'bo', height: 350 }), heavy = { ...bo, parts: bo.parts.map((q) => (q.name === 'hand-n' ? { ...q, mass: 0.25 } : q)) };
+  const fwd = planIntents([{ do: 'reach', body: 'bo', from: [400, 600], to: [560, 380] }], { bodies: [heavy] });
+  assert.equal(fwd['strategy-0'].strategy, 'corrective-step'); assert.equal(fwd['strategy-0'].side, 'toes'); assert.deepEqual(fwd['strategy-0'].stepTo, [416, 600]);
+  assert.deepEqual(fwd.findings, []);
+  // the shortest step that works (every eighth of a step tried), and never out of the frame: from x 10 in a frame
+  // 1600 wide no step back fits, so the reach is as written and its findings say so
+  const edge = planIntents([{ do: 'reach', body: 'ana', from: [10, 600], to: [-130, 320] }], { bodies, frame: [1600, 900] });
+  assert.equal(edge['strategy-0'].strategy, 'as-written'); assert.ok(warns(edge, 'balance').length > 0);
+  // no step keeps it over the feet: planned as written, and the balance critic says so, with a fix that works
+  const no = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [200, 200] }], { bodies }), f = warns(no, 'balance')[0];
+  assert.equal(no['strategy-0'].strategy, 'as-written'); assert.equal(no['strategy-0'].rule, 'the reach leaves the support and no step within two steps (and the frame) keeps it over the feet: the balance critic says so');
+  assert.equal(no.plans[0].plan.kind, undefined, 'as written: the 0.40.0 plan');
   assert.match(f.message, /^intents\[0\]: at [\d.]+ s its centre of mass is [\d.]+ px past its heels — it would tip over$/);
-  assert.match(f.fix, /^move the feet first — walking comes in round 2; until then stand there on "ana"'s first move: from: \[-?\d+, 600\]/);
-  const from = f.fix.match(/from: \[(-?\d+), 600\]/), to = f.fix.match(/to: \[(-?\d+), (-?\d+)\]/);
-  assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [Number(from[1]), 600], to: [260, 320] }], { bodies }), 'balance').length, 0);
-  if (to) assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [Number(to[1]), Number(to[2])] }], { bodies }), 'balance').length, 0);
-  // standing still balances: a reach in front finds nothing
-  assert.equal(warns(planIntents([REACH], { bodies }), 'balance').length, 0);
+  const to = f.fix.match(/reach nearer: to: \[(-?\d+), (-?\d+)\]/);
+  assert.ok(to, f.fix);
+  assert.equal(warns(planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [Number(to[1]), Number(to[2])] }], { bodies }), 'balance').length, 0);
+  // standing still balances: a reach in front is as written, and finds nothing
+  const still = planIntents([REACH], { bodies });
+  assert.equal(warns(still, 'balance').length, 0); assert.equal(still['strategy-0'].strategy, 'as-written'); assert.equal(still['strategy-0'].rule, 'the move keeps its centre of mass over its feet');
 });
 
 test('joint-limit: a reach the shoulder cannot make is found, naming the joint; the other hand is offered only when it clears it', () => {

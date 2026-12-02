@@ -15,5 +15,7 @@ import { spin } from './spin.js';
 import { reachRange } from './reachRange.js';
 import { jointLimit } from './jointLimit.js';
 import { balance } from './balance.js';
+import { footSlide } from './footSlide.js';
+import { cadence } from './cadence.js';
 
-export const BUILT_IN_CRITICS = Object.freeze([jerk, penSpeed, arc, spacing, volume, contact, stretch, penLifts, strokeOrder, hatchGaps, pace, rollSlip, spin, reachRange, jointLimit, balance]);
+export const BUILT_IN_CRITICS = Object.freeze([jerk, penSpeed, arc, spacing, volume, contact, stretch, penLifts, strokeOrder, hatchGaps, pace, rollSlip, spin, reachRange, jointLimit, balance, footSlide, cadence]);

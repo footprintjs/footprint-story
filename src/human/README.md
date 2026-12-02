@@ -232,23 +232,25 @@ Each step reads only the keys it names and gives back the keys it names (a test 
 `models` and `critics` go in the settings as for `planMove` (`planIntents(intents, {models, critics, frame})`): code is
 never state, so each step is handed them beside it. The result is frozen plain data, the same for the same intents.
 
-## A body's moves (the limb family)
+## A body's moves (the limb and walk families)
 
 **Why:** a person is many points held together; the author writes one line for a body's move and the tool decides the
 joints. An intent that names a `body` (a rig handed in as `bodies`) is a body's move: its `do` is read in `BODY_DOS`
-(`reach`, `point` → the `limb` family), the hand moves by the human laws (the `min-jerk` plan, its seconds from Fitts),
-and IK fills the joints at each t from the move's start pose (`footprint-story/body`). A body's moves run in list order,
-each from the pose the one before ended in.
+(`reach`, `point` → the `limb` family; `walk` → the `walk` family, 0.41.0), the hand moves by the human laws (the
+`min-jerk` plan, its seconds from Fitts), a walk by footsteps from the leg's gait (`footprint-story/body` · `planSteps`),
+and IK fills the joints at each t from the move's start pose. A body's moves run in list order, each from the pose the
+one before ended in; a reach that leaves the support takes a corrective step first when one keeps it over the feet — a
+named strategy, recorded under `strategy-<i>` (§11.3).
 
 ```js
 import { planIntents } from 'footprint-story/human';
 import { humanRig } from 'footprint-story/body';
 
 const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { bodies: [humanRig({ name: 'ana', height: 350 })] });
-r.findings[0].fix;   // "walk closer first — walking comes in round 2; until then stand there on \"ana\"'s first move: from: [597, 600]; or reach nearer: to: [505, 317]"
+r.findings[0].fix;   // "walk closer first: {do: 'walk', body: 'ana', to: [597, 600]} before it; or stand there on \"ana\"'s first move: from: [597, 600]; or reach nearer: to: [505, 317]"
 ```
 
-Models `ik-reach` and `ik-point`, critics `reach-range`, `joint-limit` and `balance` (each fix tried before it is offered), the three changes the design names (a start
+Models `ik-reach`, `ik-point` and `footsteps`, critics `reach-range`, `joint-limit`, `balance` and `foot-slide` (each fix tried before it is offered), `contacts-<i>` and `strategy-<i>`, the three changes the design names (a start
 pose for `planMove`, wrapping a body through its driver, a critic's `point`) and every reading the code took:
 [body/README.md](body/README.md).
 

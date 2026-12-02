@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.41.0 — a body walks
+
+- **Footsteps from a path on the body door** (`docs/design/2026-11-bodies.md` §4, round 2A; `src/body/steps.js`, its
+  section and readings in src/body/README.md). `gaitOf(rig, {pace | speed})`: the hip height L (the leg's two parts and
+  the foot's height), the Froude number from `pace` (`PACE_FROUDE`: stroll 0.1, walk 0.2, brisk 0.35, ours) or a
+  `speed`, v = √(Fr g L), the stride λ = 2.3 L Fr^0.3 (Alexander 1976), the step λ / 2 and the cadence v / step — for
+  `humanRig` at 350 px: 270 px/s, 263 px, 132 px, 123 steps a minute, the design's table; 107, 123, 137 a minute over
+  the pace words, within the measured 90 to 140 for people 1.70 to 1.90 m tall (pinned). `planSteps(rig, path, gait)`:
+  n = ⌈distance / step⌉ evened steps so the last lands on the path's end, feet alternating, the first a step from
+  standing and the last bringing the feet together, each foot down 0.6 of a cycle and both down 0.1 of a cycle after
+  each landing (Perry & Burnfield; `STANCE_SHARE`, `DOUBLE_SHARE`). Refused in words: a walk past Fr 0.5 (the walk–run
+  change, Alexander 1984) naming the fastest walk, a path off its floor or behind the body (a turn flips facing, a later
+  round), past 1e5 px or 512 footsteps (`MOST_STEPS`), a rig not on two feet each under a two-bone leg. `back: true`
+  steps backward, the body still facing its way. Pure, frozen.
+- **A body walks** (round 2B; `src/human/body/walk.js`): `{do: 'walk', body, to | path, pace | speed}` → the new `walk`
+  family's model `footsteps` (`BODY_DOS.walk`, `USUAL_BODY_MODELS.walk`). At each t, from the start pose and the plan
+  alone: the hip rides an arc over the stance foot (an inverted pendulum, Cavagna, Heglund & Taylor 1977), every planted
+  knee bent at least `KNEE_SOFT` (0.1 rad); a planted foot lies flat, its ankle held under 1e-9 px, until its ankle
+  would bend past its window — then a pitch planned with the plan turns it about the point that holds: walking on, the
+  heel lifts and the foot turns about its **toe** to toe-off; stepping back, it lands toe first and its toe lifts about
+  the ankle. No part ever goes below the floor (a property over heights 150 to 800 px and every pace). The swinging foot
+  goes by minimum jerk, lifted 16u²(1 − u)² by `FOOT_LIFT` (0.08 L), its path held within the leg's reach — never
+  further from the hip than at its ends, and through mid-swing no further than with the knee bent `SWING_KNEE` (1 rad) —
+  so the swing knee never locks and the ankle follows its path exactly; the toe pitches (`TOE_PITCH`) within the ankle's
+  window and above the floor. The arms swing opposite to the legs (`ARM_SWING`), the torso leans into the walk
+  (`WALK_LEAN`). It ends standing in its start pose moved along the floor, so the next move starts from it. A walk takes
+  no wrap (refused: a wrapper would slide its feet).
+- **The record** (§8): `duration-<i>` holds the gait (`legLength`, `froude`, `pace`, `speed`, `stride`, `step`,
+  `steps`, `cadence`, `perMinute`); the new per-intent key **`contacts-<i>`** the footsteps (how many, the first and the
+  last, the lead foot, the stance and double-support seconds); the whole list is the plan's `contacts`. `PER_INTENT`
+  gains `strategy` and `contacts` (both the choose step's).
+- **Critics.** **`foot-slide`** (new): over each contact, the lesser of how far a foot's ankle and its toe move while it
+  is down (flat it holds at the ankle, heel up at the toe), read from the samples alone; limit 1 px (`FOOT_SLIDE_MOST`);
+  a planned walk never fires it, so its fix names the model that holds the feet (no "tried" claim: a walk planned afresh
+  always holds). **`contact`** now reads a walk (its plan names its floor). **`cadence`** (new, a note): steps a minute
+  outside the 90 to 140 adults measure (`CADENCE_RANGE`) — a rig's height is its WORLD size, 200 px a metre, so an adult
+  drawn small walks at a child's cadence (cadence goes as L^−½; a seven-year-old at 1.22 m walks 147 a minute, within
+  10% of the 144 Sutherland et al. 1980 measured); its fix a pace checked by the gait, or the rig at its world height.
+  **`balance` for a walk**: at each heel
+  strike the extrapolated centre of mass (XCoM = x + v / √(g / L), Hof, Gazendam & Sinke 2005) behind the new foot's toe,
+  5% of a foot inside, and over the feet standing at either end; its fix a slower pace, tried.
+- **The corrective step** (§11.3; `src/human/body/strategy.js`): a reach that leaves the support is chosen a
+  **named strategy** by rules as data (`STRATEGY_RULES`, footprintjs decide() rules) when the move is planned: when a
+  step keeps it over the feet — the shortest of every eighth of a step out to two steps, never out of the frame when
+  one is given, after which the reach as written keeps the
+  hand on its path, no joint held, the centre over the feet and the step itself balanced, half each limit to spare —
+  the move becomes the step, then the reach from where it ended (`plan.kind: 'corrective-step'`), forward past the toes,
+  back past the heels (at `BACK_PACE`, a stroll). It is recorded on the move (`move.strategy`), under the new key
+  **`strategy-<i>`** (`{strategy, rule, over, side, stepTo}`) and in the reason; never a silent change. Where no step
+  works the reach is planned as written and the balance critic says so, with a tried fix.
+- **"Walk closer first" now works when applied:** a reach out of range offers `walk closer first: {do: 'walk', body,
+  to: [x, y]} before it`, planned from the move's start and the move then planned from the walk's end (any move, forward
+  only); a first move is still offered `from`. The words "walking comes in round 2" are gone. A property test applies
+  every fix offered — a walk inserted before the entry — and finds the finding gone.
+- **What stays the same.** Non-body plans are byte-for-byte 0.39.0's (test/human-bytes.test.js). 0.40.0's body plans
+  are unchanged where no corrective step applies — pinned from 0.40.0's own code (test/human-body-0.40.0.test.js); the
+  move gains its `strategy` beside the plan. **The plans that change are a class:** every reach that leaves the support
+  where a step keeps it over the feet (a reviewer's sweep: 18 of 630 random 0.40.0 body plans). Among 1C's own cases one:
+  the reach past the heels, `to: [260, 320]` from `[400, 600]`, now a step back to `[213, 600]` (the place is out of reach
+  too, so the shortest step that works is two steps) and the reach, with no finding (1C found it off balance).
+- **Laws, pinned by property tests** (FC_RUNS=5000 for a deep sweep): continuity (every part under 25 px and 1 rad
+  between samples 1 ms apart, every visible step halved to nothing), a body facing −1 the exact mirror of one facing +1
+  (1e-9), `sample(plan, t)` the same alone or in a track at any rate, a walk then a reach chained from the walk's end
+  pose with no jump — for walks, chains and corrective steps; humanflow's chart property now generates walks.
+- **Types:** `planSteps`, `gaitOf` and their constants on `body.d.ts`; `WalkPlan`, `WalkSample`, `WalkContact`,
+  `HumanStrategy`, `StepFirstPlan`, `StrategyRule` and the new per-intent keys on `human.d.ts`. Readings taken where the
+  design left a choice: src/body/README.md and src/human/body/README.md ("How this reads the design").
+
 ## 0.40.0 — a body reaches and points
 
 - **A body's moves on the human door** (`docs/design/2026-11-bodies.md`, round 1C; `src/human/body/`, its README with

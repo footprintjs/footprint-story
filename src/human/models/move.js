@@ -27,8 +27,9 @@ import { seeded } from '../../seed/seeded.js';
 import { familyOf, modelsWith, chooseModel } from './registry.js';
 import { basePlan, isWrapped, sampleWrapped, wrappedPushes } from './wrap.js';
 import { BASE_RATE, stepNeed } from './resolve.js';
-import { readBodies, bodyOf, bodyFamilyOf, standingPose, planWithRig, USUAL_BODY_MODELS } from '../body/bodies.js';
+import { readBodies, bodyOf, bodyFamilyOf, standingPose, planWithRig, rigDigest, USUAL_BODY_MODELS } from '../body/bodies.js';
 import { aroundRig } from '../body/solve.js';
+import { chooseStrategy, stepFirstPlan } from '../body/strategy.js';
 import { readPose } from '../../body/pose.js';
 
 export const MOST_TRACK_SAMPLES = 100000;
@@ -86,12 +87,20 @@ export function planMove(intent, settings = undefined) {
   const shape = Object.fromEntries(Object.keys(copy).filter((k) => !UNSEEDED_KEYS.includes(k) && k !== 'model' && k !== 'name').map((k) => [k, copy[k]]));
   const random = seeded(canonical(['human', model.name, options, rawName ?? null, shape]));
   const context = Object.freeze(rig ? { who, name: rawName ?? null, options, random, frame, body: rig, start: body, first: set('start') === undefined } : { who, name: rawName ?? null, options, random, frame });
-  const plan = plainCopy(model.plan(copy, context), `${who}: the model "${model.name}"'s plan`);
+  let plan = plainCopy(model.plan(copy, context), `${who}: the model "${model.name}"'s plan`);
+  // a body's move: the decider's strategy for it, by its rule table (body/strategy.js): as written, or a corrective step
+  // first for a reach that leaves the support — named and kept on the move, never a silent change
+  let strategy = null;
+  if (rig && !model.name.includes(':') && isRecord(plan) && plan.rigDigest === rigDigest(rig)) {
+    const chosen = chooseStrategy(rig, plan, family, who, frame);
+    strategy = chosen.strategy;
+    if (chosen.plan !== plan) plan = plainCopy(chosen.plan, `${who}: the corrective step's plan`);
+  }
   if (!isRecord(plan) || !(finite(plan.seconds) && plan.seconds >= 0 && plan.seconds <= MOST_SECONDS)) refuse(`${who}: the model "${model.name}"'s plan is {seconds, …}: how long the move takes, from 0 to ${MOST_SECONDS} s — not ${shown(isRecord(plan) ? plan.seconds : plan)}`);
   if (plan.pushes !== undefined && !(Number.isInteger(plan.pushes) && plan.pushes >= 0 && plan.pushes <= 100000)) refuse(`${who}: the model "${model.name}"'s plan's pushes is how many pushes the move is made of, a whole number from 0 — not ${shown(plan.pushes)}`);
   if (plan.basis !== undefined && !(isRecord(plan.basis) && Object.values(plan.basis).every((v) => v === null || typeof v !== 'object'))) refuse(`${who}: the model "${model.name}"'s plan's basis is a flat record of the numbers it chose by ({distance: 500, bits: 3.75, …}) — not ${shown(plan.basis)}`);
   const why = typeof plan.why === 'string' && plan.why.trim() ? ` — ${plan.why}` : '';
-  return Object.freeze({ model: model.name, family, do: doWord, who, options, choice: Object.freeze({ by }), reason: `do: '${doWord}' → ${model.name}, ${how}${why}`, plan, checks: model.checks });
+  return Object.freeze({ model: model.name, family, do: doWord, who, options, choice: Object.freeze({ by }), reason: `do: '${doWord}' → ${model.name}, ${how}${why}`, plan, checks: model.checks, ...(strategy ? { strategy } : {}) });
 }
 
 /**
@@ -182,6 +191,10 @@ export function sampleTrack(move, settings = undefined) {
   } else if (isRecord(move.plan.driver) && isWrapped(move.plan.driver) && isRecord(plan.rig) && typeof plan.rigDigest === 'string') {
     // a body's move wrapped through its driver: its model's own move is the body around the driver's own plan
     const own = aroundRig(plan.rig, plan, basePlan(move.plan.driver));
+    track.base = Object.freeze({ seconds: own.seconds, pushes: own.pushes ?? 1, samples: walk({ ...move, plan: own }, rate) });
+  } else if (move.plan.kind === 'corrective-step' && isRecord(move.plan.reach?.driver) && isWrapped(move.plan.reach.driver) && isRecord(plan.rig)) {
+    // a corrective step whose reach is wrapped: its own move is the step, then the reach around its driver's own plan
+    const own = stepFirstPlan(move.plan.step, aroundRig(plan.rig, { ...move.plan.reach }, basePlan(move.plan.reach.driver)));
     track.base = Object.freeze({ seconds: own.seconds, pushes: own.pushes ?? 1, samples: walk({ ...move, plan: own }, rate) });
   }
   return Object.freeze(track);

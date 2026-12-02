@@ -176,7 +176,7 @@ export function faceSpin(angle: number, spin: number, seconds: number, faces?: n
 
 // ── models ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type HumanFamily = 'reach' | 'pen' | 'letter' | 'settle' | 'fall' | 'throw' | 'hang' | 'sketch' | 'roll' | 'slide' | 'tumble' | 'limb';
+export type HumanFamily = 'reach' | 'pen' | 'letter' | 'settle' | 'fall' | 'throw' | 'hang' | 'sketch' | 'roll' | 'slide' | 'tumble' | 'limb' | 'walk';
 export type HumanDo = 'reach' | 'draw' | 'write' | 'settle' | 'fall' | 'throw' | 'hang' | 'sketch' | 'roll' | 'slide' | 'tumble';
 export const HUMAN_FAMILIES: readonly HumanFamily[];
 export const HUMAN_DOS: Readonly<Record<HumanDo, HumanFamily>>;
@@ -285,7 +285,9 @@ export interface HumanSettings { readonly models?: readonly HumanModel[] | null;
   /** The rigs a body's move was planned with: its plan names its rig (body and digest) and does not copy it. */
   readonly bodies?: readonly (Rig | RigInput)[] | null }
 /** A move, as planMove gives it: frozen plain data a record keeps. */
-export interface HumanMove { readonly model: string; readonly family: HumanFamily; readonly do: HumanDo | HumanBodyDo; readonly who: string; readonly options: HumanOptions; readonly choice: { readonly by: 'named' | 'usual' }; readonly reason: string; readonly plan: HumanPlan; readonly checks: readonly HumanCheck[]; readonly wrappers?: readonly WrapperName[] }
+export interface HumanMove { readonly model: string; readonly family: HumanFamily; readonly do: HumanDo | HumanBodyDo; readonly who: string; readonly options: HumanOptions; readonly choice: { readonly by: 'named' | 'usual' }; readonly reason: string; readonly plan: HumanPlan; readonly checks: readonly HumanCheck[]; readonly wrappers?: readonly WrapperName[];
+  /** A body's move only (0.41.0): the decider's strategy for it (STRATEGY_RULES) — as written, or a corrective step first. */
+  readonly strategy?: HumanStrategy }
 /** `bodies`: the rigs an intent's `body` may name (at most MOST_BODIES); `start`: a body's start pose (left out: its rest pose standing at the intent's `from`). */
 export function planMove(intent: HumanIntent, settings?: (HumanSettings & { readonly frame?: HumanPoint; readonly bodies?: readonly (Rig | RigInput)[] | null; readonly start?: Pose }) | null): HumanMove;
 export function sampleMove(move: HumanMove, t: number, settings?: HumanSettings | null): HumanSample;
@@ -329,9 +331,9 @@ export function wrappedPushes(plan: HumanPlan, sampleInner: (plan: any, t: numbe
 // ── bodies ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The do words a body's move may say (an intent that names a body), and the family each means. */
-export type HumanBodyDo = 'reach' | 'point';
-export const BODY_DOS: Readonly<Record<HumanBodyDo, 'limb'>>;
-/** The model each body do uses when the intent names none: reach → ik-reach, point → ik-point. */
+export type HumanBodyDo = 'reach' | 'point' | 'walk';
+export const BODY_DOS: Readonly<Record<HumanBodyDo, 'limb' | 'walk'>>;
+/** The model each body do uses when the intent names none: reach → ik-reach, point → ik-point, walk → footsteps. */
 export const USUAL_BODY_MODELS: Readonly<Record<HumanBodyDo, string>>;
 /** The most bodies one list may move (8). */
 export const MOST_BODIES: number;
@@ -355,6 +357,49 @@ export interface LimbPlan extends HumanPlan {
 }
 /** A body's sample: the centre of mass, each part's end and world angle (rig order, continuous in time), each foot down (1), the clamp (px), whether a limit bound (0 or 1), the part most held (its place, or −1), and the hand's miss against its driver (px). */
 export interface LimbSample extends HumanSample { readonly points: readonly HumanPoint[]; readonly angles: readonly number[]; readonly down: readonly number[]; readonly clamp: number; readonly bound: number; readonly clampPart: number; readonly miss: number }
+/** A walk (0.41.0): `{do: 'walk', body, to | path, pace? | speed?, from?}` — the stance knee's least bend (0.1 rad), the
+ *  swinging foot's lift at mid-swing as a share of the hip height (0.08), the arms' swing either way (0.3 rad), the torso's
+ *  lean into the walk (0.05 rad) and the swinging foot's toe-down pitch (0.25 rad): ours, each beside its reason. */
+export const KNEE_SOFT: number;
+export const FOOT_LIFT: number;
+export const ARM_SWING: number;
+export const WALK_LEAN: number;
+export const TOE_PITCH: number;
+/** The swing knee's least bend at mid-swing (1 rad): the swing leg folds, its foot clears the floor, its ankle on its path. */
+export const SWING_KNEE: number;
+/** One footstep or standing contact of a walk: the foot, the place under its ankle on the floor, when it is down (s). */
+export interface WalkPitch { readonly from: number; readonly to: number; readonly pitch: number }
+export interface WalkContact { readonly foot: string; readonly place: HumanPoint; readonly down: readonly [number, number];
+  /** Its planned pitches (rad, + toe-down about the toe, − toe-up about the ankle): set down pitched, and the rise to toe-off. */
+  readonly land?: WalkPitch; readonly heel?: WalkPitch;
+  /** Where its ankle is, and its pitch, as the foot sets down and leaves the floor. */
+  readonly on?: { readonly ankle: HumanPoint; readonly pitch: number }; readonly off?: { readonly ankle: HumanPoint; readonly pitch: number } }
+/** A walk plan (footsteps): the footsteps from the path (footprint-story/body · planSteps), the start and end poses. */
+export interface WalkPlan extends HumanPlan {
+  readonly kind: 'walk'; readonly body: string; readonly rigDigest: string; readonly first: boolean; readonly start: Pose; readonly end: Pose;
+  readonly steps: { readonly from: HumanPoint; readonly to: HumanPoint; readonly distance: number; readonly steps: number; readonly step: number; readonly stepSeconds: number; readonly seconds: number; readonly lead: string; readonly facing: 1 | -1; readonly travel: 1 | -1 };
+  /** The two feet standing, then every footstep, in time order. */
+  readonly contacts: readonly WalkContact[];
+  readonly aim: 'to'; readonly target: HumanPoint; readonly stand: HumanPoint;
+}
+/** A walk's sample: as a body's, `down` 1 or 0 a foot (rig order), no hand's miss. */
+export interface WalkSample extends HumanSample { readonly points: readonly HumanPoint[]; readonly angles: readonly number[]; readonly down: readonly number[]; readonly clamp: number; readonly bound: number; readonly clampPart: number }
+/** A rule of the strategy table: tests over a body move's facts {family, offBalance, side, stepWorks}. */
+export interface StrategyRule { readonly when: Readonly<Record<string, Readonly<{ eq?: unknown; ne?: unknown }>>>; readonly then: 'as-written' | 'corrective-step'; readonly label: string }
+/** How a body's move is carried out (§11.3), first match wins: a reach that leaves the support takes a corrective step
+ *  first when a step keeps it over the feet; else it is planned as written and the balance critic says so. */
+export const STRATEGY_RULES: readonly StrategyRule[];
+/** A corrective step back's pace ('stroll'). */
+export const BACK_PACE: 'stroll';
+/** The decider's strategy for one body move: the rule's words, how far the move as written leaves the support (px, past
+ *  `side`), and where a corrective step ends. */
+export interface HumanStrategy { readonly strategy: 'as-written' | 'corrective-step'; readonly rule: string; readonly over?: number; readonly side?: 'toes' | 'heels'; readonly stepTo?: HumanPoint }
+/** A corrective step's plan: the walk (`step`), then the reach (`reach`) from where it ended, `reachFrom` seconds in. */
+export interface StepFirstPlan extends HumanPlan {
+  readonly kind: 'corrective-step'; readonly body: string; readonly rigDigest: string; readonly first: boolean; readonly start: Pose; readonly end: Pose;
+  readonly step: WalkPlan; readonly reach: LimbPlan; readonly reachFrom: number; readonly contacts: readonly WalkContact[];
+  readonly aim: 'to' | 'toward'; readonly target: HumanPoint; readonly points: { readonly hand: string }; readonly hand: 'near' | 'far';
+}
 /** The body move made again around another driver (a wrapped one): its seconds, pushes, end pose and turns follow. */
 export function bodyAround(plan: LimbPlan, driver: HumanPlan, settings?: { readonly bodies?: readonly (Rig | RigInput)[] | null } | null): LimbPlan;
 /** A body's move wrapped through its driver (the hand), innermost first, as an intent's wrap says them: the arm follows by IK, the body never slides. */
@@ -387,6 +432,10 @@ export const REACH_RANGE_MOST: number;
 export const JOINT_LIMIT_MOST: number;
 /** The most a body's centre of mass may lie outside its feet (0 px): each foot from its heel, a quarter of the foot behind the ankle, to its toe, 5% of a foot inside. */
 export const BALANCE_MOST: number;
+/** The most a planted foot may move while it is down (1 px). */
+export const FOOT_SLIDE_MOST: number;
+/** The steps a minute adults measure over slow to fast walking ([90, 140]): outside it, the cadence critic notes it (height is world size, 200 px a metre). */
+export const CADENCE_RANGE: readonly [number, number];
 export interface HumanFinding { readonly critic: string; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string; readonly basis: HumanBasis | null }
 export function checkMove(move: HumanMove, settings?: (HumanSettings & { readonly rate?: number }) | null): { readonly measures: Readonly<Record<string, number | null>>; readonly bases: Readonly<Record<string, HumanBasis | null>>; readonly findings: readonly HumanFinding[] };
 
@@ -425,7 +474,7 @@ export interface HumanIntentsResult extends HumanPerIntent {
   readonly findings: readonly { readonly intent: number; readonly who: string; readonly model: string; readonly critic: string; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string }[];
 }
 /** What is decided per intent, written under a key of its own beside the list keys, and the step that decides it. */
-export const PER_INTENT: Readonly<{ model: 'choose'; duration: 'wrap'; findings: 'findings' }>;
+export const PER_INTENT: Readonly<{ model: 'choose'; strategy: 'choose'; contacts: 'choose'; duration: 'wrap'; findings: 'findings' }>;
 /** The key one intent's value is written under: intentKey('duration', 3) → 'duration-3' (ask whyFromRecord for it). */
 export function intentKey<W extends keyof typeof PER_INTENT>(what: W, i: number): `${W}-${number}`;
 /** One intent's duration under its own key: the seconds and its model's basis, flat; a wrapped move's wrappers and the model's own seconds. */
@@ -435,6 +484,10 @@ export type HumanPerIntent = {
   readonly [key: `model-${number}`]: { readonly model: string; readonly family: HumanFamily; readonly by: 'named' | 'usual'; readonly rule: string; readonly own: boolean; readonly body?: string };
   readonly [key: `duration-${number}`]: HumanIntentDuration;
   readonly [key: `findings-${number}`]: readonly { readonly critic: string; readonly level: 'warn' | 'note'; readonly fix: string }[];
+  /** A body's move only: the decider's strategy. */
+  readonly [key: `strategy-${number}`]: HumanStrategy;
+  /** A walk's, or a corrective step's: how many footsteps, the first and the last, the lead foot, a foot's stance and the double support (s). */
+  readonly [key: `contacts-${number}`]: { readonly footsteps: number; readonly first: HumanPoint; readonly last: HumanPoint; readonly lead: string; readonly stance: number; readonly double: number; readonly stepSeconds: number; readonly seconds: number; readonly back?: true };
 };
 /** A step of the intent decider: the keys it reads and writes, and its pure run; a step that chooses has `decides` and `branches`. */
 export interface HumanStep {

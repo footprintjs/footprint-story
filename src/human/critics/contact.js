@@ -13,6 +13,9 @@ const FIXES = Object.freeze({
   throw: "raise its path (apex: a larger number, or to: above the box), or let it land there: model: 'bounce' with the floor (floor: <y>)",
   fall: "move what it falls into out of its way (boxes: [...]), or let it land on it: floor: <the box's top>",
   hang: "move the box out of its swing (boxes: [...]), or a shorter chain (length: …)",
+  // a walk (0.41.0): the footsteps model keeps every part above its floor (a property test); a part under it comes from
+  // a tool's own drawing of the walk
+  walk: "draw it with the footsteps model (model: 'footsteps'), whose heel lifts and toe holds above the floor",
 });
 
 /** The deepest a body may go into something solid before it reads as passing through: half a pixel. Ours. */

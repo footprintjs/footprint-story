@@ -42,12 +42,14 @@ const intentArb = fc.tuple(fc.oneof(
   fc.record({ do: fc.constant('write'), points: fc.array(xy, { minLength: 2, maxLength: 3 }) }),
   fc.record({ do: fc.constant('wave'), from: xy })), named, wrapArb).map(([intent, name, wrap]) => ({ ...intent, ...(name ? { name } : {}), ...(wrap ? { wrap } : {}) }));
 
-// a body's moves too (round 1C): ana's reaches and points, folded in list order — the first of ana's gives from (else
+// a body's moves too (round 1C, round 2): ana's reaches, points and walks, folded in list order — the first of ana's gives from (else
 // both refuse alike), and now and then a list that names a body no one handed in
 const bodyIntentArb = fc.tuple(fc.oneof(
   fc.record({ do: fc.constant('reach'), to: xy, hand: fc.option(fc.constantFrom('near', 'far'), { nil: undefined }) }, { requiredKeys: ['do', 'to'] }),
-  fc.record({ do: fc.constant('point'), toward: xy })), fc.constantFrom('ana', 'ana', 'ana', 'nobody'), wrapArb)
-  .map(([intent, body, wrap]) => ({ ...intent, body, ...(wrap ? { wrap } : {}) }));
+  fc.record({ do: fc.constant('point'), toward: xy }),
+  // round 2: a walk along ana's floor (y 640), now and then behind her (both refuse alike); a walk takes no wrap
+  fc.record({ do: fc.constant('walk'), to: fc.tuple(fc.integer({ min: 450, max: 1400 }), fc.constant(640)) })), fc.constantFrom('ana', 'ana', 'ana', 'nobody'), wrapArb)
+  .map(([intent, body, wrap]) => ({ ...intent, body, ...(wrap && intent.do !== 'walk' ? { wrap } : {}) }));
 const listArb = fc.tuple(fc.array(fc.oneof(intentArb, bodyIntentArb), { maxLength: 4 }), fc.integer({ min: 0, max: 9 })).map(([list, roll]) => {
   const first = list.findIndex((x) => x.body === 'ana');
   return roll === 0 || first < 0 ? list : list.map((x, i) => (i === first ? { ...x, from: [300 + 20 * roll, 640] } : x));

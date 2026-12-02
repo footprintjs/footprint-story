@@ -9,7 +9,7 @@
  */
 
 /** The prefixes: what is decided per intent, and the step that decides it. */
-export const PER_INTENT = Object.freeze({ model: 'choose', duration: 'wrap', findings: 'findings' });
+export const PER_INTENT = Object.freeze({ model: 'choose', strategy: 'choose', contacts: 'choose', duration: 'wrap', findings: 'findings' });
 
 /** The key one intent's value is written under: `duration-3`. */
 export function intentKey(what, i) {

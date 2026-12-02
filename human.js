@@ -66,6 +66,8 @@ export { BODY_DOS, USUAL_BODY_MODELS, MOST_BODIES } from './src/human/body/bodie
 export { POINT_REACH, HANDS } from './src/human/body/limb.js';
 export { LEAN_FROM, MOST_WHOLE_TURNS } from './src/human/body/solve.js';
 export { wrapBody, bodyAround } from './src/human/body/wrapBody.js';
+export { KNEE_SOFT, FOOT_LIFT, ARM_SWING, WALK_LEAN, TOE_PITCH, SWING_KNEE } from './src/human/body/walk.js';
+export { STRATEGY_RULES, BACK_PACE } from './src/human/body/strategy.js';
 
 // critics — what still looks wrong, measured and said
 export { HUMAN_CRITICS, FINDING_LEVELS } from './src/human/critics/registry.js';
@@ -81,6 +83,8 @@ export { SPIN_MOST, SPIN_FLOOR, MOST_RUN, MOST_RUN_SECONDS, RESTING } from './sr
 export { REACH_RANGE_MOST } from './src/human/critics/reachRange.js';
 export { JOINT_LIMIT_MOST } from './src/human/critics/jointLimit.js';
 export { BALANCE_MOST } from './src/human/critics/balance.js';
+export { FOOT_SLIDE_MOST } from './src/human/critics/footSlide.js';
+export { CADENCE_RANGE } from './src/human/critics/cadence.js';
 
 // the intent decider — an author's intents in, every move decided: steps in one list, run in order (footprint-story/humanflow runs the same list as a chart)
 export { HUMAN_STEPS, HUMAN_INPUT, planIntents } from './src/human/intents/steps.js';

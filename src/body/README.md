@@ -16,6 +16,7 @@ of `docs/design/2026-11-bodies.md`). Nothing here draws and nothing here reads a
 | `limits.js` | `windowAngle` (the window rule), `clampPose` (the one clamp), `mirrorPose` (the facing mirror) |
 | `twoBone.js` | `twoBone`: an arm or a leg reaching a target, Kahan's triangle angles, the bend rule |
 | `fabrik.js` | `fabrik`: a chain of 2 to 16 parts (a spine, a neck, a tail) reaching a point, by passes and an exact finish |
+| `steps.js` | `planSteps`: footsteps from a path, the gait numbers from the leg (`gaitOf`), the contact phases (0.41.0) |
 | `read.js` | reading what a caller hands in: stored fields only (a getter is never run), the name rule, bounded lists |
 | `REFERENCES.md` | the sources, and what was taken from each |
 
@@ -164,6 +165,44 @@ constraints", *Computer Animation and Virtual Worlds* 27 (1), 2016 (a child turn
 in both sweeps). The finish's turns: the law of cosines by its half-angle form, never acos (the warning in
 src/geom/README.md). The window rule is 1A's (`limits.js · inWindow`), one copy for both solvers.
 
+## Footsteps from a path (`steps.js`, 0.41.0)
+
+**A rig's height is its world size** — the package's 200 px a metre (`humanRig({height: 350})` is 1.75 m) — because the
+gait comes from the leg: a body drawn small walks with a small body's quick steps (cadence goes as L^−½).
+
+**Why:** a walk that slides, or steps to a rhythm no leg could keep, reads as wrong at once. So the step comes from the
+leg, by the laws gait studies measure, and the footsteps from the path — the walk model of the human door
+(`src/human/body/walk.js`) puts the feet there and holds them. Pure, testable alone: no intent, no pose, no drawing.
+
+```js
+import { humanRig, gaitOf, planSteps } from 'footprint-story/body';
+
+const ana = humanRig({ name: 'ana', height: 350 });            // L, the hip height: 185.5 px
+gaitOf(ana);           // { pace: 'walk', froude: 0.2, speed: 269.7, stride: 263.3, step: 131.6, cadence: 2.05, perMinute: 122.9, … }
+const p = planSteps(ana, [[400, 600], [900, 600]]);            // the floor point it stands on, then where it goes
+p.steps;               // 4: ⌈500 / 131.6⌉ steps of 125 px, so the last lands on [900, 600]
+p.footsteps;           // [{ foot: 'foot-n', place: [525, 600], down: [0.488, 1.074] }, …, { foot: 'foot-f', place: [900, 600], … }, { foot: 'foot-n', place: [900, 600], … }]
+p.standing;            // the two feet where it stood: the lead foot lifts at 0.2 T, the other at 1.2 T
+```
+
+| number | rule | at L = 185.5 px, Fr 0.2 |
+|---|---|---|
+| speed | v = √(Fr · g · L), Fr from `pace` (stroll 0.1, walk 0.2, brisk 0.35), or Fr = v² / (g L) from a `speed`; g = 1960 px/s² | 270 px/s |
+| stride | λ = 2.3 · L · Fr^0.3 (Alexander 1976) | 263 px |
+| step | λ / 2, evened: n = ⌈distance / step⌉ steps of distance / n | 132 px (125 over 500 px) |
+| cadence | v / step, kept when the steps are evened | 2.05 a second, 123 a minute |
+| contact | each foot down 0.6 of a cycle (1.2 T), both down 0.1 of a cycle (0.2 T) after each landing (Perry & Burnfield) | T = 0.49 s |
+
+Over the pace words the cadence of a person 1.70 to 1.90 m tall lies within the 90 to 140 steps a minute gait studies
+measure (107, 123, 137 at 1.75 m; a test pins it). The footsteps: standing, then the lead foot (the rig's first foot) a
+step on at T, each foot a step past the other T apart, the last on the path's end at n T and the other foot beside it at
+(n + 1) T; the body still at (n + 1.2) T. A path is the side plane's floor: every point on the start's floor (stairs and
+slopes later), none behind the one before the way the body faces — or, with `back: true`, the way behind it (a step
+back, the body still facing its way: the corrective step's). Refused, in words: a walk past Fr 0.5 (the walk–run change,
+Alexander 1984), naming the fastest walk; pace and speed both; a path off the floor or behind (a turn round flips facing,
+the rig's own: a later round); a walk that ends where it stands; past 1e5 px or 512 footsteps; a rig not on two feet,
+each under a two-bone leg.
+
 ## How this reads the design
 
 Where `docs/design/2026-11-bodies.md` left a choice open, the code takes the safer reading; each is pinned by a test.
@@ -184,3 +223,12 @@ Where `docs/design/2026-11-bodies.md` left a choice open, the code takes the saf
 - **A width is at most 10,000 px**, as a length is (the design bounds only width ≥ 0).
 - **The name rule is one leaf**, `src/names/name.js`, shared with the human door's strategy names; the body door never
   loads `src/human/`.
+- **Double support is 0.1 of the cycle** (0.41.0): the design's "both feet down for the first and last 10% of each
+  stance" read with stance 60% and swing 40% of a cycle, the only reading in which both hold (60 = 40 + 2 × 10).
+- **The cadence is kept when the steps are evened** (the design names v / step; the steps can only get shorter, so a
+  walk goes a little slower than its pace, never faster). `L` is the shorter leg's two parts and the foot's height.
+- **The first foot in `feet` leads**, ours; a walk needs exactly two feet (a gait on four comes later).
+- **A path lies on one floor and goes one way** (the side plane): turning round is refused, not made, because facing is
+  the rig's own field; `back: true` is the one way to step behind, and the walk intent cannot ask for it.
+- **The gravity is the human door's 1960 px/s²**, written again here (the body door may not import `src/human`); a test
+  holds the two equal.

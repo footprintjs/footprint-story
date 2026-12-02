@@ -42,7 +42,7 @@ Thirteen doors, nothing else. A door loads only when you import it, so a page th
 | `footprint-story/human` | how people move and draw: minimum jerk, Fitts's law, the two-thirds power law, sigma-lognormal strokes, a seeded tremor; the paths they run on; light physics (a throw, a fall, a bounce, a hanging chain, a spring settle); named models that plan a move from an intent, wrappers that reshape it, critics that say what still looks wrong, and hand-drawn strokes (a drawing's order, each stroke's pace and width, hatching, a boil) | anywhere — browser or Node; no dependencies |
 | `footprint-story/geometry` | angles between points and the twist about a line, angles that wrap round, quaternions, slerp and squad (Shoemake), spherical places and great circles, a camera's look and its lean | anywhere — browser or Node; no dependencies |
 | `footprint-story/humanflow` | the intent decider built as a footprintjs chart, one stage per step, so a run's record says why each move got its model and its duration | wherever `footprintjs` runs; needs `footprintjs`, the caller's |
-| `footprint-story/body` | a body as data: a rig of parts (the usual person from a height), a pose and where it puts each part, the centre of mass, joint limits and the facing mirror, two-bone IK in closed form, FABRIK for a longer chain | anywhere — browser or Node; no dependencies |
+| `footprint-story/body` | a body as data: a rig of parts (the usual person from a height), a pose and where it puts each part, the centre of mass, joint limits and the facing mirror, two-bone IK in closed form, FABRIK for a longer chain, footsteps from a path (the gait from the leg) | anywhere — browser or Node; no dependencies |
 | `footprint-story` (also) | `oneLine`, `errorText`: a row of a tool's reply stays one line whatever a project's files hold | anywhere |
 | `footprint-story` (also) | `differsProblem`, `differsLines`, `timeWords` …: the rules for a part that differs from the real thing | anywhere |
 
@@ -351,12 +351,15 @@ const box = planMove({ do: 'sketch', name: 'box', shapes: [{ points: [[100, 100]
 box.plan.order[0];   // { stroke: 0, layer: 'outline', group: '', rule: 'first', at: [100, 100] }: the top-left corner first
 ```
 
-**A body that reaches and points.** A person is many points held together, and keying each joint by hand comes out
+**A body that reaches, points and walks.** A person is many points held together, and keying each joint by hand comes out
 stiff, sliding or off balance. So an intent may name a `body` — a rig from `footprint-story/body` handed in as `bodies`
 — and say only what happens: the hand moves by the human laws (minimum jerk, its seconds from Fitts's law) and the
 joints follow by IK (the spine turning at its base when the place is far, the arm by two-bone IK, every joint held in
 its window), a continuous pose at every t. A body's moves run in list order, each from the pose the one before ended in; a wrap winds the hand, and the
-arm follows. The critics `reach-range`, `joint-limit` and `balance` say when a hand leaves its path, a joint is held or the body would tip, each with a fix that was tried and works:
+arm follows. A walk (`{do: 'walk', body, to}`, 0.41.0) takes footsteps from the leg's gait (the stride, the cadence and
+the contact phases of `footprint-story/body` · `planSteps`), its planted feet held exactly; a reach that leaves the
+support takes a corrective step first when one keeps it over the feet, named and recorded (`strategy-<i>`). The critics
+`reach-range`, `joint-limit`, `balance` and `foot-slide` say when a hand leaves its path, a joint is held, the body would tip or a foot slides, each with a fix that was tried and works:
 [src/human/body/README.md](src/human/body/README.md).
 
 ```js
@@ -368,7 +371,7 @@ const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [470, 3
 r.moves[0].reason;   // "do: 'reach' → ik-reach, … the hand over 0.42 s from Fitts's law: 80 px to a 40 px target …; the near arm by two-bone IK"
 r.findings;          // []
 planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { bodies }).findings[0].fix;
-// "walk closer first — walking comes in round 2; until then stand there on \"ana\"'s first move: from: [597, 600]; or reach nearer: to: [505, 317]"
+// "walk closer first: {do: 'walk', body: 'ana', to: [597, 600]} before it; or stand there on \"ana\"'s first move: from: [597, 600]; or reach nearer: to: [505, 317]"
 ```
 
 A tool adds its own model or critic under its prefix (`'reel:chalk'`). Physics: [src/human/physics/README.md](src/human/physics/README.md). More in [src/human/README.md](src/human/README.md); the papers in
@@ -672,10 +675,10 @@ record can name the rule used. More in [src/layout/README.md](src/layout/README.
 | `/human` `planSketch`, `sampleSketch`, `boilSketch`, `hatchLines`, `leastStrokes`, `withOvershoot`, `ORDER_RULE`, `SKETCH`, `CORNER`, `PEN_WIDTH`, `LIFT`, `BOIL`, `HATCH` | hand-drawn strokes: a drawing's order and why, each stroke's timed points and widths, fills clipped exactly, a bounded boil; `do: 'sketch'` plans one (model `hand-sketch`, critics `pen-lifts`, `stroke-order`, `hatch-gaps`, `pace`): [src/human/strokes/README.md](src/human/strokes/README.md) |
 | `/human` `shapesOfPaint`, `strokeItems`, `strokeOutline`, `strokeAt`, `STROKE_CAPS`, `CAP_STEPS`, `sketchyLine`, `hatchTexture`, `grainTexture`, `GRAIN`, `MOST_GRAIN_MARKS`, `HUMAN_STYLE_CHOICES` | strokes and the isometric paint list (its `stroke` item): the ring a painter fills, its ends capped, and the stroke as drawn by a time; three style choices (a sketched line, a hatch, a paper's grain), handed to `isoStyle` or `buildIsoMap` in `choices` — `HUMAN_STYLE_CHOICES` is all of them |
 | `/human` `planIntents`, `HUMAN_STEPS`, `HUMAN_INPUT`, `CHOOSE_RULES`, `MOST_INTENTS`, `SUMMARY_POINTS`, `PER_INTENT`, `intentKey` | the intent decider: a list of intents, every move decided by steps in one list — the model by rules as data, the plan and its basis, wrappers, a bounded track summary, the critics' findings; each intent's values also under keys of its own (`duration-3`) |
-| `/human` `BODY_DOS`, `USUAL_BODY_MODELS`, `MOST_BODIES`, `HANDS`, `POINT_REACH`, `LEAN_FROM`, `MOST_WHOLE_TURNS`, `bodyAround`, `wrapBody`, `REACH_RANGE_MOST`, `JOINT_LIMIT_MOST`, `BALANCE_MOST` | a body's moves: the `limb` family (`ik-reach`, `ik-point`) on a rig handed in as `bodies`, the hand by the human laws and the joints by IK, wrapped through the driver, `reach-range`, `joint-limit` and `balance` with tried fixes: [src/human/body/README.md](src/human/body/README.md) |
+| `/human` `BODY_DOS`, `USUAL_BODY_MODELS`, `MOST_BODIES`, `HANDS`, `POINT_REACH`, `LEAN_FROM`, `MOST_WHOLE_TURNS`, `bodyAround`, `wrapBody`, `REACH_RANGE_MOST`, `JOINT_LIMIT_MOST`, `BALANCE_MOST`, `KNEE_SOFT`, `FOOT_LIFT`, `ARM_SWING`, `WALK_LEAN`, `TOE_PITCH`, `STRATEGY_RULES`, `BACK_PACE`, `FOOT_SLIDE_MOST` | a body's moves: the `limb` family (`ik-reach`, `ik-point`) and the `walk` family (`footsteps`, 0.41.0) on a rig handed in as `bodies`, the hand by the human laws and the joints by IK, wrapped through the driver, the corrective step (§11.3), `reach-range`, `joint-limit`, `balance` and `foot-slide` with tried fixes: [src/human/body/README.md](src/human/body/README.md) |
 | `/mapflow` `mapFlow`, `runMapFlow` | the map's steps as a footprintjs chart, and a run of it with the reads kept (needs footprintjs, the caller's): [src/mapflow/README.md](src/mapflow/README.md) |
 | `/humanflow` `humanFlow`, `runHumanFlow` | the intent decider's steps as a footprintjs chart, and a run of it with the reads kept (needs footprintjs, the caller's): [src/humanflow/README.md](src/humanflow/README.md) |
-| `/body` `readRig`, `humanRig`, `restPose`, `placeParts`, `centreOf`, `windowAngle`, `clampPose`, `mirrorPose`, `twoBone`, `fabrik`, `MOST_PARTS`, `MOST_CHAIN`, `MOST_LENGTH`, `REACH_TOLERANCE` | a body as data: a rig read and refused in words, the usual person (Winter's tables), forward kinematics, the centre of mass, the window rule and the one clamp, the facing mirror, two-bone IK by Kahan's angles, FABRIK for a chain of 2 to 16: [src/body/README.md](src/body/README.md) |
+| `/body` `readRig`, `humanRig`, `restPose`, `placeParts`, `centreOf`, `windowAngle`, `clampPose`, `mirrorPose`, `twoBone`, `fabrik`, `planSteps`, `gaitOf`, `PACE_FROUDE`, `WALK_RUN_FROUDE`, `STANCE_SHARE`, `DOUBLE_SHARE`, `MOST_STEPS`, `MOST_PARTS`, `MOST_CHAIN`, `MOST_LENGTH`, `REACH_TOLERANCE` | a body as data: a rig read and refused in words, the usual person (Winter's tables), forward kinematics, the centre of mass, the window rule and the one clamp, the facing mirror, two-bone IK by Kahan's angles, FABRIK for a chain of 2 to 16, footsteps from a path with the gait numbers and contact phases (0.41.0): [src/body/README.md](src/body/README.md) |
 
 Types ship with every door (`index.d.ts`, `voice.d.ts`, `motion.d.ts`, `storyboard.d.ts`, `shot.d.ts`, `isometric.d.ts`, `layout.d.ts`, `record.d.ts`, `mapflow.d.ts`, `human.d.ts`, `humanflow.d.ts`, `geometry.d.ts`, `body.d.ts`). Each `src/` folder has a README saying why it exists.
 
