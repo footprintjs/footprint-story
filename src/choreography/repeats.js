@@ -4,7 +4,8 @@
  *
  *   repeats(words, { least, window, count? })
  *     words  [{norm, start, end}] in the order said (lines.js · sayingsOf: across sentence and line ends)
- *     → [{ earlier: [i0, i1], later: [j0, j1], gap }]   word indices, inclusive; gap in seconds (0 or more)
+ *     → [{ earlier: [i0, i1], later: [j0, j1], gap }]   word indices, inclusive; gap in seconds (0 or more), from the
+ *       earlier saying's last word's end to the later one's first word's start
  *
  * The rule:
  * 1. A run of `least` words (compared as normSpeech compares, so case, punctuation and a number's digits aside) is said
@@ -34,10 +35,11 @@ export function repeats(words, { least, window, count = undefined }) {
       let i = -1;
       for (let k = seen.length - 1; k >= 0; k -= 1) { tick(); if (seen[k] + least <= j) { i = seen[k]; break; } }
       const gap = i < 0 ? Infinity : words[j].start - words[i + least - 1].end;
-      if (gap <= window) {
+      if (gap <= window + 1e-9) {   // the window includes its edge; 1e-9 keeps 40.1 − 32.1 from missing 8
         let a = i + least - 1, b = j + least - 1;
         while (b + 1 < n && a + 1 < j && words[a + 1].norm === words[b + 1].norm) { tick(); a += 1; b += 1; }
-        out.push({ earlier: [i, a], later: [j, b], gap: Math.max(0, gap) });
+        // the gap said is the whole run's: from the earlier saying's last word (grown) to the later one's first
+        out.push({ earlier: [i, a], later: [j, b], gap: Math.max(0, words[j].start - words[a].end) });
         covered = b;
       }
     }

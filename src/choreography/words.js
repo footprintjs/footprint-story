@@ -34,3 +34,11 @@ export function phrase(words) {
   if (s.length > MOST_LETTERS) s = s.slice(0, MOST_LETTERS);
   return cut ? `${s} …` : s;
 }
+/**
+ * Names said together, a few at most: up to `most` of them, each cut at 40 letters, then how many more — `"a", "b" and 4
+ * more` — so a glossary of long names or many things still gives a message a person reads (and within 400 letters).
+ */
+export function someOf(ids, most = 3) {
+  const cut = (id) => (id.length > 40 ? `${id.slice(0, 40)}…` : id), shownIds = ids.slice(0, most).map(cut);
+  return ids.length > most ? `${shownIds.map(quoted).join(', ')} and ${ids.length - most} more` : together(shownIds);
+}

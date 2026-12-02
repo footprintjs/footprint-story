@@ -32,7 +32,7 @@ export const SAID_BOUNDS = Object.freeze({ window: 600, least: [2, 32] });
 function readOptions(options, keys, who) {
   if (options === undefined || options === null) return {};
   if (!isRecord(options)) refuse(`${who}'s options are {${keys.join(', ')}}, every key optional — not ${shown(options)}`);
-  onlyKeys(options, keys, `${who}'s options`);
+  onlyKeys(options, keys, who);   // "saidAgain takes window, least, rules — not …"
   const out = Object.fromEntries(keys.map((k) => [k, stored(options, k, `${who}'s ${k}`)]));
   if (out.rules !== undefined && !(isRecord(out.rules) && typeof stored(out.rules, 'apply', `${who}'s rules.apply`) === 'function')) refuse(`${who}'s rules are a strategy {name, apply(pieces)}, as footprint-story · autoRules(…) makes — not ${shown(out.rules)}`);
   return out;

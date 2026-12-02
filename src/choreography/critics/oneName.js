@@ -23,18 +23,21 @@ import { defineScriptCritic, capped, warn, note } from './critic.js';
 import { sayingsOf } from '../lines.js';
 import { namesOf } from '../names.js';
 import { DEFAULT_RULES } from '../said.js';
-import { moment, phrase, quoted, together } from '../words.js';
+import { moment, phrase, quoted, someOf } from '../words.js';
 import { unspacedEntry, unspacedNote } from './saidAgain.js';
 
+/** A name or a thing as a message quotes it: cut at 40 letters (a glossary's words may be long). */
+const q = (id) => someOf([id]);
+
 const WORDS = {
-  shared: (who, b) => warn(`${quoted(who)} is a name of ${together(b.things)}: said, it could mean ${b.things.length === 2 ? 'either' : 'any of them'}`, 'give each thing a name of its own'),
-  crossed: (who, b) => note(`${quoted(b.name)} is on ${quoted(who)}'s not-list and a name of ${together(b.of)}: said, it is taken as ${b.of.length === 1 ? `${quoted(b.of[0])}'s` : 'their'} name, so ${quoted(who)} called ${quoted(b.name)} cannot be found`,
-    `if ${quoted(b.name)} means only ${together(b.of)}, take it off ${quoted(who)}'s not-list; else give ${b.of.length === 1 ? quoted(b.of[0]) : 'them'} another name`),
-  unnamed: (who, b) => note(`${quoted(who)} is never named in the lines (its names are ${together(b.names)})`, 'name it where it first comes in, or take it out of the glossary'),
+  shared: (who, b) => warn(`${q(who)} is a name of ${someOf(b.things)}: said, it could mean ${b.things.length === 2 ? 'either' : 'any of them'}`, 'give each thing a name of its own'),
+  crossed: (who, b) => note(`${q(b.name)} is on ${q(who)}'s not-list and a name of ${someOf(b.of)}: said, it is taken as ${b.of.length === 1 ? `${q(b.of[0])}'s` : 'their'} name, so ${q(who)} called ${q(b.name)} cannot be found`,
+    `if ${q(b.name)} means only ${someOf(b.of)}, take it off ${q(who)}'s not-list; else give ${b.of.length === 1 ? q(b.of[0]) : 'them'} another name`),
+  unnamed: (who, b) => note(`${q(who)} is never named in the lines (its names are ${someOf(b.names)})`, 'name it where it first comes in, or take it out of the glossary'),
   'no-lines': () => note('names in the narration are not judged: no lines were given (lines)', 'hand the script\'s lines to the check'),
   screen: () => note('names on screen are not judged: the drawn record carries no words yet (a later round) — not passed', 'check the names shown on screen by eye until the drawn record carries its words'),
-  called: (who, b) => warn(`${quoted(b.thing)} is called ${quoted(b.said)} at ${b.estimated ? 'about ' : ''}${moment(b.at)} s; its names are ${together(b.names)}`,
-    `say ${quoted(b.names[0])}, or add ${quoted(b.name)} to its names (and take it off its not-list)`),
+  called: (who, b) => warn(`${q(b.thing)} is called ${quoted(b.said)} at ${b.estimated ? 'about ' : ''}${moment(b.at)} s; its names are ${someOf(b.names)}`,
+    `say ${q(b.names[0])}, or add ${q(b.name)} to its names (and take it off its not-list)`),
 };
 
 export const oneNameCritic = defineScriptCritic({

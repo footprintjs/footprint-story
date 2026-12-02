@@ -10,7 +10,8 @@
  *   id     the line's name (optional; a name once): findings name the line by it, else as lines[i]
  *   text   the line as written ('' says nothing), at most 10,000 letters
  *   at     its start on the film, seconds (optional): left out, it starts where the line before it ends (0 for the first)
- *          — so a script with no times yet is said back to back, which puts sayings no further apart than the film will
+ *          — so a script with no times yet is said back to back, no pause assumed between lines (a pause the film adds
+ *          only moves sayings further apart: back to back reports more)
  *   words  the voice's timed words, [{text, start, end}] in seconds from the line's start (a clip's `words`, as
  *          footprint-story/voice · clipFor gives them): left out, the line is timed by the estimate (said.js)
  *   slots  the line's slots, [[shown, spoken], …], as src/spoken · spokenMap takes them: a number said by hand
@@ -55,10 +56,12 @@ export function readLines(v, what = 'lines', rules = DEFAULT_RULES) {
 
 function readAll(v, what, rules) {
   const list = readList(v, what, CHOREOGRAPHY.mostLines.value), ids = new Set(), out = [], words = [], lines = [];
-  let end = 0, start = null;
+  let end = 0, start = null, letters = 0, timedWords = 0;
   list.forEach((x, i) => {
     const at = `${what}[${i}]`, r = readRecord(x, LINE_KEYS, at);
     if (typeof r.text !== 'string' || r.text.length > MOST_TEXT) refuse(`${at}.text is the line as written ('' says nothing), at most ${MOST_TEXT} letters — not ${shown(r.text)}`);
+    letters += r.text.length;
+    if (letters > CHOREOGRAPHY.mostLetters.value) refuse(`${what}: a script check reads at most ${CHOREOGRAPHY.mostLetters.value} letters — ${at} passes it: check the script in parts`);
     if (r.id !== undefined) {
       readName(r.id, `${at}.id`);
       if (ids.has(r.id)) refuse(`${at}.id is "${r.id}" again: one line a name`);
@@ -70,6 +73,12 @@ function readAll(v, what, rules) {
     }
     const slots = r.slots === undefined ? undefined : readSlots(r.slots, `${at}.slots`);
     const voice = r.words === undefined ? null : readVoice(r.words, `${at}.words`);
+    // a voice's words count against the same bounds as the lines' (a hostile list of empty words must not grow the work)
+    if (voice) {
+      timedWords += voice.length;
+      letters += voice.reduce((sum, w) => sum + w.text.length, 0);
+      if (timedWords > CHOREOGRAPHY.mostWords.value || letters > CHOREOGRAPHY.mostLetters.value) refuse(`${what}: a script check reads at most ${CHOREOGRAPHY.mostWords.value} timed words and ${CHOREOGRAPHY.mostLetters.value} letters in all — ${at}.words passes it: check the script in parts`);
+    }
     const said = saidWords(r.text, { slots, rules }, at);
     if (words.length + said.length > CHOREOGRAPHY.mostWords.value) refuse(`${what}: a script check reads at most ${CHOREOGRAPHY.mostWords.value} words as spoken — ${at} passes it: check the script in parts`);
     start = r.at ?? end;

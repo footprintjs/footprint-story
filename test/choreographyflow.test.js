@@ -18,7 +18,9 @@ import { film, mark, hero, ramp } from './choreographyFrames.js';
 
 const RUNS = Math.ceil((Number(process.env.FC_RUNS) || 300) / 5);
 const SEED = 20261202;
-const STAGES = ['read', 'quiet-stage', 'labels-clear', 'rest-beside', 'route-shape', 'owner-alpha', 'stray-after-hide', 'home-frame', 'hero-size', 'keyword-hold', 'rests', 'collect'];
+const STAGES = ['read', 'quiet-stage', 'labels-clear', 'rest-beside', 'route-shape', 'owner-alpha', 'stray-after-hide', 'home-frame', 'hero-size', 'keyword-hold', 'rests', 'said-again', 'one-name', 'collect'];
+/** The drawn critics read the drawing, the plan and the framings; the script critics (round 2) the lines and the glossary. */
+const DRAWN_CRITICS = STAGES.slice(1, -3), SCRIPT_CRITICS = STAGES.slice(-3, -1);
 const temp = (t) => { const dir = mkdtempSync(path.join(tmpdir(), 'story-choreoflow-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
 const checked = (input) => { try { return { result: checkChoreography(input) }; } catch (e) { return { words: e.message }; } };
 
@@ -50,7 +52,8 @@ test('the record keeps the drawn record as a summary and its digest, and what ea
   assert.notEqual(other.snapshot.sharedState.drawn.digest, snapshot.sharedState.drawn.digest);
   assert.ok(!JSON.stringify(snapshot.commitLog).includes('"marks":['), 'no frame of the drawn record is in the record');
   const rows = Object.fromEntries(snapshot.commitLog.map((c) => [c.runtimeStageId.replace(/#\d+$/, ''), Object.fromEntries(c.trace.map((r) => [r.path, r.readKeys]))]));
-  for (const critic of STAGES.slice(1, -1)) assert.deepEqual(rows[critic][critic], ['drawn', 'plan', 'framings'], critic);
+  for (const critic of DRAWN_CRITICS) assert.deepEqual(rows[critic][critic], ['drawn', 'plan', 'framings'], critic);
+  for (const critic of SCRIPT_CRITICS) assert.deepEqual(rows[critic][critic], ['lines', 'glossary'], critic);
   assert.deepEqual(rows.collect.findings, STAGES.slice(1, -1));
   assert.deepEqual(snapshot.sharedState['quiet-stage'].findings, result.findings.filter((f) => f.critic === 'quiet-stage'));
 });
@@ -62,7 +65,7 @@ test('why a finding was made, from the record file alone (footprint-story/record
   try { run = await runChoreographyCheck({ drawn }, { sink, recorders: [control] }); } finally { await sink.close(); }
   const why = (await whyFromRecord({ file, control: controlEdges(run.snapshot.commitLog, control), key: 'findings', all: true })).split('\n');
   assert.match(why[0], /^findings = \[\{"critic":"quiet-stage","who":"b1","level":"warn","message":"\\"b1\\" changes while \\"hero\\" travels/);
-  assert.ok(why.some((line) => line.includes('collect (collect#11)')), why.join('\n'));
+  assert.ok(why.some((line) => line.includes('collect (collect#13)')), why.join('\n'));
   assert.ok(why.some((line) => line.includes('quiet-stage (quiet-stage#1) ← via quiet-stage')), why.join('\n'));
   assert.ok(why.some((line) => line.includes('read (read#0) ← via drawn')), why.join('\n'));
 });

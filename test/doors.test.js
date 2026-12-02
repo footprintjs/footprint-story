@@ -36,6 +36,8 @@ const relative = (file) => path.relative(root, file);
 /** The one seed rule (FNV-1a, then mulberry32), a leaf that imports nothing: shared by the isometric and human doors
  *  since 0.27.0, so their seeded marks can never drift apart. Every door may reach exactly this one shared file. */
 const SEED = 'src/seed/seeded.js';
+/** The scripts written without spaces between words: one pattern (0.43.0), read by the storyboard door's saysName and the script checks. */
+const UNSPACED = 'src/spoken/unspaced.js';
 /** The package's closed-form spring: the human door's physics settles on it (src/human/physics/settle.js), reused, never copied. */
 const SPRING = 'src/motion/spring.js';
 /** The minimum-jerk law, a leaf that imports nothing: a hand's reach (the human door) and a camera's move (the shot door)
@@ -75,7 +77,8 @@ test('every source file is behind exactly one door, only the voice door reaches 
   assert.ok([...pure, ...voice].every((f) => !f.startsWith('src/motion/')), 'src/motion loads only through its own door');
   assert.ok(motion.every((f) => f === 'motion.js' || f.startsWith('src/motion/')), 'the motion door reaches nothing else');
   assert.ok([...pure, ...voice, ...motion].every((f) => !f.startsWith('src/storyboard/')), 'src/storyboard loads only through its own door');
-  assert.ok(board.every((f) => f === 'storyboard.js' || f.startsWith('src/storyboard/')), 'the storyboard door reaches nothing else');
+  assert.ok(board.every((f) => f === 'storyboard.js' || f.startsWith('src/storyboard/') || f === UNSPACED), 'the storyboard door reaches nothing else (but the unspaced-scripts pattern, a leaf it shares with the script checks)');
+  assert.deepEqual(specifiers(path.join(root, UNSPACED)), [], `${UNSPACED} imports nothing`);
   assert.ok([...pure, ...voice, ...motion, ...board].every((f) => !f.startsWith('src/shot/')), 'src/shot loads only through its own door');
   assert.ok(shot.every((f) => f === 'shot.js' || f.startsWith('src/shot/') || f.startsWith(GEOM) || f === MIN_JERK || f.startsWith(PLANE)), 'the shot door reaches nothing else (but the geometry leaf, the minimum-jerk law and the plane leaf)');
   assert.ok([...pure, ...voice, ...motion, ...board, ...shot].every((f) => !f.startsWith('src/isometric/')), 'src/isometric loads only through its own door');
@@ -238,11 +241,17 @@ test('the name rule is one leaf: it imports nothing, it is the only file of src/
 /** The one file of src/motion the choreography door reaches: the turns reader, a leaf that imports nothing, so a plan's
  *  groups ('(a b)') are read by the same rule a film's and a deck's turns are (design §4, R1). */
 const TURNS = 'src/motion/turns.js';
-const CHOREOGRAPHY_MAY = (f) => f === 'choreography.js' || f.startsWith('src/choreography/') || f === SEED || f.startsWith(PLANE) || f === TURNS;
+/** The spoken leaf the script checks reach (round 2, 0.43.0): a script is judged in the words a voice says (the shown↔spoken
+ *  map) split as the aligner splits them (src/spoken/words.js) — the one law the pure door hands out, never a second copy. */
+const SPOKEN = 'src/spoken/';
+const CHOREOGRAPHY_MAY = (f) => f === 'choreography.js' || f.startsWith('src/choreography/') || f === SEED || f.startsWith(PLANE) || f === TURNS || f.startsWith(SPOKEN);
 const ALL_DOORS = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js'];
 
-test('the choreography door is pure — no Node module, no package — and reaches src/choreography, the seed rule, the plane leaf and the turns reader only; no other door but choreographyflow reaches src/choreography, and every file there is behind it', () => {
+test('the choreography door is pure — no Node module, no package — and reaches src/choreography, the seed rule, the plane leaf, the turns reader and the spoken leaf only; no other door but choreographyflow reaches src/choreography, and every file there is behind it', () => {
   const door = reach('choreography.js');
+  // the spoken leaf imports only its own files, so reaching it reaches nothing else
+  for (const f of filesUnder('src/spoken')) for (const s of specifiers(path.join(root, f))) assert.ok(s.startsWith('./') && !s.slice(2).includes('/'), `${f} imports ${s}: the spoken leaf imports only its own files`);
+  assert.ok([...door.keys()].map(relative).includes('src/spoken/words.js'), 'the script checks split a line by the one word rule');
   for (const [file, specs] of door) {
     assert.ok(CHOREOGRAPHY_MAY(relative(file)), `${relative(file)}: the choreography door reaches its own folder, the seed rule, the plane leaf and the turns reader only (a page that checks a film never loads the human models or the isometric maths)`);
     for (const s of specs) {

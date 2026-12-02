@@ -12,8 +12,10 @@ test('case 34 · any critic: a drawn record with no marks — not run from every
   for (const drawn of [frames(40), []]) {
     const r = checkChoreography({ drawn, plan: { routes: [{ id: 'r', from: 'a', to: 'b', points: [[0, 0], [10, 0]], width: 3 }] }, framings: { home: { z: 1, tx: 0, ty: 0 } } });
     assert.deepEqual(r.findings, []);
-    assert.deepEqual(r.notRun, CRITICS.map((critic) => ({ critic, message: 'not run: the kit marks nothing (owned(…))' })));
-    assert.deepEqual(Object.values(r.measures), CRITICS.map(() => null));
+    assert.deepEqual(r.notRun, [...CRITICS.map((critic) => ({ critic, message: 'not run: the kit marks nothing (owned(…))' })),
+      // the script critics (round 2) read the lines and the glossary, not the drawing: here not run for their own reasons
+      { critic: 'said-again', message: 'not run: there are no lines (lines: [{text, at?, words?}, …])' }, { critic: 'one-name', message: 'not run: there is no glossary (glossary: {thing: [name, …]})' }]);
+    assert.deepEqual(Object.values(r.measures), [...CRITICS, 'said-again', 'one-name'].map(() => null));
   }
   // and each critic called alone on it measures nothing
   for (const c of [quietStage, labelsClear, restBeside, routeShape, ownerAlpha, strayAfterHide, homeFrame, heroSize, keywordHold, rests]) assert.equal(c.measure({ drawn: frames(3) }), null, c.name);
@@ -86,7 +88,7 @@ test('the number table: every number with its unit and basis, the trial\'s marke
 test('the check\'s input: the plan, the framings and the glossary are read whole and refused in words', () => {
   const drawn = film({ from: 0, to: 0.1 }, () => [mark('hero', 'hero', [0, 0, 10, 10])]);
   const refused = (input, words) => assert.throws(() => checkChoreography({ drawn, ...input }), (e) => e.message.includes(words), words);
-  assert.throws(() => checkChoreography(null), /a check takes \{drawn, plan, framings, glossary\}/);
+  assert.throws(() => checkChoreography(null), /a check takes \{drawn, plan, framings, glossary, lines\}/);
   assert.throws(() => checkChoreography({}), /a check needs drawn/);
   assert.throws(() => checkChoreography({ drawn, style: 1 }), /a check takes drawn, plan, framings, glossary/);
   refused({ plan: [] }, 'the plan is {movers, reactions, groups, plannedRests, routes, keywords, moments, film, safe}');

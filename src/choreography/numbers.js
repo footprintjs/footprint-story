@@ -45,9 +45,10 @@ export const CHOREOGRAPHY = Object.freeze({
   // measured and not the trial's (the trial had no script check)
   saidAgainWindow: n(8, 's', 'design setting (decision 6): this design\'s own choice, not measured', 'a run of words said again within this long after its last saying ended is said again'),
   saidAgainLeast: n(3, 'words', 'design setting (decision 6): this design\'s own choice, not measured', 'the fewest words a run said again has'),
-  speakingRate: n(3, 'words a second', 'ours: a brisk narrator, 180 words a minute — chosen fast, so before a voice exists the estimate never puts two sayings further apart than a brisk voice would say them (it reports more, never less); not measured', 'before a line is voiced, each of its words as spoken is given 1 ÷ this many seconds, from the line\'s start'),
+  speakingRate: n(3, 'words a second', 'ours: a brisk narrator, 180 words a minute — chosen fast, so before a voice exists two sayings are put as close as a brisk voice would say them (a slower estimate would report fewer); not measured', 'before a line is voiced, each of its words as spoken is given 1 ÷ this many seconds, from the line\'s start'),
   mostLines: n(20000, 'lines', 'ours: a bound — a long film\'s script with room to spare', 'the most lines a script check reads'),
-  mostWords: n(200000, 'words', 'ours: a bound — over 18 hours of speech at the speaking rate', 'the most words as spoken a script check reads, in all its lines (and the most timed words a line\'s voice gives)'),
+  mostLetters: n(2000000, 'letters', 'ours: a bound — 200,000 words of ten letters; it bounds the work of saying every line (src/spoken) however the letters fall into words', 'the most letters a script check reads, in all its lines\' texts and their voices\' words'),
+  mostWords: n(200000, 'words', 'ours: a bound — over 18 hours of speech at the speaking rate', 'the most words as spoken a script check reads, in all its lines (and the most timed words its voices give, in all)'),
   // ours — what the design leaves to the code
   seen: n(1 / 255, 'alpha', 'ours: one level of an 8-bit channel, the least change a screen shows', 'an alpha under this is not seen; alphas closer than this are equal'),
   bendTurn: n(Math.acos(0.99) * 180 / Math.PI, 'degrees', 'ours: the turn under which fs isometric/hairpins.js reads two stretches as one way (cosine 0.99, about 8.1°)', 'a curve (a run of turns one way) turning at least this much in all is a bend'),
