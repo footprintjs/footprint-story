@@ -14,6 +14,9 @@ import { shapePiece, paintShaped } from '../src/isometric/style.js';
 import { isometric, isoStyle, paintPiece, mixColour, ISO_LOOKS, SEAM, PAINT_ITEMS, MOST_PAINT_ITEMS } from '../isometric.js';
 import { HUMAN_STYLE_CHOICES, sketchyLine, hatchTexture } from '../human.js';
 import { segmentWithin } from '../src/human/strokes/geometry.js';
+import { shapesOfPaint, ringsOf } from '../src/human/strokes/paint.js';
+import { MERGE } from '../src/human/strokes/graph.js';
+import { TREMOR } from '../src/human/laws/tremor.js';
 import { ballStill, BALL_STYLES } from './isoLookStills.js';
 
 const RUNS = Number(process.env.FC_RUNS) || 300;
@@ -23,6 +26,27 @@ const ball = { name: 'ball', kind: 'ball', at: [1, 1], size: [1, 1, 1] };
 const colours = { base: '#d9e4f3', ink: '#14181f' };
 const close = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-6, `${what}: ${a} is not ${b} to 1e-6`);
 const styleOf = (look) => isoStyle(look ? { look } : null, { choices });
+/** How far a hand-drawn line may lie from the line it draws, in px: the tremor's most (0.8) plus the corner merge
+ *  (graph.js · MERGE, 0.5 — points that close are one corner). Stated, not fitted: the worst seen is under 1 px. */
+const DRAWN_WITHIN = TREMOR.amplitude + MERGE;
+const toSegment = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+const toStroke = (p, it) => it.points.reduce((m, q, i) => (i ? Math.min(m, toSegment(p, it.points[i - 1], q)) : m), Infinity);
+/**
+ * The sketchy ball as a viewer sees it: its first stroke the silhouette (every outline point within DRAWN_WITHIN of
+ * it), the strokes after it the seams (every point of each seam within DRAWN_WITHIN of one of them), and no seam or
+ * hatch item left. WHY by coverage, not a count: two seams that touch on a ball a few px across are one line a hand
+ * draws without lifting (graph.js, Euler), so the count may fall to one; what must never fall is a line not drawn.
+ */
+function assertSketchedBall(now, was) {
+  const strokes = now.items.filter((it) => it.item === 'stroke');
+  assert.ok(strokes.length >= 2, `the silhouette and the seams: ${strokes.length} stroke(s)`);
+  assert.ok(!now.items.some((it) => it.role === 'seam' || it.role === 'hatch'));
+  for (const p of was.outline) { const off = toStroke(p, strokes[0]); assert.ok(off <= DRAWN_WITHIN, `the silhouette passes ${p} (${off} px off)`); }
+  for (const seam of was.items.filter((it) => it.role === 'seam')) for (const r of ringsOf(seam)) for (const p of r.points) {
+    const off = Math.min(...strokes.slice(1).map((st) => toStroke(p, st)));
+    assert.ok(off <= DRAWN_WITHIN, `a seam is drawn through ${p} (${off} px off)`);
+  }
+}
 
 /** StoryReel 0.44.0's ball, as built (unturned): its picture and its paint list (its items carry no role, no `of`, no colour). */
 function reelBall(g, b) {
@@ -132,10 +156,42 @@ test('for any ball on any grid, in every look: the outline, middle and box are t
       if (BALL_STYLES[k] === 'paper-grain') {
         for (const it of now.items.filter((x) => x.role === 'grain' || x.role === 'grain-thinned')) for (const [x1, y1, x2, y2] of it.segments) assert.ok(segmentWithin([x1, y1], [x2, y2], was.outline, [], 1e-6));
       }
-      if (BALL_STYLES[k] === 'sketchy') assert.ok(now.items.filter((it) => it.item === 'stroke').length >= 2 && !now.items.some((it) => it.role === 'seam' || it.role === 'hatch'));
+      if (BALL_STYLES[k] === 'sketchy') assertSketchedBall(now, was);
     });
     assert.deepStrictEqual(paintPiece(styles.at(-1), b, g, cs), paintPiece(styles.at(-1), b, g, cs));
   }), { numRuns: RUNS });
+});
+
+// 0.42.1: a ball a few px across lost its silhouette in the sketchy look. Its outline is 72 points; under about 0.5 px
+// apart (graph.js · MERGE) shapesOfPaint merged them transitively into one corner and dropped every edge, so only the
+// seams were drawn. The ring is folded first now, as graphOf folds a path (graph.js · foldPath).
+test('regression: the two recorded counterexamples (a ball 0.25 wide on a 24 px tile, rise 10) keep their silhouette and seams', () => {
+  const style = styleOf('sketchy');
+  for (const [tile, at] of [[[24, 12], [0, 0]], [24, [0, 0, 0]]]) {
+    const g = isometric({ tile, origin: [0, 0], rise: 10 }), b = { name: 'b', kind: 'ball', at, size: [0.25, 0.25, 0.25] };
+    const was = paintPiece(isoStyle(), b, g), now = paintPiece(style, b, g);
+    assertSketchedBall(now, was);
+    // the outline as shapes: a closed ring of edges, never nothing
+    const outline = shapesOfPaint(was.items).filter((sh) => sh.layer === 'outline');
+    assert.ok(outline.length >= 12, `${outline.length} silhouette edges`);
+  }
+});
+
+test('across sizes, a ball and a cylinder keep their silhouette however finely their round edge is sampled', () => {
+  const style = styleOf('sketchy');
+  for (const tile of [20, 24, 40, 100]) for (const rise of [undefined, 10, 150]) for (const d of [0.25, 0.5, 0.75, 1, 2]) {
+    const g = isometric({ tile, origin: [0, 0], ...(rise === undefined ? {} : { rise }) }), b = { name: 'b', kind: 'ball', at: [0, 0], size: [d, d, d] };
+    assertSketchedBall(paintPiece(style, b, g), paintPiece(isoStyle(), b, g));
+    // a cylinder's rim, the same reader: its silhouette's edges go round its whole outline (its top, then its side)
+    const c = { name: 'c', kind: 'cylinder', at: [0, 0], size: [d, d, d] }, plain = paintPiece(isoStyle(), c, g);
+    const edges = shapesOfPaint(plain.items).filter((sh) => sh.layer === 'outline');
+    const [stroke] = paintPiece(style, c, g).items.filter((it) => it.item === 'stroke');
+    const top = plain.items.find((it) => it.role === 'top');
+    for (const p of ringsOf(top)[0].points.filter((q) => q[1] <= top.cy)) {
+      assert.ok(toStroke(p, stroke) <= DRAWN_WITHIN, `tile ${tile}, rise ${rise}, size ${d}: the rim's far half is drawn through ${p}`);
+    }
+    assert.ok(edges.length >= 12, `tile ${tile}, rise ${rise}, size ${d}: ${edges.length} silhouette edges`);
+  }
 });
 
 test('the seeds are exact for a ball: painted twice or after another, the same strokes; a name of its own, a wobble of its own', () => {

@@ -190,7 +190,12 @@ painter that cannot vary a line's width fills `strokeOutline(points, {cap})` (be
 
 `shapesOfPaint` reads a piece's faces as shapes: an edge one face has is the silhouette (outline), one two faces share
 an inner edge (detail), and an edge whose middle lies inside a face painted later is hidden (the straight close of a
-cylinder's side, across its top) and left out. `human:sketchy` keeps the faces' fills, drops their ink line and adds the
+cylinder's side, across its top) and left out. Each face's ring is folded before its corners merge, as `graphOf` folds
+a path (`graph.js · foldPath`: a point closer than `MERGE`, 0.5 px, to the last one kept is folded into it) — WHY
+(0.42.1): corners merge transitively, so a ring sampled finer than 0.5 px merged whole into one corner and lost every
+edge. A ball under about 11 px across (its outline is 72 points) and a cylinder under about 8 px across (48 points round
+its rim) were sketched with no silhouette at all, and a little larger with part of it. There is no least size now: a
+ring folded keeps a corner every 0.5 px or so, and is drawn whole. `human:sketchy` keeps the faces' fills, drops their ink line and adds the
 edges drawn by hand; a floor keeps its tile lines as `ink` does. `human:hatch` hatches a left face and a cylinder's side,
 cross-hatches a right face and leaves the top clear (`ROLE_FILLS`), each kept out of the faces painted over it, its
 strokes timed after the line's; a piece whose hatched faces hold no line at the spacing is left clear (0.37.0: a flat

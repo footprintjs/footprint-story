@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.42.1 — a small ball keeps its sketched outline
+
+- **Fixed: in the `sketchy` look (the `human:sketchy` line), a small ball or cylinder lost its outline.** A ball less
+  than about 11 px across, or a cylinder less than about 8 px across, was drawn with no silhouette at all (only the
+  ball's seams), and one a little larger with part of it. The cause: the points round its edge lie closer together than
+  the 0.5 px within which two points count as one corner, and they were joined one to the next into a single corner, so
+  every edge of the outline vanished. Each edge ring is now thinned to points at least 0.5 px apart before corners are
+  joined (the rule the stroke planner already used for lines), so a round piece of any size is sketched with its whole
+  outline and its seams. Bigger pieces whose edge points were unevenly spaced can draw a few more outline corners than
+  before. A property test now checks that every point of the outline and of each seam lies within 1.3 px of a drawn
+  stroke (the hand tremor plus the corner rule), with the two recorded failures as named tests.
+
 ## 0.42.0 — choreography critics
 
 - **A new door, `footprint-story/choreography`** (`docs/design/2026-12-choreography.md`, round 1; `src/choreography/`,

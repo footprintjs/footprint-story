@@ -39,8 +39,11 @@ export function mergeCorners(points, tolerance = MERGE) {
  * A path's points with each one closer than `tolerance` to the last one kept folded into it: {kept, of} — `of[i]` the
  * kept point point i stands for. WHY before the merge: corners merge transitively, and a line sampled finer than the
  * tolerance would otherwise fold whole into one corner; folded first, a path's own neighbours are never that close.
+ * Every reader that merges a path's points into corners folds them first (graphOf, and paint.js · shapesOfPaint since
+ * 0.42.1: a small ball's 72-point outline, its points closer than MERGE, merged whole into one corner and its
+ * silhouette was never drawn).
  */
-function fold(points, tolerance) {
+export function foldPath(points, tolerance = MERGE) {
   const kept = [], of = [];
   for (const p of points) {
     const last = kept[kept.length - 1];
@@ -56,7 +59,7 @@ function fold(points, tolerance) {
  * first path that had it.
  */
 export function graphOf(paths) {
-  const folded = paths.map((p) => fold(p.points, MERGE)), { ids, corners } = mergeCorners(folded.flatMap((f) => f.kept));
+  const folded = paths.map((p) => foldPath(p.points, MERGE)), { ids, corners } = mergeCorners(folded.flatMap((f) => f.kept));
   const seen = new Set(), edges = [];
   let base = 0;
   paths.forEach((p, k) => {
