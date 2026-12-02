@@ -18,7 +18,7 @@
   chosen brisk) and the message says "about". The 8 s and 3 words are decision 6's settings in the number table
   (`saidAgainWindow`, `saidAgainLeast`, basis `design setting (decision 6)`), with the script's bounds (`mostLines` 20,000,
   `mostLetters` 2,000,000, `mostWords` 200,000). The search is linear: at most (2·least + 1) steps a word for runs, 32 for
-  names (counted-cost tests at 200,000 words); at most 100 findings of a level listed, the rest counted exactly. A line in
+  names (counted-cost tests at 200,000 words); at most 100 findings listed, warnings first, the rest counted exactly. A line in
   a script written without spaces is a note — its words cannot be counted — never a silent pass. Bad input is refused
   naming the line and the field; a glossary's keys are data (`__proto__` is a thing like any other).
 - **`checkChoreography` judges the glossary now**: it takes `lines` beside the drawn record and runs both script critics

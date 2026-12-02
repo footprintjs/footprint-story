@@ -339,5 +339,6 @@ names, each name at most 32 words as spoken. The repeated-run search builds one 
 `least` earlier positions a key and grows each word at most once: at most (2·least + 1) steps a word, so 200,000 words of
 "a a a …" cost under 1.4 million steps at `least` 3. The name search walks a trie of words from each position, at most as
 deep as the longest name: at most 32 steps a word, however many names. Counted, never timed (`test/choreography-script-cost.test.js`).
-At most 100 findings of each level are kept whole and listed (warnings first); the rest are counted exactly in one closing
-finding (`66565 more said-again warnings not listed (the first 100 are)`), their words never built.
+At most 100 entries of each level are kept whole (`critic.js · capped`) and at most 100 findings listed in all, warnings
+first, as every critic's are (`judge.js`); the rest are counted exactly in one closing finding (`66565 more said-again
+warnings not listed (the first 100 are)`), the words of those past the kept ones never built.
