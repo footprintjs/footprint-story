@@ -14,6 +14,7 @@ import { controlDepRecorder } from 'footprintjs/trace';
 import { whyFromRecord, controlEdges, WHY_LIMITS } from '../record.js';
 import { humanFlow, runHumanFlow } from '../humanflow.js';
 import { planIntents, HUMAN_STEPS, MOST_INTENTS } from '../human.js';
+import { humanRig } from '../body.js';
 
 const RUNS = Math.ceil((Number(process.env.FC_RUNS) || 300) / 5);
 const HAND = Object.freeze({ do: 'reach', name: 'hand', from: [200, 600], to: [500, 200] });
@@ -41,16 +42,29 @@ const intentArb = fc.tuple(fc.oneof(
   fc.record({ do: fc.constant('write'), points: fc.array(xy, { minLength: 2, maxLength: 3 }) }),
   fc.record({ do: fc.constant('wave'), from: xy })), named, wrapArb).map(([intent, name, wrap]) => ({ ...intent, ...(name ? { name } : {}), ...(wrap ? { wrap } : {}) }));
 
+// a body's moves too (round 1C): ana's reaches and points, folded in list order — the first of ana's gives from (else
+// both refuse alike), and now and then a list that names a body no one handed in
+const bodyIntentArb = fc.tuple(fc.oneof(
+  fc.record({ do: fc.constant('reach'), to: xy, hand: fc.option(fc.constantFrom('near', 'far'), { nil: undefined }) }, { requiredKeys: ['do', 'to'] }),
+  fc.record({ do: fc.constant('point'), toward: xy })), fc.constantFrom('ana', 'ana', 'ana', 'nobody'), wrapArb)
+  .map(([intent, body, wrap]) => ({ ...intent, body, ...(wrap ? { wrap } : {}) }));
+const listArb = fc.tuple(fc.array(fc.oneof(intentArb, bodyIntentArb), { maxLength: 4 }), fc.integer({ min: 0, max: 9 })).map(([list, roll]) => {
+  const first = list.findIndex((x) => x.body === 'ana');
+  return roll === 0 || first < 0 ? list : list.map((x, i) => (i === first ? { ...x, from: [300 + 20 * roll, 640] } : x));
+});
+const ANA = humanRig({ name: 'ana', height: 350 });
+
 /** planIntents' result, or its refusal's words. */
 const planned = (intents, settings) => { try { return { result: planIntents(intents, settings) }; } catch (e) { return { words: e.message }; } };
 
 test('the chart\'s result equals planIntents\' for random intent lists — or both refuse in the same words', async () => {
-  let ok = 0;
-  await fc.assert(fc.asyncProperty(fc.array(intentArb, { maxLength: 4 }), fc.boolean(), async (intents, frame) => {
-    const settings = frame ? { frame: [1920, 1080] } : undefined, before = structuredClone(intents), sync = planned(intents, settings);
+  let ok = 0, bodied = 0;
+  await fc.assert(fc.asyncProperty(listArb, fc.boolean(), async (intents, frame) => {
+    const settings = { ...(frame ? { frame: [1920, 1080] } : {}), ...(intents.some((x) => x.body) ? { bodies: [ANA] } : {}) }, before = structuredClone(intents), sync = planned(intents, settings);
     if (sync.words) { await assert.rejects(runHumanFlow(intents, settings), (e) => e.message === sync.words); return; }
     const { result, snapshot } = await runHumanFlow(intents, settings);
     assert.deepStrictEqual(result, sync.result);
+    if (result.choices.some((c) => c.body)) bodied += 1;
     assert.equal(JSON.stringify(intents), JSON.stringify(before), 'the intents are not edited');   // as text: fast-check makes some records with no prototype, which a copy gives one
     assert.ok(Object.isFrozen(result) && Object.isFrozen(result.choices));
     // a stage per step: read, the decider and the branch it chose, then each step
@@ -58,6 +72,7 @@ test('the chart\'s result equals planIntents\' for random intent lists — or bo
     ok += 1;
   }), { numRuns: RUNS });
   assert.ok(ok > RUNS / 4, `most lists plan (${ok} of ${RUNS})`);
+  assert.ok(bodied > RUNS / 10, `body moves plan through the chart too (${bodied} of ${RUNS})`);
 });
 
 test('the record keeps what each stage read when it wrote, and the decider\'s choice with its reason', async () => {
@@ -185,14 +200,14 @@ test('the chart runs on its own with the input {humanIntents, humanFrame}; a ref
   }
   await assert.rejects(new FlowChartExecutor(humanFlow()).run(), /planIntents takes a list of intents/);
   await assert.rejects(runHumanFlow([HAND], { models: 'chalk' }), /models are a list of at most 64/);
-  assert.throws(() => humanFlow({ frame: [1, 1] }), /humanFlow takes models and critics; the frame is the run's input/);
-  assert.throws(() => humanFlow('x'), /humanFlow's settings are \{models, critics, frame\}, or none/);
+  assert.throws(() => humanFlow({ frame: [1, 1] }), /humanFlow takes models, critics and bodies; the frame is the run's input/);
+  assert.throws(() => humanFlow('x'), /humanFlow's settings are \{models, critics, frame, bodies\}, or none/);
 });
 
 test('runHumanFlow\'s options are checked, each read by its own stored field', async () => {
-  await assert.rejects(runHumanFlow([HAND], 'fast'), /runHumanFlow's options are \{models, critics, frame, sink, recorders\}, or none — not string/);
+  await assert.rejects(runHumanFlow([HAND], 'fast'), /runHumanFlow's options are \{models, critics, bodies, frame, sink, recorders\}, or none — not string/);
   await assert.rejects(runHumanFlow([HAND], [1]), /or none — not a list/);
-  await assert.rejects(runHumanFlow([HAND], { speed: 1 }), /runHumanFlow's options are models, critics, frame, sink, recorders — not "speed"/);
+  await assert.rejects(runHumanFlow([HAND], { speed: 1 }), /runHumanFlow's options are models, critics, bodies, frame, sink, recorders — not "speed"/);
   await assert.rejects(runHumanFlow([HAND], { recorders: {} }), /runHumanFlow's recorders are a list of combined recorders/);
   let ran = 0;
   await assert.rejects(runHumanFlow([HAND], { get sink() { ran += 1; return undefined; } }), /runHumanFlow's sink is read as a stored value, and this one is a getter/);

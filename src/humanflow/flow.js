@@ -23,7 +23,7 @@ import { readGiven } from '../human/intents/read.js';
 const QUIET = Object.freeze({ info() {}, log() {}, debug() {}, error() {}, warn: (...args) => console.warn(...args) });
 /** Every list key the result holds: what each step writes (the per-intent keys are found in the state: keys.js). */
 const RESULT_KEYS = Object.freeze([...new Set(HUMAN_STEPS.flatMap((s) => s.writes))]);
-const RUN_KEYS = Object.freeze(['models', 'critics', 'frame', 'sink', 'recorders']);
+const RUN_KEYS = Object.freeze(['models', 'critics', 'bodies', 'frame', 'sink', 'recorders']);
 
 /** The keys a part reads, each through the scope (`$getValue`: a tracked read, so the record keeps it). */
 const take = (s, keys) => Object.fromEntries(keys.map((k) => [k, s.$getValue(k)]));
@@ -43,7 +43,7 @@ function deepFreeze(v) {
  */
 export function humanFlow(settings = undefined) {
   const { tools, frame } = readSettings(settings, 'humanFlow');
-  if (frame !== undefined) throw new TypeError('humanFlow takes models and critics; the frame is the run\'s input ({humanIntents, humanFrame})');
+  if (frame !== undefined) throw new TypeError('humanFlow takes models, critics and bodies; the frame is the run\'s input ({humanIntents, humanFrame})');
   const [read, ...steps] = HUMAN_STEPS;
   let chart = flowChart(read.name, (s) => {
     const { humanIntents, humanFrame } = s.$getArgs() ?? {};
@@ -81,7 +81,7 @@ export async function runHumanFlow(intents, options = undefined) {
   if (!Array.isArray(recorders)) throw new TypeError('runHumanFlow\'s recorders are a list of combined recorders (controlDepRecorder(), …)');
   // read here first, by own stored fields, as planIntents reads them: footprintjs copies a run's input before any stage
   // sees it, and that copy would run a getter — so the run is handed the plain copy (and a refusal has planIntents' words)
-  const settings = { models: own('models'), critics: own('critics') };
+  const settings = { models: own('models'), critics: own('critics'), bodies: own('bodies') };
   const given = readGiven(intents, frame);
   const executor = new FlowChartExecutor(humanFlow(settings), { writeProvenance: 'reads-prefix', ...(sink ? { sink } : {}) });
   for (const r of recorders) executor.attachCombinedRecorder(r);

@@ -36,15 +36,16 @@ import { trackSummary } from './summary.js';
 import { intentKey, keysOut } from './keys.js';
 import { planMove, sampleTrack, readModelEntry } from '../models/move.js';
 import { modelsWith, familyOf, chooseModel } from '../models/registry.js';
-import { anticipate, followThrough, hold, overshoot } from '../models/wrap.js';
+import { WRAPPER_FNS } from '../models/wrap.js';
 import { checkMove } from '../critics/check.js';
+import { readBodies, bodyOf, bodyFamilyOf, USUAL_BODY_MODELS } from '../body/bodies.js';
+import { wrapBody, isBodyMove } from '../body/wrapBody.js';
 
 /** The keys the read step writes: the steps' first state. */
 export const HUMAN_INPUT = Object.freeze(['intents', 'wraps', 'frame']);
-const WRAPPERS = Object.freeze({ anticipate, 'follow-through': followThrough, hold, overshoot });
-const SETTINGS = Object.freeze(['models', 'critics', 'frame']);
+const SETTINGS = Object.freeze(['models', 'critics', 'frame', 'bodies']);
 /** The tools as planMove, sampleTrack and checkMove take them. */
-const settingsOf = ({ models, critics }) => ({ models, critics });
+const settingsOf = ({ models, critics, bodies }) => ({ models, critics, bodies });
 /** Each intent's value under its own key (keys.js): {`what-0`: values[0], …}. */
 const perIntent = (what, values) => Object.fromEntries(values.map((v, i) => [intentKey(what, i), v]));
 
@@ -54,13 +55,15 @@ const perIntent = (what, values) => Object.fromEntries(values.map((v, i) => [int
 function choose({ intents }, tools) {
   const known = modelsWith(tools.models, tools.critics);
   const choices = intents.map((intent) => {
-    const family = familyOf(intent.do, intent.who), { named } = readModelEntry(intent.model, intent.who);
-    const { model, by, rule } = chooseModel(known, family, named, intent.do, intent.who);
-    return Object.freeze({ who: intent.who, do: intent.do, family, model: model.name, by, rule, own: OWN_NAME.test(model.name) });
+    // a body's move reads its do in BODY_DOS and its usual model per word; its choice names the body
+    const rig = bodyOf(intent, tools.bodies ?? [], intent.who);
+    const family = rig ? bodyFamilyOf(intent.do, intent.who) : familyOf(intent.do, intent.who), { named } = readModelEntry(intent.model, intent.who);
+    const { model, by, rule } = rig ? chooseModel(known, family, named, intent.do, intent.who, USUAL_BODY_MODELS[intent.do]) : chooseModel(known, family, named, intent.do, intent.who);
+    return Object.freeze({ who: intent.who, do: intent.do, family, model: model.name, by, rule, own: OWN_NAME.test(model.name), ...(rig ? { body: rig.name } : {}) });
   });
   const own = choices.filter((c) => c.own), said = (c) => `${c.who}: ${c.do} → ${c.model} (${c.by})`;
   // each intent's model under its own key, without its who (the key says which intent; a long who would crowd the rule out)
-  const each = perIntent('model', choices.map((c) => Object.freeze({ model: c.model, family: c.family, by: c.by, rule: c.rule, own: c.own })));
+  const each = perIntent('model', choices.map((c) => Object.freeze({ model: c.model, family: c.family, by: c.by, rule: c.rule, own: c.own, ...(c.body ? { body: c.body } : {}) })));
   if (!choices.length) return { choices: Object.freeze([]), chose: 'ours', choseWhy: 'no intents: nothing to plan' };
   if (!own.length) return { choices: Object.freeze(choices), chose: 'ours', choseWhy: `this package's models plan every move — ${choices.map(said).join('; ')}`, ...each };
   return { choices: Object.freeze(choices), chose: 'own', choseWhy: `a tool's own model plans ${own.length} of ${choices.length} moves, from code this record does not hold — ${own.map(said).join('; ')}`, ...each };
@@ -68,11 +71,21 @@ function choose({ intents }, tools) {
 
 // ---- plan (the branch choose chose) ----------------------------------------------------------------------------------
 
-/** Each intent planned by planMove, which reads the same rule table — so its model is the one chosen, and checked so. */
+/**
+ * Each intent planned by planMove, which reads the same rule table — so its model is the one chosen, and checked so.
+ * A body's moves are folded in list order (docs/design/2026-11-bodies.md §6, change 1): each is handed the pose the
+ * body's move before ended in (`start`), the first stands at its `from`.
+ */
 function plan({ intents, choices, frame }, tools) {
+  const ends = new Map();
   return { plans: Object.freeze(intents.map((intent, i) => {
-    const move = planMove(intent, { ...settingsOf(tools), ...(frame ? { frame } : {}) });
+    const body = choices[i]?.body, start = body !== undefined ? ends.get(body) : undefined;
+    const move = planMove(intent, { ...settingsOf(tools), ...(frame ? { frame } : {}), ...(start ? { start } : {}) });
     if (move.model !== choices[i]?.model) refuse(`${move.who}: the choice was ${shown(choices[i]?.model)} and the plan was made by "${move.model}" — the choice and the plan read apart`);
+    if (body !== undefined) {
+      if (!isRecord(move.plan.end)) refuse(`${move.who}: the model "${move.model}" moves body "${body}" and its plan gives no end pose (plan.end), so the body's next move cannot start from it`);
+      ends.set(body, move.plan.end);
+    }
     return move;
   })) };
 }
@@ -80,8 +93,9 @@ function plan({ intents, choices, frame }, tools) {
 // ---- wrap, sample, check, findings -----------------------------------------------------------------------------------
 
 /** Each plan wrapped as its intent asked, innermost first; and each move's duration with the basis it came from. */
-function wrap({ plans, wraps }) {
-  const moves = plans.map((move, i) => wraps[i].reduce((m, { wrapper, ...options }) => WRAPPERS[wrapper](m, options), move));
+function wrap({ plans, wraps }, { bodies } = {}) {
+  // a body's move is wrapped through its driver (body/wrapBody.js), never moved rigidly
+  const moves = plans.map((move, i) => (isBodyMove(move) ? wrapBody(move, wraps[i], { bodies }) : wraps[i].reduce((m, { wrapper, ...options }) => WRAPPER_FNS[wrapper](m, options), move)));
   // the duration beside the numbers it was chosen by (the model's own plan's basis: Fitts's distance, target and bits
   // for a reach), so a record's answer to "why so long" carries them
   const durations = moves.map((m, i) => Object.freeze({ seconds: m.plan.seconds, model: m.model, basis: plans[i].plan.basis ?? null, wrappers: Object.freeze([...(m.wrappers ?? [])]), who: m.who }));
@@ -149,13 +163,15 @@ export function pick(state, keys) {
   return out;
 }
 
-/** planIntents' settings, each by its own stored field: {models, critics, frame}. */
+/** planIntents' settings, each by its own stored field: {models, critics, frame, bodies}. The bodies are data, read once
+ *  (footprint-story/body · readRig): handed to each step beside the state, as the tools are, and each rig a move uses
+ *  lands in its plan — so a record holds the rig each body move was solved on, and a list with no body states nothing new. */
 export function readSettings(settings, call = 'planIntents') {
-  if (settings === undefined || settings === null) return { tools: Object.freeze({ models: undefined, critics: undefined }), frame: undefined };
+  if (settings === undefined || settings === null) return { tools: Object.freeze({ models: undefined, critics: undefined, bodies: readBodies(undefined, call) }), frame: undefined };
   if (!isRecord(settings)) refuse(`${call}'s settings are {${SETTINGS.join(', ')}}, or none — not ${shown(settings)}`);
   for (const k of Object.keys(settings)) if (!SETTINGS.includes(k)) refuse(`${call}'s settings are ${SETTINGS.join(', ')} — not ${shown(k)}`);
   const get = (k) => stored(settings, k, `${call}'s ${k}`);
-  return { tools: Object.freeze({ models: get('models'), critics: get('critics') }), frame: get('frame') };
+  return { tools: Object.freeze({ models: get('models'), critics: get('critics'), bodies: readBodies(get('bodies'), call) }), frame: get('frame') };
 }
 
 /**
