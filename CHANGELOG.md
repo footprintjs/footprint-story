@@ -44,7 +44,7 @@
   planned on. Bodies ride beside the state as tools do (`humanFlow({bodies})`, `runHumanFlow(intents, {bodies})`);
   humanflow's property test now runs lists with body moves.
 - **Nothing else moves.** A list with no body plans, samples and checks byte for byte as 0.39.0 did: forty seeded lists
-  of every thing's family and one reach, digested against 0.39.0 (test/human-bytes.test.js). Refusal words that list
+  of every thing's family and one reach, against pins made by 0.39.0's own code (test/human-bytes.test.js): shapes, integers and words exact, every other number in its cell of a 1e-6 grid, by a rule with no rounding edge (sin, cos and sqrt differ in their last digits between platforms). Refusal words that list
   the settings and families name `bodies`, `start` and `limb` now; a critic's `finding` is handed the track as a fourth
   argument.
 - **`footprint-story/body` · `twoBone`: straight only at or past full reach.** Just inside it the triangle's own angles
