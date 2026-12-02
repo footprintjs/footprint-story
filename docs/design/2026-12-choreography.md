@@ -1,4 +1,4 @@
-# Blocking — a director for pieces that travel, as one chart
+# Choreography — a director for pieces that travel, as one chart
 
 Status: design, 2026-12-02. Nothing built. It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
 chart) and the critic shape of `docs/design/2026-11-human-motion.md`. Round 1's case table is at the end of section 6.
@@ -15,9 +15,11 @@ Most of what was built by hand is not drawing. It is planning (who moves when, w
 and checking (did anything else move, does a label sit on a device). Those are numbers in, numbers out, so they belong
 here, in footprint-story, where StoryReel and StoryDeck read the same rules. StoryReel draws and words its messages.
 
-Theatre has a word for this job: **blocking**, deciding where each actor stands and moves, and when. This page uses it
-for the new door, so it is not confused with StoryReel's existing `director` (the camera and acting proposals of
-`footprint-storyreel/director`), which this design reuses rather than replaces.
+The new door is **choreography**: who moves, where, when, and what stays still meanwhile. Film people call this job
+blocking; the door is not named that because in code `checkBlocking` reads as "does this check block the build" and
+programmers hear blocking I/O ("staging" and "stage" are taken by footprintjs and StoryReel, and "direction" is a
+vector in a motion library). It is also kept apart from StoryReel's existing `director` (the camera and acting
+proposals of `footprint-storyreel/director`), which this design reuses rather than replaces.
 
 ## Rules this design keeps
 
@@ -50,7 +52,7 @@ Read from `origin/main` of footprint-story (0.41.0) and footprint-storyreel (0.5
 | 6. One home frame | fs `layout/frame.js` · `frameZoom`; fs `shot/move.js` · `planCameraMove`; sr `attention.mjs` focus `on: "wide"`, `director/framing.mjs` | a named framing reused by value; a check that every stop sits inside the safe area under it; the overview grammar (stay home, close-ups only on named moments, a push-in always pulls back) |
 | 7. Spotlight | sr `attention.mjs` · `spotlight` / `dim` with `share` (0.15–0.85), `pulse`; `speaks.mjs` · `FOCUS_SHARE` | nothing for the trial's 35 %: `share: 0.35` already says it. The veil spares a thing only if `regionsAt` names it, so a kit-drawn hero needs the drawn record (round 3) |
 | 7. Spring law by role | fs `motion/spring.js` · `spring`, `readFeel` (`{k, d}`), `settleTime` | a reading by damping ratio `{zeta, hz}` and a role table (hero 0.5, device 0.8, text 1.0) |
-| 7. Key word | sr `attention.mjs` · `keyword` (grows from its subject, travels with it); `reading.mjs` (0.3 s a word, at least 1 s) | a hold rule for key words (trial: 0.3 s a word + 0.5 s), which differs from the reading law: see open question 3 |
+| 7. Key word | sr `attention.mjs` · `keyword` (grows from its subject, travels with it); `reading.mjs` (0.3 s a word, at least 1 s) | a key word held to the reading law is not checked (the trial used its own rule; decision 3 keeps the reading law) |
 | 7. Hero size | nothing | a critic on the hero's least drawn width at 1080p |
 | 8. A stop that changes the piece | nothing (the trial's own kit) | a `change` beat: old label out, struck, new label in, each readable for its reading time |
 | 9. Motion measured | sr `review.mjs` · `still` (5 s), `hook` (3 s), `stale`; fs `motion/pace.js` (lesson / promo holds) | a list of planned rests and a limit on each (trial: about 1 s); no still stretch in the opening seconds |
@@ -70,10 +72,10 @@ Read from `origin/main` of footprint-story (0.41.0) and footprint-storyreel (0.5
 - **No placement for names and rests on a flat picture.** Labels on devices and pieces on their stops were the most
   common faults the owner pointed at.
 
-## 2. The blocking chart
+## 2. The choreography chart
 
-One chart, `runBlockingFlow`, with each stage a sub-flow chart of its own. Built the `mapflow` way: a synchronous
-`planBlocking(intent, kit)` that a film's compile calls, and the asynchronous chart that composes the very same
+One chart, `runChoreographyFlow`, with each stage a sub-flow chart of its own. Built the `mapflow` way: a synchronous
+`planChoreography(intent, kit)` that a film's compile calls, and the asynchronous chart that composes the very same
 functions for the record, pinned equal by a property test. Work is done twice per build, never per frame.
 
 ```
@@ -102,8 +104,8 @@ label was readable, every check's result, and why one rest ran over its limit. E
 to the mover it waited for. What stays human: a taste decision. It goes in the intent as `accept: [critic]` with a
 `because` sentence, as StoryReel's motion entries already do, so the record keeps the reason, too.
 
-**Where the doors go.** fs: `footprint-story/blocking` (planners, critics, the numbers; plain data) and
-`footprint-story/blockingflow` (the chart; footprintjs is an optional peer, as for `mapflow`). sr: the recording
+**Where the doors go.** fs: `footprint-story/choreography` (planners, critics, the numbers; plain data) and
+`footprint-story/choreographyflow` (the chart; footprintjs is an optional peer, as for `mapflow`). sr: the recording
 canvas, the drawn record of a film, wiring into `storyreel check`, and the new drawn roles.
 
 ## 3. The hard problem: how a check sees what a kit draws
@@ -146,29 +148,36 @@ transform, its real alpha (`globalAlpha` × the fill's alpha × any layer it lan
 **Recommendation: (d), with the pixel witness kept as an opt-in, sparse cross-check (`--witness`).** (d) would have
 caught the trial's plug bug (a plug recorded at alpha 0.8 under a cable at 0.07) and every label fault, at a fraction
 of (b)'s cost, and names the owner exactly. The witness stays for the one thing (d) can miss: content inside an opaque
-layer. When the two disagree, the check reports both and passes neither. A kit that marks nothing gets `not run` from
+layer. It is required once: round 3 opens by proving with it that the recorded box equals the painted extent. When the two disagree, the check reports both and passes neither. A kit that marks nothing gets `not run` from
 every drawn check, never `passed`, as StoryReel's verdicts already do.
 
-**Where it lives.** The drawn record's shape and every critic over it: fs (`blocking/drawn.js`, plain data). The
+**Where it lives.** The drawn record's shape and every critic over it: fs (`choreography/drawn.js`, plain data). The
 recording canvas, `owned`, `layer` and sampling: sr (`footprint-storyreel/drawn`). StoryDeck could fill the same shape
 from the DOM later; this page does not cover it.
 
 ```js
 // the drawn record, one frame (fs reads it; sr fills it)
 { t, view: { z, tx, ty }, marks: [
-  { id: 'hero', owner: null, role: 'hero', box: [x0, y0, x1, y1], alpha: 1, kind: 'path' },
-  { id: 'plug-a', owner: 'route-2', role: 'part', box: […], alpha: 0.8, kind: 'path' },
-  { id: null, owner: null, role: null, box: […], alpha: 0.4, kind: 'path' } ] }   // unowned: drawn outside a mark
+  { id: 'hero', owner: null, role: 'hero', box: [x0, y0, x1, y1], alpha: 1, kind: 'path', sig: '9f3a…' },
+  { id: 'plug-a', owner: 'route-2', role: 'part', box: […], alpha: 0.8, kind: 'path', sig: '41c0…' },
+  { id: null, owner: null, role: null, box: […], alpha: 0.4, kind: 'path', sig: 'e7d2…' } ] }   // unowned
 ```
 
 Roles are a closed list: `hero`, `piece`, `stop`, `badge`, `device`, `route`, `part`, `label`, `keyword`, `legend`,
-`ground`. Motion is never declared: a critic finds it by comparing a mark's box between two samples.
+`ground`. Motion is never declared: a critic finds it by comparing a mark between two samples.
+
+**A mark's content signature (`sig`).** Box and alpha alone miss a piece that changes colour, text or inner drawing
+inside the same box at the same alpha. So each mark carries `sig`: a digest of the draw calls recorded under it
+(their kinds, styles and arguments), taken in the mark's own coordinates (the transform at the mark's start removed),
+so a pure move changes the box and leaves `sig` equal, and a change of content changes `sig` wherever the mark is.
+A mark has **changed** between two samples when its box, its alpha or its `sig` differs. An `opaque` layer's `sig`
+covers only its own call (the layer's content is unseen; section 3 says so).
 
 ## 4. Each rule as a critic or a planner
 
 Every critic has StoryReel's shape (`human/critics/contact.js`): `{name, limit, measure(input) → {value, basis} |
 null, finding(value, who, basis) → {level, message, fix} | null}`. `null` from `measure` means "nothing to judge" and
-reaches the check as `not run`. Every number lives in one frozen table, `blocking/numbers.js` · `BLOCKING`, each with
+reaches the check as `not run`. Every number lives in one frozen table, `choreography/numbers.js` · `CHOREOGRAPHY`, each with
 its basis. Messages are written here in words; StoryReel adds the time and the entry.
 
 **R1. Quiet stage** (critic `quiet-stage`; planner `schedule`).
@@ -176,7 +185,7 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
   frame); declared reactions `{of: mover, mark, because}`; declared groups (pieces named in one breath, written as
   `readTurns`' `(a b)`).
 - Numbers: `moving` 0.2 px a frame; `settle` 0.15 s after the last moving frame.
-- Rule: from a mover's first moving frame to its settle, no mark changes (box, alpha) except the mover's own marks
+- Rule: from a mover's first moving frame to its settle, no mark changes (box, alpha or `sig`) except the mover's own marks
   and parts, the camera, and declared reactions. A change that matches a reaction and also an undeclared mark counts
   as undeclared.
 - Message: `"badge-3" changes while "hero" travels (40.6–41.9 s, settled 42.05 s) · fix: start it at 42.05 s or
@@ -217,7 +226,7 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
 **R5. A part follows its owner** (critics `owner-alpha`, `stray-after-hide`).
 - Inputs: the drawn record.
 - Numbers: a part's alpha at most its owner's plus 0.02; after an owner reaches alpha 0, none of its marks and no
-  unowned mark in its last box remains.
+  unowned mark in its last box remains, and no other mark in that box changes (box, alpha or `sig`) as it goes.
 - Messages: `part "plug-a" of "route-2" drawn at 0.82 while its owner is at 0.07 · fix: draw the part inside its
   owner's mark so it fades as one group`; `after "route-2" hides at 95.0 s, 2 of its marks remain`.
 
@@ -237,8 +246,9 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
 - Spotlight: StoryReel's `spotlight` with `share: 0.35`. No new effect.
 - `hero-size`: least drawn width 170 px at 1080p. `the hero is 152 px wide at 62.0 s (needs 170) · fix: camera zoom
   0.71 or more there`.
-- `keyword-hold`: 0.3 s a word + 0.5 s (see open question 3). `"LANDS" held 0.62 s (needs 0.80) · fix: hold it to
-  13.4 s`.
+- `keyword-hold`: one hold law, StoryReel's reading law (`reading.mjs`: 0.3 s a word, at least 1 s, counted from
+  when the whole word is shown until it starts to leave); a key word is a line to read. The trial's own rule (0.3 s a
+  word + 0.5 s) is dropped (decision 3). `"LANDS" held 0.62 s (needs 1.00) · fix: hold it to 13.8 s`.
 
 **R8. A stop that changes the piece** (a drawn role, sr; timing planner, fs).
 - Intent: `{change: piece, at: stop, from: label, to: label, beats: [phrase, phrase, phrase]}`: out, struck, in.
@@ -266,12 +276,12 @@ drawing, so the critics (fs) and the recording canvas (sr) are two rounds, the c
 else and a project can call them from its own tools at once. Second, the script checks are pure, tiny, need nothing
 from either round, and act before voice is spent, where a fault is cheapest; they move up to round 2.
 
-**Round 1 — the critics over plain data (fs, `footprint-story/blocking`).**
-- API: `BLOCKING` (numbers with basis); `readDrawn(frames)` (refuses a bad record, naming the frame and the field);
-  `checkBlocking({drawn, plan?, framings?, glossary?}) → {findings, notRun}`; each critic exported by name
+**Round 1 — the critics over plain data (fs, `footprint-story/choreography`).**
+- API: `CHOREOGRAPHY` (numbers with basis); `readDrawn(frames)` (refuses a bad record, naming the frame and the field);
+  `checkChoreography({drawn, plan?, framings?, glossary?}) → {findings, notRun}`; each critic exported by name
   (`quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`, `heroSize`,
   `keywordHold`, `rests`).
-- The chart's `check` sub-flow (`footprint-story/blockingflow` · `runBlockingCheck`) so a check leaves its record.
+- The chart's `check` sub-flow (`footprint-story/choreographyflow` · `runChoreographyCheck`) so a check leaves its record.
 - Tests: a unit test per critic from the case table; a property test that a record with no change passes R1 and R5;
   a control test that each critic finds the trial's fault rebuilt as plain data (never the trial's code or frames).
 - Left out: planners, any drawing, anything StoryReel-specific.
@@ -282,23 +292,28 @@ from either round, and act before voice is spent, where a fault is cheapest; the
 - Left out: synonyms (a name is the exact words written), other languages' stemming.
 
 **Round 3 — the drawn record (sr, `footprint-storyreel/drawn`).**
+- **First deliverable: a proof, before any wiring.** A test that the recorded box equals the painted extent, found by
+  pixels (the pixel witness, required here and only here), within 1 px, on a small set of calls: a transformed path,
+  a clipped path, stroked text, a shadow, and a `drawImage` of a recording layer. It also pins that a pure move leaves
+  `sig` equal and a change of colour or text changes it. **If the 1 px bound cannot be met, the round stops and comes
+  back to this page** with the calls that failed and by how much; nothing is wired on an unproven record.
 - API: `owned(ctx, {id, owner?, role}, fn)`, `layer(ctx, w, h)` (a recording offscreen canvas), `film.drawnAt(t)`;
-  one review check `blocking` that samples the film, calls `checkBlocking`, and words each finding at its time and
+  one review check `choreography` that samples the film, calls `checkChoreography`, and words each finding at its time and
   entry; `storyreel check --witness` for the sparse pixel cross-check.
 - Also: a mark with a role becomes a name `regionsAt` gives, so the existing spotlight, pulse and keyword reach a
   kit-drawn hero with no new effect.
 - Tests: golden pins unchanged for every film that marks nothing; a behaviour pin per finding on a small example kit
-  (`examples/blocking`); a test that a call outside any mark is recorded `unowned`.
+  (`examples/choreography`); a test that a call outside any mark is recorded `unowned`.
 - Left out: StoryDeck's DOM adapter.
 
-**Round 4 — the planners (fs `blocking`, sr wiring).**
-- API: `planBlocking(intent, kit) → {movers, rests, callouts, routes, framings, emphasis, findings}`; strategies by
-  name (`schedule`, `rest`, `callout`, `route: 'one-bend'`, `frame: 'home'`); `runBlockingFlow` (the whole chart,
+**Round 4 — the planners (fs `choreography`, sr wiring).**
+- API: `planChoreography(intent, kit) → {movers, rests, callouts, routes, framings, emphasis, findings}`; strategies by
+  name (`schedule`, `rest`, `callout`, `route: 'one-bend'`, `frame: 'home'`); `runChoreographyFlow` (the whole chart,
   with the bounded `decide` loop); `{zeta, hz}` in `readFeel` and `SPRING_ROLES`.
-- sr: a recipe key `blocking` read by the film; its findings reach `storyreel check`; its framings handed to the
+- sr: a recipe key `choreography` read by the film; its findings reach `storyreel check`; its framings handed to the
   existing `director` as focus keys.
 - Tests: unit per planner; a property test that the plan's own output passes round 1's critics, or reports why
-  (planners and critics cannot drift); the `mapflow` equality property (`planBlocking` = the chart's result).
+  (planners and critics cannot drift); the `mapflow` equality property (`planChoreography` = the chart's result).
 - Left out: the isometric grid, which keeps its own router (`isometric/routes.js`); camera flights (existing).
 
 **Round 5 — the drawn roles (sr).**
@@ -321,48 +336,51 @@ frame px at 1600 × 900; 1080p widths are those × 1.2.
 | 5 | quiet-stage | as 1; an unowned mark's alpha changes at 10.5 s | warn | `something drawn outside any mark changes at [..] · fix: draw it inside owned(…)` |
 | 6 | quiet-stage | group `(a b)`; a and b move together | pass | — |
 | 7 | quiet-stage | hero moves 0.1 px a frame (drift) | pass, not a mover | — |
-| 8 | labels-clear | label plate overlaps device by 38 % | warn | `label "L" lies over device "D" (38 % of the plate) · fix: …nearest clear side` |
-| 9 | labels-clear | two label plates 4 px apart (margins 6 px each overlap) | warn | `label "L1" over label "L2"` |
-| 10 | labels-clear | key word "K" with `rides: 'hero'` over the hero | pass | — |
-| 11 | labels-clear | label at alpha 0.2 over a device | pass (not yet a label) | — |
-| 12 | rest-beside | hero box covers 38 % of its stop | warn | `the stop shows 62 % … (needs 90 %) · fix: rest it N px to the …` |
-| 13 | rest-beside | hero box covers 9 % of the stop, 0 % of the badge | pass | — |
-| 14 | route-shape | port to port, one rounded bend, detour 1.10, stroke 3.6 px at 1080p | pass | — |
-| 15 | route-shape | two bends | warn | `bends twice (at most once)` |
-| 16 | route-shape | detour 1.41 | warn | `detour 1.41 (at most 1.25)` |
-| 17 | route-shape | stroke 2.5 px wide in the world at zoom 0.7 (1.75 px in frame, 2.1 px at 1080p) | warn | `stroke 2.1 px at 1080p (needs 3) · fix: width 3.6 at this zoom` |
-| 18 | route-shape | a stretch inside a device's mark | warn | `passes under device "D" for N px` |
-| 19 | route-shape | crosses another route | warn | `crosses route "c→d"` |
-| 20 | route-shape | no plug part at one end | warn | `has no plug at "b.in"` |
-| 21 | owner-alpha | route alpha 0.07, its plug 0.80 | warn | `part "plug-a" of "route-2" drawn at 0.80 while its owner is at 0.07 · fix: draw the part inside its owner's mark` |
-| 22 | owner-alpha | route 0.50, plug 0.51 | pass (within 0.02) | — |
-| 23 | stray-after-hide | owner at 0 at 95.0 s; 2 of its marks at 0.8 | warn | `after "route-2" hides at 95.0 s, 2 of its marks remain` |
-| 24 | home-frame | one stop 36 px past the safe area under home | warn | `stop "S7" sits 36 px past the safe area's right edge … · fix: home zoom 0.59` |
-| 25 | home-frame | overview; camera leaves home on a named moment | pass | — |
-| 26 | hero-size | hero 142 px in frame (170 px at 1080p) | pass | — |
-| 27 | hero-size | hero 126 px in frame (151 px at 1080p) | warn | `the hero is 151 px wide … (needs 170)` |
-| 28 | keyword-hold | 1 word held 0.62 s | warn | `held 0.62 s (needs 0.80)` |
-| 29 | rests | planned rest 0.9 s; unplanned still 1.07 s at 101.2 s | warn on the second only | `still 1.07 s at 101.2 s …` |
-| 30 | rests | still 0.6 s at 2.0 s (inside the first 6 s) | warn | `still 0.6 s in the opening` |
-| 31 | any | drawn record with no marks | not run (every critic) | `not run: the kit marks nothing (owned(…))` |
-| 32 | readDrawn | a mark with role "bogus" | refused | `frame 12, mark 3: role is one of hero, piece, … — not "bogus"` |
+| 8 | quiet-stage | as 1; badge "b2" keeps its box and alpha, its colour changes (`sig` differs) at 10.5 s | warn | `"b2" changes while "hero" travels (10.0–11.0 s, settled 11.15 s) · fix: start it at 11.15 s or later, or declare it a reaction of "hero"` |
+| 9 | quiet-stage | as 1; device "d1" moves 3 px a frame at 10.5 s, `sig` equal (a pure move) | warn | `"d1" moves while "hero" travels …` (as today: a move is a change) |
+| 10 | labels-clear | label plate overlaps device by 38 % | warn | `label "L" lies over device "D" (38 % of the plate) · fix: …nearest clear side` |
+| 11 | labels-clear | two label plates 4 px apart (margins 6 px each overlap) | warn | `label "L1" over label "L2"` |
+| 12 | labels-clear | key word "K" with `rides: 'hero'` over the hero | pass | — |
+| 13 | labels-clear | label at alpha 0.2 over a device | pass (not yet a label) | — |
+| 14 | rest-beside | hero box covers 38 % of its stop | warn | `the stop shows 62 % … (needs 90 %) · fix: rest it N px to the …` |
+| 15 | rest-beside | hero box covers 9 % of the stop, 0 % of the badge | pass | — |
+| 16 | route-shape | port to port, one rounded bend, detour 1.10, stroke 3.6 px at 1080p | pass | — |
+| 17 | route-shape | two bends | warn | `bends twice (at most once)` |
+| 18 | route-shape | detour 1.41 | warn | `detour 1.41 (at most 1.25)` |
+| 19 | route-shape | stroke 2.5 px wide in the world at zoom 0.7 (1.75 px in frame, 2.1 px at 1080p) | warn | `stroke 2.1 px at 1080p (needs 3) · fix: width 3.6 at this zoom` |
+| 20 | route-shape | a stretch inside a device's mark | warn | `passes under device "D" for N px` |
+| 21 | route-shape | crosses another route | warn | `crosses route "c→d"` |
+| 22 | route-shape | no plug part at one end | warn | `has no plug at "b.in"` |
+| 23 | owner-alpha | route alpha 0.07, its plug 0.80 | warn | `part "plug-a" of "route-2" drawn at 0.80 while its owner is at 0.07 · fix: draw the part inside its owner's mark` |
+| 24 | owner-alpha | route 0.50, plug 0.51 | pass (within 0.02) | — |
+| 25 | stray-after-hide | owner at 0 at 95.0 s; 2 of its marks at 0.8 | warn | `after "route-2" hides at 95.0 s, 2 of its marks remain` |
+| 26 | home-frame | one stop 36 px past the safe area under home | warn | `stop "S7" sits 36 px past the safe area's right edge … · fix: home zoom 0.59` |
+| 27 | home-frame | overview; camera leaves home on a named moment | pass | — |
+| 28 | hero-size | hero 142 px in frame (170 px at 1080p) | pass | — |
+| 29 | hero-size | hero 126 px in frame (151 px at 1080p) | warn | `the hero is 151 px wide … (needs 170)` |
+| 30 | keyword-hold | 1 word, whole on screen 0.62 s | warn | `held 0.62 s (needs 1.00: the reading law, at least 1 s)` |
+| 31 | keyword-hold | 4 words, whole on screen 1.30 s | pass (needs 1.20) | — |
+| 32 | rests | planned rest 0.9 s; unplanned still 1.07 s at 101.2 s | warn on the second only | `still 1.07 s at 101.2 s …` |
+| 33 | rests | still 0.6 s at 2.0 s (inside the first 6 s) | warn | `still 0.6 s in the opening` |
+| 34 | any | drawn record with no marks | not run (every critic) | `not run: the kit marks nothing (owned(…))` |
+| 35 | readDrawn | a mark with role "bogus" | refused | `frame 12, mark 3: role is one of hero, piece, … — not "bogus"` |
 
-## 7. Open questions for the owner
+## 7. Decisions (2026-12-02)
 
-1. **The door's name.** Recommended: `blocking` (the theatre word for who stands and moves where), to keep it apart
-   from StoryReel's existing `director`. Alternative: extend `director` itself; it would grow past its job.
-2. **Is the drawn record (d) acceptable as the way checks see a kit?** Recommended: yes, with the pixel witness as an
-   opt-in cross-check. It asks every kit for one wrapper per piece.
-3. **One hold law or two?** The key-word rule (0.3 s a word + 0.5 s) and StoryReel's reading law (0.3 s a word, at
-   least 1 s) differ by up to 0.2 s for one to three words. Recommended: one law, StoryReel's reading law, so a key
-   word is a line to read; drop the trial's own.
-4. **Where does "a rest at most 1 s" live?** `motion/pace.js` admits only measured or published numbers. Recommended:
-   keep it in `BLOCKING` marked as a trial setting, not in `pace.js`, until it is measured.
-5. **Should the planner fix, or only report?** Recommended: take a mechanical fix once (label to its next side, a word
-   after the settle), record it, re-check; report everything else. Never more than two passes.
-6. **The repetition window for `said-again`.** The trial gave none. Recommended: 8 s and 3 words, as a setting.
-7. **Should drawn checks warn or refuse?** Recommended: warn (a `fix` line), as `emphasis` and `motion` do; refuse
-   only an unreadable record.
+Taken as this page recommended, with two edits (1 and 2).
+
+1. **The door is `choreography`** (`footprint-story/choreography`, `footprint-story/choreographyflow`). Not
+   "blocking", which code reads as build-blocking or blocking I/O; not "staging" or "stage" (taken by footprintjs
+   and StoryReel); not "direction" (a vector in a motion library); not StoryReel's `director`, which keeps its job.
+2. **The drawn record (d) is accepted, gated by round 3's proof:** the recorded box equals the painted extent within
+   1 px on the named calls, checked by the pixel witness. If it fails, round 3 stops and this page is revisited. The
+   witness is otherwise an opt-in cross-check.
+3. **One hold law:** StoryReel's reading law (0.3 s a word, at least 1 s) for key words too; the trial's rule is
+   dropped. R7 and the case table use it.
+4. **The rest limit lives in `CHOREOGRAPHY`**, marked as a trial setting, not in `motion/pace.js`, until measured.
+5. **The planner takes a mechanical fix once and re-checks**, two passes at most; everything else is reported.
+6. **`said-again`: 8 s and 3 words**, as a setting.
+7. **Drawn checks warn** (a `fix` line); only an unreadable record is refused.
 
 ## 8. What this does NOT cover
 
