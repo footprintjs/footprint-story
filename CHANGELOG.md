@@ -4,19 +4,21 @@
 
 - **FABRIK, the solver for a chain of 2 to 16 parts** (`src/body/fabrik.js`, its types beside it; on the body door once
   round 1A's door lands): `fabrik({points, target, lengths?, limits?, parentAngle?, passes?})` gives frozen
-  `{points, angles, reached, miss, passes, bound}`. Forward and backward passes (Aristidou & Lasenby 2011), each limited
-  child turned back into its window about its joint in both sweeps (Aristidou, Chrysanthou & Lasenby 2016), at most 16
-  passes in one fixed order, stopping under 0.1 px. After every pass the root holds, every length is exact (to 1e-9 of
-  itself) and every limited angle is in its window, read by the bodies design's window rule through
-  `geom/angles.js · wrapAngle` (reused). Each solve starts from the given start pose. Out of reach with no limits, the
-  chain lies straight toward the target. Two named rules with an epsilon, never a test for zero: a direction under 1e-9
-  of the chain's length keeps its start-pose way; joints and target in one line (where FABRIK never leaves the line)
-  bend the start 0.1 rad a joint first. Refusals per §10 of the design, every field read as a stored value.
-- **Measured, and the design's claim corrected:** without limits, 16 passes reach under 0.1 px on 96.3% of 50,000
-  random reachable chains (98.6% under 1 px), not on all of them as §3 of the design expected; a textbook FABRIK gives
-  the same points to 1e-11 px, so it is the method's slow settling near full reach, near a fold or from a tangled start.
-  The miss is always reported. Pinned on a fixed seeded sweep, with property tests for the lengths, the windows, the
-  truthful miss, the same answer twice, the straight unreachable chain and a miss that never grows from pass to pass.
+  `{points, angles, reached, miss, passes, by, bound}`. Forward and backward passes (Aristidou & Lasenby 2011), each
+  limited child turned back into its window about its joint in both sweeps (Aristidou, Chrysanthou & Lasenby 2016), in
+  one fixed order, stopping under 0.1 px or at 64 passes (ours). After every pass the root holds, every length is exact
+  (to 1e-9 of itself) and every limited angle is in its window, read by the design's window rule through
+  `geom/angles.js · wrapAngle` (reused). Each solve starts from the given start pose.
+- **The law, asserted for every random chain:** with no limits a reachable target is always reached. FABRIK settles
+  slowly at the edges of its reach (605 passes for five parts 0.11 px inside full reach, measured), so where the passes
+  leave it short a finish walks the chain from the root, turning a part only when the parts after it could no longer
+  reach the target, the last two by the law of cosines (`by: 'finish'`). A target at or past an edge gets that edge's
+  pose (`'straight'`, or `'fold'` when one part is longer than the rest together). With limits the answer is reached or
+  `reached: false` with `miss` the true distance. Named rules with an epsilon, never a test for zero: a direction under
+  1e-9 of the chain's length keeps its start-pose way; joints and target in one line bend the start 0.1 rad a joint.
+  Refusals per §10 of the design, every field read as a stored value.
+- **Measured, a note and not the law:** on 50,000 random reachable chains the passes alone reach 96.3% within 16 passes
+  (the design's §3 expected all) and 99.1% within 64; the finish closes the rest (src/body/README.md says how measured).
 
 ## 0.38.1 — spin at a track's end
 
