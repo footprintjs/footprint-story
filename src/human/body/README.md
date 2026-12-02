@@ -95,6 +95,8 @@ Where the design left a choice open, the code takes the safer reading; each is p
   past (said so in the fix). The walk itself is round 2; the fix also names a place in reach now.
 - **No `drive-<i>` yet:** `DRIVE_RULES` is round 3B; every round-1 move is voluntary. **No `balance` yet:** round 2B.
 - **The feet stay down** in a limb move (`down` is 1 a foot): the legs are never solved.
+- **A free elbow folded flat is read on its bend's side** (p − s·π, not two-bone's rounding of the tie between p ± π),
+  so a hand passing its shoulder keeps one reading through the fold instead of jumping a turn and back.
 - **Free-joint turns are looked for on a grid** of 240 a second (at most 4096 steps) before bisection: a free joint
   that swings past half a turn within one grid step — a hand path through the shoulder itself — is a real swing, not a
   wrap, and is left as drawn.
