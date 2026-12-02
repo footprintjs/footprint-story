@@ -59,10 +59,11 @@ test('a walk: the last foot lands on `to`, every planted ankle holds to 1e-9 px,
     for (const a of [an, af]) assert.ok(Math.hypot(s[s.length - 1].points[a][0] - to[0], s[s.length - 1].points[a][1] - floor) < 1e-9);
     for (const c of m.plan.contacts) {
       const a = c.foot === 'foot-n' ? an : af;
-      // the toe holds the whole contact; the ankle while the foot lies flat
+      // the foot holds the whole contact; the ankle while it lies flat
       const toe = rig.parts.findIndex((p) => p.name === c.foot), Lf = rig.parts[toe].length, flatFrom = c.land ? c.land.to : c.down[0], flatTo = c.heel ? c.heel.from : c.down[1];
       for (const x of s) if (x.t >= c.down[0] && x.t <= c.down[1]) {
-        assert.ok(Math.hypot(x.points[toe][0] - c.place[0] - Lf, x.points[toe][1] - floor) < 1e-9, `${c.foot}'s toe at ${x.t}`);
+        // the foot holds at its toe (heel up) or at its ankle (flat, or its toe up)
+        assert.ok(Math.min(Math.hypot(x.points[toe][0] - c.place[0] - Lf, x.points[toe][1] - floor), Math.hypot(x.points[a][0] - c.place[0], x.points[a][1] - floor)) < 1e-9, `${c.foot} at ${x.t}`);
         if (x.t >= flatFrom && x.t <= flatTo) assert.ok(Math.hypot(x.points[a][0] - c.place[0], x.points[a][1] - floor) < 1e-9, `${c.foot}'s ankle at ${x.t}`);
       }
     }

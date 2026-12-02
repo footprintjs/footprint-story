@@ -187,15 +187,17 @@ function heelMiss(rig, plan, j, c, t, p) {
 }
 
 /**
- * The least pitch, toe-down (+) or toe-up (−), from which every steeper one that way keeps the planted foot's ankle in
+ * The least pitch the ways given allow — toe-down (+, about the toe) or toe-up (−, about the ankle): toe-off turns the
+ * way the body goes (walking on, about the toe), a landing the other (walking on, heel first: the toe up) — from which
+ * every steeper one that way keeps the planted foot's ankle in
  * its window at t (on a grid of 64 a side, then halved to the root): 0 when flat keeps it; the way that needs the least.
  * WHY "every steeper one": the pitches that work may come in two runs (a knee near straight turns the shin faster than
  * the foot pitches), and only the far run lasts — so a planned pitch aims there, and is smooth in time.
  */
-function leastPitch(rig, plan, j, c, t) {
+function leastPitch(rig, plan, j, c, t, ways) {
   if (!(heelMiss(rig, plan, j, c, t, 0) > 0)) return 0;
   let best = null;
-  for (const way of [1, -1]) {
+  for (const way of ways) {
     const grid = Array.from({ length: 65 }, (_, k) => (way * MOST_HEEL * k) / 64), ok = grid.map((p) => heelMiss(rig, plan, j, c, t, p) === 0);
     if (!ok[64]) continue;
     let k = 64;
@@ -204,8 +206,8 @@ function leastPitch(rig, plan, j, c, t) {
     for (let n = 0; n < 40; n += 1) { const mid = (lo + hi) / 2; if (heelMiss(rig, plan, j, c, t, mid) > 0) lo = mid; else hi = mid; }
     if (best === null || Math.abs(hi) < Math.abs(best)) best = hi;
   }
-  // none works either way: the steepest the more helpful way, and the clamp (said by joint-limit) does the rest
-  return best ?? (heelMiss(rig, plan, j, c, t, MOST_HEEL) <= heelMiss(rig, plan, j, c, t, -MOST_HEEL) ? MOST_HEEL : -MOST_HEEL);
+  // none works: the steepest, and the clamp (said by joint-limit) does the rest
+  return best ?? ways[0] * MOST_HEEL;
 }
 
 /** A pitch eased from `p` at `from` to 0 at `to` (landing: cos) or from 0 at `from` to `p` at `to` (toe-off: sin). */
@@ -227,7 +229,7 @@ function keeps(rig, plan, j, c, from, to, pitchAt) {
 function contactPitches(rig, plan, j, c) {
   const T = plan.steps.stepSeconds, out = {};
   if (c.down[1] < plan.seconds) {
-    const pOff = leastPitch(rig, plan, j, c, c.down[1]);
+    const pOff = leastPitch(rig, plan, j, c, c.down[1], [plan.steps.travel]);
     if (pOff !== 0) {
       let best = null;
       for (const share of HEEL_FROM) {
@@ -242,7 +244,7 @@ function contactPitches(rig, plan, j, c) {
     }
   }
   if (c.down[0] > 0) {
-    const pIn = leastPitch(rig, plan, j, c, c.down[0]);
+    const pIn = leastPitch(rig, plan, j, c, c.down[0], [-plan.steps.travel]);
     if (pIn !== 0) {
       const until = out.heel ? out.heel.from : c.down[1];
       let best = null;
