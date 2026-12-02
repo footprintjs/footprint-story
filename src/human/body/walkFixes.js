@@ -11,25 +11,17 @@
  */
 import { buildWalk, sampleWalk, walkBalance } from './walk.js';
 import { PACE_FROUDE } from '../../body/steps.js';
+import { footSlide } from '../critics/footSlide.js';
 
 const RATE = 240;
 const SPARE = 0.5;
 const cache = new WeakMap();
 
-/** The worst a planted ankle moves over a walk sampled at RATE (px). */
+/** The worst a planted foot slides over a walk sampled at RATE (px): the foot-slide critic's own measure. */
 export function slideOf(rig, plan) {
-  const r = { ...plan, rig }, n = Math.max(2, Math.ceil(plan.seconds * RATE) + 1), feet = rig.feet.map((name) => rig.parts.findIndex((p) => p.name === rig.parts.find((q) => q.name === name).parent));
-  const from = feet.map(() => null);
-  let most = 0;
-  for (let i = 0; i < n; i += 1) {
-    const s = sampleWalk(r, i === n - 1 ? plan.seconds : i / RATE);
-    feet.forEach((a, j) => {
-      if (s.down[j] !== 1) { from[j] = null; return; }
-      if (!from[j]) { from[j] = s.points[a]; return; }
-      most = Math.max(most, Math.hypot(s.points[a][0] - from[j][0], s.points[a][1] - from[j][1]));
-    });
-  }
-  return most;
+  const r = { ...plan, rig }, n = Math.max(2, Math.ceil(plan.seconds * RATE) + 1);
+  const samples = Array.from({ length: n }, (_, i) => { const t = i === n - 1 ? plan.seconds : i / RATE; return { ...sampleWalk(r, t), t }; });
+  return footSlide.measure({ plan: r, samples }).value;
 }
 
 /** Whether a walk keeps its feet and its balance with half of each limit to spare. */

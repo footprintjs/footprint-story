@@ -8,6 +8,7 @@ import { planIntents, planMove, sampleMove, sampleTrack, checkMove, wrapBody, KN
 import { humanRig, placeParts } from '../body.js';
 import { footSlide } from '../src/human/critics/footSlide.js';
 import { contact } from '../src/human/critics/contact.js';
+import { balance } from '../src/human/critics/balance.js';
 import { walkBalance } from '../src/human/body/walk.js';
 
 const ana = humanRig({ name: 'ana', height: 350 }), bodies = [ana];
@@ -134,6 +135,13 @@ test('balance for a walk: at each heel strike the extrapolated centre of mass li
     const c = checkMove(m, { bodies });
     assert.equal(c.bases.balance.walk, true); assert.ok(c.measures.balance < 0); assert.deepEqual(c.findings, []);
   }
+  // were a walk's step to miss the catch, its fix is a slower pace that was planned and held its feet and its balance
+  const brisk = planMove({ ...WALK, pace: 'brisk' }, { bodies }), track = sampleTrack(brisk, { bodies });
+  const f = balance.finding(2, 'intents[0]', { over: 2, at: 1, side: 'toes', walk: true }, track);
+  assert.match(f.message, /^intents\[0\]: at 1(\.0+)? s its centre of mass is carried 2(\.0)? px past its toes — the step cannot catch it$/);
+  assert.equal(f.fix, "slow it: pace: 'walk'");
+  const stroll = sampleTrack(planMove({ ...WALK, pace: 'stroll' }, { bodies }), { bodies });
+  assert.match(balance.finding(2, 'intents[0]', { over: 2, at: 1, side: 'toes', walk: true }, stroll).fix, /^no walk from here works at a slower pace: it is a stroll already — a shorter walk/);
 });
 
 test('cadence: height is world size (200 px a metre) — a child steps quicker, near what children are measured at, and a cadence outside 90 to 140 is a note, with a fix checked against the gait', () => {
