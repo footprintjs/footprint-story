@@ -7,6 +7,7 @@ import { readRig, humanRig, restPose, placeParts, centreOf, windowAngle, clampPo
 import { angleAt } from '../geometry.js';
 import { BUILT_IN_NAME } from '../src/human/names.js';
 import { NAME } from '../src/body/read.js';
+import { NAME as NAME_RULE } from '../src/names/name.js';
 import { angleOpposite, angleOutside, twoBoneAngles } from '../src/body/twoBone.js';
 
 const PI = Math.PI;
@@ -58,9 +59,9 @@ test('a rig is frozen plain data, read once: readRig of a read rig is the same o
   assert.deepEqual(copy, ana);
 });
 
-test('the name rule is the human door\'s BUILT_IN_NAME, one rule (kept here because /body may not load src/human)', () => {
-  assert.equal(NAME.source, BUILT_IN_NAME.source);
-  assert.equal(NAME.flags, BUILT_IN_NAME.flags);
+test('the name rule is one rule: the body door and the human door both take it from the shared leaf', () => {
+  assert.equal(NAME, BUILT_IN_NAME);
+  assert.equal(NAME, NAME_RULE);
 });
 
 test('placeParts: each part starts at its parent\'s end; world angles are sums, never wrapped', () => {

@@ -102,3 +102,24 @@ never run; names follow the human door's rule (lower case, `upper-arm-n`). Every
 upper arm 0.186, forearm 0.146, hand 0.108, thigh 0.245, shin 0.246, foot 0.152, the ankle 0.039 up, the hip 0.530, the
 shoulder 0.818, the chin 0.870) and mass shares (Dempster, via Winter). The joint windows and the widths are ours,
 written beside each part; `build` (0.5 to 2) scales the widths only.
+
+## How this reads the design
+
+Where `docs/design/2026-11-bodies.md` left a choice open, the code takes the safer reading; each is pinned by a test.
+
+- **The root's entry in `angles` is 0**, and `turn` is the root's world angle: one number for one meaning. A pose with
+  anything else there is refused.
+- **A chain may not start at the root:** the root has no joint, and its turn moves the whole body.
+- **The degenerate bands are 0.5e-9 × (l1 + l2)** (no direction at the root; straight at full reach): half the 1e-9
+  guarantee, so a target on the edge of either band is still met within it.
+- **Elbows bend with `limit: [-2.6, 0]`:** with y down and the body facing +x, a forearm that comes forward turns
+  anticlockwise (negative); a knee bends the other way, `[0, 2.5]`.
+- **`humanRig` has 17 parts:** pelvis, back-low, back-high, neck, head, and per side thigh, shin, foot, upper arm,
+  forearm, hand.
+- **`build` scales the widths only**, a number from 0.5 to 2 (the design names the key, not its meaning); lengths and
+  masses stay the tables'.
+- **`footHeight`** is a rig field (0 to 10,000 px, default 0): the design's "the rig's foot height", the ankle above the
+  floor while a foot is down; `humanRig` sets it to 0.039 of the height.
+- **A width is at most 10,000 px**, as a length is (the design bounds only width ≥ 0).
+- **The name rule is one leaf**, `src/names/name.js`, shared with the human door's strategy names; the body door never
+  loads `src/human/`.

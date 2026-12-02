@@ -23,6 +23,11 @@
     the elbow's bend taken as one angle; a target in reach met within `REACH_TOLERANCE` × (l1 + l2) = 1e-9; the bend
     side fixed by the chain (knees front, elbows back, mirrored facing −1); `miss`, `stretched`, `folded` reported;
     pure from the pose handed in. Tested against the law of cosines and, near full reach, an exact-rational oracle.
+- **The name rule is one shared leaf, `src/names/name.js`** (the seed rule's precedent): the human door's
+  `BUILT_IN_NAME` is now that rule re-exported, and the body door reads its names by it, so the two can never disagree.
+  test/doors.test.js allows exactly the human, humanflow and body doors to reach it. Nothing names differently.
+- The design page's §1 forearm example now bends the elbow's way (`limit: [-2.6, 0]`) and §7 counts `humanRig`'s 17
+  parts; `src/body/README.md` lists each reading the code took where the design left a choice.
 
 ## 0.38.1 — spin at a track's end
 

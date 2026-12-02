@@ -11,12 +11,11 @@
 export const FAR = 1e6;
 export const ANGLE_FAR = 1e6;
 
-/**
- * A body's, a part's and a chain's name: lower case, a letter first, at most 32 characters. The same rule as
- * src/human/names.js · BUILT_IN_NAME (a test pins the two equal): `__proto__`, `constructor` and the like fail it, and
- * nothing is ever keyed by a name anyway (lookups are Maps).
- */
-export const NAME = /^[a-z][a-z0-9-]{0,31}$/;
+import { NAME } from '../names/name.js';
+
+/** A body's, a part's and a chain's name: the package's one name rule (src/names/name.js, shared with the human door's
+ *  strategies). Nothing is ever keyed by a name anyway (lookups are Maps). */
+export { NAME };
 
 /** A refusal: an Error whose message starts `body:` and says what to give. */
 export function refuse(fix) { throw new Error(`body: ${fix}`); }
