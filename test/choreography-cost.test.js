@@ -68,3 +68,67 @@ test('labels stacked 2 px apart — the reviewer\'s probe, 512 marks on two iden
   assert.equal(found.length, 101);
   assert.equal(found.at(-1).message, `${pairs + past - 100} more labels-clear warnings not listed (the first 100 are)`);
 });
+
+// ---- the work bound (work.js): at the real bounds a check ends, and says how far it got --------------------------
+import { routeShape, quietStage } from '../choreography.js';
+
+const MOST = CHOREOGRAPHY.mostPairs.value;
+/** The critic's stop entry from a measure, and the check's stop note. */
+const stopOf = (measured) => measured.find((m) => m.who === null && m.basis.stopped);
+const stopNote = (input, critic) => checkChoreography(input).findings.find((f) => f.critic === critic && f.message.includes(' stopped after '));
+
+test(`route-shape at the plan's bounds — 1,024 routes of 256 points, all in one region — stops within mostPairs (${MOST}) plus one pair's work, and its note gives the exact count`, () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const plan = { routes: Array.from({ length: 1024 }, (_, i) => ({ id: `r${i}`, from: 'a', to: 'b', points: Array.from({ length: 256 }, () => [Math.round(rnd() * 1000), Math.round(rnd() * 800)]), width: 3 })) };
+  const drawn = [frame([mark('x', 'device', [0, 0, 10, 10])])];
+  let compared = 0;
+  const measured = routeShape.measure({ drawn, plan }, { count: () => { compared += 1; } }), stop = stopOf(measured);
+  // one pair of routes: each of 255 stretches looked up in the other's index (its slice) and tested — at most 2 × 255 × 255
+  assert.ok(compared <= MOST + 2 * 255 * 255, `${compared} comparisons`);
+  assert.equal(stop.value, compared, 'the stop entry counts every comparison');
+  const note = stopNote({ drawn, plan }, 'route-shape');
+  assert.equal(note.level, 'note');
+  assert.ok(note.message.startsWith(`route-shape stopped after ${compared} comparisons (the most a critic makes in a check, CHOREOGRAPHY.mostPairs: ${MOST}): the crossings of `) && note.message.endsWith('not judged — not passed'), note.message);
+  assert.equal(note.fix, 'check fewer routes at once');
+  // an ordinary plan — 1,024 routes of 256 points, each in a lane of its own — is checked whole, far under the bound
+  const lanes = { routes: Array.from({ length: 1024 }, (_, i) => ({ id: `l${i}`, from: 'a', to: 'b', points: Array.from({ length: 256 }, (_, k) => [4 * k, 10 * i]), width: 3 })) };
+  let few = 0;
+  assert.equal(stopOf(routeShape.measure({ drawn, plan: lanes }, { count: () => { few += 1; } })), undefined);
+  assert.ok(few < MOST / 10, `${few} comparisons`);
+});
+
+for (const [critic, measureOf, marks, slackName] of [
+  ['labels-clear', labelsClear, () => layouts.stacked.labels(), 'one frame'],
+  ['rest-beside', restBeside, () => layouts.stacked.rest(), 'one frame'],
+]) {
+  test(`${critic} at 4,096 marks a frame over enough frames to pass the bound stops within mostPairs plus ${slackName}'s work, and its note gives the exact count`, () => {
+    const m = marks();
+    let one = 0;
+    measureOf.measure({ drawn: [frame(m)] }, { count: () => { one += 1; } });
+    const frames = Math.ceil(MOST / one) + 3, drawn = Array.from({ length: frames }, (_, k) => frame(m, k));
+    let compared = 0;
+    const stop = stopOf(measureOf.measure({ drawn }, { count: () => { compared += 1; } }));
+    assert.ok(stop, 'it stopped');
+    assert.ok(compared <= MOST + one, `${compared} comparisons, one frame ${one}`);
+    assert.equal(stop.value, compared);
+    const note = stopNote({ drawn }, critic);
+    assert.match(note.message, new RegExp(`^${critic} stopped after ${compared} comparisons \\(the most a critic makes in a check, CHOREOGRAPHY.mostPairs: ${MOST}\\): frames 0 to \\d+ of ${frames} judged \\(to \\d+\\.00 s\\); the frames from \\d+\\.00 s on not judged — not passed$`));
+  });
+}
+
+test('quiet-stage counts each flight against each change in its window: 1,500 pieces moving at once stop at the bound with a note', () => {
+  const drawn = Array.from({ length: 41 }, (_, k) => { const t = 10 + k / 30, x = Math.min(1, Math.max(0, (t - 10.2) / 0.5)) * 100; return frame(Array.from({ length: 1500 }, (_, i) => mark(`p${i}`, 'piece', [i + x, i, i + x + 10, i + 10])), t); });
+  let compared = 0;
+  const stop = stopOf(quietStage.measure({ drawn }, { count: () => { compared += 1; } }));
+  assert.ok(stop && compared <= MOST + 1500, `${compared} comparisons`);
+  assert.match(stopNote({ drawn }, 'quiet-stage').message, /^quiet-stage stopped after \d+ comparisons .*: \d+ of 1500 flights judged; the flights from 10\.2 s on not judged — not passed$/);
+});
+
+test('the list is the most severe first: 1,000 pieces moving together and a record that ends mid-flight list warnings until they run out, and the closing line counts each level', () => {
+  const drawn = Array.from({ length: 30 }, (_, k) => { const t = 10 + k / 30, x = Math.max(0, t - 10.2) * 200; return frame(Array.from({ length: 1000 }, (_, i) => mark(`p${i}`, 'piece', [i + x, i, i + x + 10, i + 10])), t); });
+  const quiet = checkChoreography({ drawn }).findings.filter((f) => f.critic === 'quiet-stage');
+  assert.deepEqual(quiet.slice(0, 100).map((f) => f.level), Array(100).fill('warn'));
+  assert.equal(quiet.length, 101);
+  assert.deepEqual([quiet[100].level, quiet[100].message], ['warn', '998900 more quiet-stage warnings and 1000 more notes not listed (the first 100 are)']);
+});

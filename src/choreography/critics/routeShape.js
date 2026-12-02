@@ -111,11 +111,14 @@ export const routeShape = defineCritic({
     }
     // crossings: only routes whose boxes meet, and only their stretches that meet (index.js); kept up to mostFindings
     const crossing = keeper(() => false), routeIndex = boxIndex(routes.map((_, i) => i), (i) => { const b = ways[i].box; return [b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1]; }, work.tick);
+    let pairs = 0;
     for (let i = 0; i < routes.length && !halted; i += 1) {
-      if (work.spent()) { halted = work.stopped({ judged: `the crossings of routes 0 to ${i - 1} of ${routes.length} judged`, unjudged: `the crossings of "${routes[i].id}" and every route after it`, fix: 'check fewer routes at once' }); break; }
-      for (const j of routeIndex.meeting(ways[i].box.map((v, k) => v + (k < 2 ? -1 : 1)))) {
-        if (j <= i) continue;
+      const partners = routeIndex.meeting(ways[i].box.map((v, k) => v + (k < 2 ? -1 : 1))).filter((j) => j > i).sort((a, b) => a - b);
+      for (const [done, j] of partners.entries()) {
+        // a pair at a time: past the work bound, stop between two pairs and say how far it got
+        if (work.spent()) { halted = work.stopped({ judged: `the crossings of ${pairs} pairs of routes judged (${i ? `every pair that includes one of routes 0 to ${i - 1} of ${routes.length}, and ` : ''}"${routes[i].id}" with ${done} of the ${partners.length} later routes its box meets)`, unjudged: 'the crossings of the pairs after them', fix: 'check fewer routes at once' }); break; }
         const times = timesCrossed(routes[i].points, routes[j].points, ways[j].index, work.tick);
+        pairs += 1;
         if (times > 0) crossing.offer(i * PAIR + j, () => ({ who: routes[i].id, value: times, basis: { check: 'crosses', other: routes[j].id } }));
       }
     }

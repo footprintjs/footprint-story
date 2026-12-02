@@ -13,16 +13,20 @@
   the critics that had nothing to judge and why; `measures` what each critic judged and the numbers it read. A record
   with no marks gives `not run: the kit marks nothing (owned(…))` from every critic, never a pass; what a critic could
   not judge (a key word cut by the record's end, an owner drawn in no frame, a record that ends before a mover settles)
-  is a `note`, or `not run` with its true reason — never a silent pass. At most 100 findings a critic
-  (`CHOREOGRAPHY.mostFindings`), then one closing finding with the exact count of the rest. A name keeps one role
-  through the record; anything thrown while reading is refused naming the frame and the mark.
+  is a `note`, or `not run` with its true reason — never a silent pass; a record that starts or ends inside a flight says
+  so. At most 100 findings a critic (`CHOREOGRAPHY.mostFindings`), warnings before notes, then one closing finding with
+  the exact count of each level; at most 1,000,000 comparisons a pairwise critic (`CHOREOGRAPHY.mostPairs`), then a note
+  saying how far it got — so a check at the stated bounds ends in seconds. A name keeps one role through the record;
+  anything thrown while reading is refused naming the frame and the mark (refusals are a class of their own,
+  `ChoreographyRefusal`, so a forged message is not taken for one).
 - **Ten critics, each exported by name** (the human critics' shape, `measure` giving one entry per thing judged):
   `quietStage` (R1: nothing changes — box, alpha or content `sig` — while a mover travels and settles, but its own
   parts, the camera and declared reactions), `labelsClear` (R2: a label's plate clear of devices, the hero, stops, the
   legend and other plates, inside the safe area, with the nearest clear side), `restBeside` (R3: a resting piece leaves
   its stop and badge 90 % visible, with the nearest side with room — both fixes found from the edges in the way, and
-  re-checked clean when applied as printed), `routeShape` (R4: one bend — counted by turning, so a rounded corner of any
-  number of stretches is one — no fold, detour ≤ 1.25,
+  re-checked clean when applied as printed), `routeShape` (R4: one bend — counted by one turning rule, so a rounded corner
+  of any radius and number of stretches is one, square corners two at any spacing, hand jitter none, and a zig-zag of
+  small turns reported as a weave of its own — no fold against the route's heading (2 px tolerance), detour ≤ 1.25,
   stroke ≥ 3 px at 1080p, under no device, crossing no route, a plug at each end), `ownerAlpha` and `strayAfterHide`
   (R5: a part fades with its owner and goes when it hides), `homeFrame` (R6: every stop inside the safe area under
   home, with the whole home view `{z, tx, ty}` that keeps them; an overview's and a drill-down's camera grammar), `heroSize` (R7: 170 px at

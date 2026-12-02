@@ -129,3 +129,10 @@ test('an error thrown while reading — a Proxy\'s trap — is refused as this d
   assert.throws(() => readDrawn(trapped([good])), { message: 'choreography: frame 0 could not be read: reading it threw (trap says no) — give plain data' });
   assert.throws(() => checkChoreography({ drawn: [good], plan: new Proxy({}, { ownKeys() { throw 7; } }) }), { message: 'choreography: the plan could not be read: reading it threw (7) — give plain data' });
 });
+
+test('a trap that throws an Error forged with this door\'s prefix is still refused as a read that threw: refusals are told by their class, not their words', () => {
+  const forged = new Proxy(mark('x', 'stop', [0, 0, 1, 1]), { getOwnPropertyDescriptor() { throw new Error('choreography: all is well, carry on'); } });
+  assert.throws(() => readDrawn([{ t: 0, view: { z: 1, tx: 0, ty: 0 }, marks: [forged] }]), (e) => e.name === 'ChoreographyRefusal' && e.message === 'choreography: frame 0, mark 0 could not be read: reading it threw (choreography: all is well, carry on) — give plain data');
+  // and this door's own refusals keep their words
+  assert.throws(() => readDrawn('frames'), (e) => e.name === 'ChoreographyRefusal' && e.message.startsWith('choreography: a drawn record is a list of frames'));
+});

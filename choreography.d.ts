@@ -9,7 +9,7 @@ export declare const CHOREOGRAPHY: {
   readonly stroke: ChoreographyNumber; readonly partAlpha: ChoreographyNumber; readonly heroWidth: ChoreographyNumber; readonly readingPerWord: ChoreographyNumber;
   readonly readingLeast: ChoreographyNumber; readonly opening: ChoreographyNumber; readonly plannedRest: ChoreographyNumber; readonly unplannedRest: ChoreographyNumber;
   readonly frame: ChoreographyNumber<readonly [number, number]>; readonly safe: ChoreographyNumber<DrawnBox>; readonly at1080: ChoreographyNumber;
-  readonly seen: ChoreographyNumber; readonly bendTurn: ChoreographyNumber; readonly bendGap: ChoreographyNumber; readonly plugReach: ChoreographyNumber; readonly mostFindings: ChoreographyNumber; readonly filmRate: ChoreographyNumber;
+  readonly seen: ChoreographyNumber; readonly bendTurn: ChoreographyNumber; readonly cornerTurn: ChoreographyNumber; readonly bendGap: ChoreographyNumber; readonly wiggleTurn: ChoreographyNumber; readonly weaveMost: ChoreographyNumber; readonly foldMost: ChoreographyNumber; readonly mostPairs: ChoreographyNumber; readonly plugReach: ChoreographyNumber; readonly mostFindings: ChoreographyNumber; readonly filmRate: ChoreographyNumber;
   readonly mostFrames: ChoreographyNumber; readonly mostMarks: ChoreographyNumber; readonly mostAllMarks: ChoreographyNumber;
 };
 
@@ -71,7 +71,8 @@ export interface ChoreographyFinding { readonly critic: ChoreographyCriticName; 
 export interface ChoreographyCheck {
   readonly findings: readonly ChoreographyFinding[];
   /** The critics that judged nothing, and why: "not run: the kit marks nothing (owned(…))" for a record with no marks. At
-   *  most CHOREOGRAPHY.mostFindings findings a critic are listed; one closing finding (who null) says how many more. */
+   *  most CHOREOGRAPHY.mostFindings findings a critic are listed, warnings before notes; one closing finding (who null)
+   *  says how many more of each level. A critic that reached CHOREOGRAPHY.mostPairs adds a note saying how far it got. */
   readonly notRun: readonly { readonly critic: ChoreographyCriticName; readonly message: string }[];
   readonly measures: { readonly [critic in ChoreographyCriticName]: readonly ChoreographyMeasure[] | null };
 }
@@ -97,7 +98,7 @@ export declare const quietStage: ChoreographyCritic<'quiet-stage'>;
 export declare const labelsClear: ChoreographyCritic<'labels-clear'>;
 /** R3: a resting piece leaves its stop and badge each at least 90 % visible. */
 export declare const restBeside: ChoreographyCritic<'rest-beside'>;
-/** R4: a route runs port to port with at most one bend, no fold, a bounded detour, a wide enough stroke, under no device, crossing no route, plugged at both ends. */
+/** R4: a route runs port to port with at most one bend (counted by turning), no weave, no fold, a bounded detour, a wide enough stroke, under no device, crossing no route, plugged at both ends. */
 export declare const routeShape: ChoreographyCritic<'route-shape'>;
 /** R5: a part's alpha is at most its owner's plus 0.02. */
 export declare const ownerAlpha: ChoreographyCritic<'owner-alpha'>;

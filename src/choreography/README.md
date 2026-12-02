@@ -35,6 +35,7 @@ will be pinned to pass these critics, or say why.
 | `ways.js` | a route's way: length, bends, folds, crossings, how far it runs inside a box (`src/plane/slab.js`) |
 | `marks.js` | marks across frames: by name, up their owners, compared between two samples |
 | `flights.js` | when each mover travels, from its first moving frame to its settle |
+| `work.js` | a pairwise critic's work bound: comparisons counted against `CHOREOGRAPHY.mostPairs`, then a stop note |
 | `index.js` | a box index: the boxes meeting a box, from a sort, so a frame's pairs cost n log n plus the pairs that meet |
 | `nearest.js` | the nearest clear side, the fix a label or a resting piece is offered — found from the edges, not by trying pixels |
 | `words.js` | numbers as messages say them, one rule each |
@@ -49,7 +50,7 @@ will be pinned to pass these critics, or say why.
 | `quiet-stage` | R1: from a mover's first moving frame until it settles (0.15 s after), nothing else changes — box, alpha or sig — but its own marks and parts, the camera, and declared reactions | every flight; every change inside one (a note when the record ends before the mover settles) | one frame |
 | `labels-clear` | R2: a label's plate (its box + 6 px) keeps clear of devices, the hero, stops, the legend and other plates; inside the safe area; under 0.3 alpha it is not yet a label | every label against what it lies over, at its worst frame | no label or key word |
 | `rest-beside` | R3: a resting piece leaves its stop and the stop's badges each 90 % visible | every resting piece against each stop it covers | no piece rests while a stop is drawn |
-| `route-shape` | R4: at most one bend, no fold, detour ≤ 1.25, stroke ≥ 3 px at 1080p, under no device, crossing no route, a plug at each end | each route of `plan.routes` | no routes in the plan |
+| `route-shape` | R4: at most one bend (counted by turning), no weave, no fold, detour ≤ 1.25, stroke ≥ 3 px at 1080p, under no device, crossing no route, a plug at each end | each route of `plan.routes` | no routes in the plan |
 | `owner-alpha` | R5: a part's alpha ≤ its owner's + 0.02 | every owned mark drawn beside its owner (a note for an owner drawn in no frame) | no owned mark; or none drawn in a frame with its owner |
 | `stray-after-hide` | R5: when an owner hides, its marks go, nothing unowned stays in its last box, nothing in that box changes as it fades | every hide (a note for an owner drawn in no frame) | no mark has an owner |
 | `home-frame` | R6: every stop inside the safe area under `framings.home`; an overview leaves home only on a named moment; a drill-down starts home and comes back | each stop; each stretch away from home (a note when no stop is drawn) | no `framings.home`; or no stop drawn and the camera never leaves home |
@@ -64,9 +65,17 @@ an owner drawn in no frame, a record that ends before a mover settles are each a
 nothing at all could be judged the critic is `not run` with its true reason (`idleFor`). So "passed", "could not tell"
 and "never looked" are three different answers.
 
-**At most 100 findings a critic** (`CHOREOGRAPHY.mostFindings`). Past them one closing finding says exactly how many more
-were found (`998900 more quiet-stage findings not listed (the first 100 are)`), their fixes are not worked out and their
-measures are dropped: a frame of a thousand pieces moving at once is a list a person can read, and a check that ends.
+**At most 100 findings a critic** (`CHOREOGRAPHY.mostFindings`), **the most severe first**: every warning is listed before
+any note. Past them one closing finding says exactly how many more of each level were found (`998900 more quiet-stage
+warnings and 1000 more notes not listed (the first 100 are)`), their fixes are not worked out and their measures are
+dropped: a frame of a thousand pieces moving at once is a list a person can read.
+
+**At most 1,000,000 comparisons a critic** (`CHOREOGRAPHY.mostPairs`, once per check): every box or segment comparison
+the pairwise critics make (labels-clear, rest-beside, route-shape's crossings and devices, quiet-stage's flights against
+changes) counts against it. Past it the critic stops — between two frames, flights or pairs of routes — and adds a note,
+always listed: `rest-beside stopped after 1191756 comparisons (…): frames 0 to 2 of 20 judged (to 3.00 s); the frames from
+3.00 s on not judged — not passed`, with its fix (check fewer frames or routes at once). A check is part of a build: it
+ends, and says how far it got.
 
 **The critic shape** is StoryReel's and footprint-story/human's (`src/human/critics/contact.js`): `{name, limit, idle,
 idleFor(input), measure(input, {count?}), finding(value, who, basis)}` (`count`: a test's counter of box comparisons). One difference, on purpose: `measure` gives a **list**, one entry
@@ -113,11 +122,23 @@ Where the design leaves a choice, this is the reading taken — the one that rep
   frame where the fault is worst; when the label (or piece) or what it lies over moves in the record, the fix says so
   (`… where it lies over most (6.0 s) — it moves, so check again`).
 - **route-shape** reads each way from the plan (`routes: [{id, from, to, points, width}]`, world px): the drawn record
-  holds boxes, not ways. **Bends are counted by turning, not by corner points**: the turns are summed along a run of
-  them (a straight stretch longer than `CHOREOGRAPHY.bendGap`, 40 px, ends a run), a run is cut where the turning changes
-  hand, and each piece turning at least `bendTurn` (8.1°, the cosine 0.99 isometric/hairpins.js reads stretches by) is a
-  bend; a run that weaves both ways in turns too small to count but turns that much in all is one bend. So one rounded
-  corner drawn as an arc of 4 or 64 stretches is one bend, an S two, ten 7° turns one. A
+  holds boxes, not ways. **Bends are counted by turning, not by corner points — one rule** (`ways.js · turningOf`):
+  1. a *curve* is a run of turns all one way; it ends where the turning changes hand, or at a stretch longer than
+     `bendGap` (40 px) with a *corner* — one turn of at least `cornerTurn` (45°) — at either end;
+  2. a curve turning less than `bendTurn` (8.1°, the cosine 0.99 isometric/hairpins.js reads stretches by) is no bend;
+     otherwise it is max(1, round(turn ÷ 90°)) bends — a 90° corner one, a U two, square or round, near or apart;
+  3. a curve too small to be a bend but at least `wiggleTurn` (5°) adds its turn to the route's **weave** — turning that
+     cancels out — reported on its own when it reaches `weaveMost` (8.1°): `route "a→b" weaves: 70° of turning that
+     cancels out, in turns too small to be bends`. Smaller curves are a line's own jitter and add nothing.
+  So a straight line whose heading jitters ±1° (its one-way runs turn at most 2°) has no bend and no weave; one rounded
+  corner of radius 20 to 400 px in 4 to 64 stretches is one bend; a U or a Z of square corners is two at any spacing; ten
+  alternating 7° turns weave 70°; an S is two. **What a bare list of points cannot tell:** a round corner of radius 400
+  drawn in 4 stretches (156 px apart, 22.5° each) and four separate 22.5° turns 156 px apart are the same points; the rule
+  reads both as one curve — every rounded corner one bend, as the design asks — so two gentle turns the same way far
+  apart (neither a corner) count as one bend of their summed turn. A square corner is never merged across a long
+  stretch. A **fold** is measured against the route's heading from its start to its end (a way that only goes forward
+  never runs against it, however it jitters sideways; a per-axis measure counted the jitter), and reads as one past
+  `foldMost` (2 px, under the least stroke's width). A
   **fold** is measured per axis — how far the way runs back along x or y — because hairpins counts in tiles of the
   isometric grid. "Under" is a device drawn after the route in the frame. A plug is a `part` owned by the route whose
   box reaches the end, give or take 1 px. A route in the plan that is drawn in no frame is a finding of its own.
@@ -132,6 +153,10 @@ Where the design leaves a choice, this is the reading taken — the one that rep
   least, 1 s, and named by its mark. A showing cut by an end of the record (`cut`: `start`, `end` or `both`) that has
   not yet held long enough cannot be judged — its length is unknown — so it is a `note` naming the word and the end (one
   that already held long enough read, and passes); when no showing can be judged the critic is `not run`.
+- **A record that starts or ends inside a flight** says so in a note: `the record starts at 10.50 s with "hero" already
+  travelling: a change before its start is not seen`, and its twin at the end (`… before "hero" settles (11.15 s)`, or
+  `11.05 s at the earliest` when the mover is still moving at the last frame). Times compared with each other are said
+  at one precision, a hundredth.
 - **rests**: the screen changes when any mark enters, leaves, or changes alpha, sig or its frame box faster than 0.2 px
   a frame — a camera move is motion here. In the opening a stillness counts once it outlasts the settle gap (0.15 s),
   planned or not; a planned rest is a still stretch that holds its `at`, listed in `plan.plannedRests` (named apart from
@@ -143,12 +168,14 @@ Where the design leaves a choice, this is the reading taken — the one that rep
 
 At most 216,000 frames, 4,096 marks a frame and 4,000,000 in all (`CHOREOGRAPHY.mostFrames`, `mostMarks`,
 `mostAllMarks`), and 100 findings a critic (`mostFindings`). Owner chains are walked in time linear in a frame's marks
-(`owners.js`). Pairs of marks — labels and what they lie over, pieces and stops — are found through a box index
-(`index.js`): n log n to sort, then the marks near each, so all n² only when every mark lies over every other, and each
+(`owners.js`). Each pairwise critic makes at most `mostPairs` comparisons (`work.js`), then stops with a note. Pairs of
+marks — labels and what they lie over, pieces and stops, a route and the devices on its frames, two routes' stretches —
+are found through a box index (`index.js`; a route's stretches in a segment index, two routes only when their boxes meet): n log n to sort, then the marks near each, so all n² only when every mark lies over every other, and each
 of those pairs is then a finding (counted, not listed past 100). The nearest side sweeps the edges in its way, never
 pixel by pixel. The changes inside one window of frames are found once, however many flights share it. All counted in
 box comparisons, never timed: `test/choreography-cost.test.js` (4,096 marks: at most 4·n·(k + 1), k the most marks one
-mark meets) and `test/choreography-owners.test.js`.
+mark meets; at the bounds — 1,024 routes of 256 points in one region, 4,096 marks a frame over many frames — never more
+than `mostPairs` plus one frame's or one pair's work, the note giving the exact count) and `test/choreography-owners.test.js`.
 
 ## Doors
 
