@@ -58,6 +58,7 @@ test('readDrawn reads a good record into frozen plain data, and refuses every ot
   bad((c) => { c[0].marks[1].note = ' '; }, 'frame 0, mark 1: note is words');
   bad((c) => { c[0].marks.push(mark('hero', 'piece', [0, 0, 1, 1])); }, 'frame 0, mark 2: "hero" is drawn twice in one frame');
   bad((c) => { c[0].marks.length = 3; }, 'frame 0, mark 2 is missing');
+  bad((c) => { c[0].marks.push(mark('s1', 'stop', [0, 0, 1, 1], { owner: 'hero' })); c[0].marks[0].owner = 's1'; }, 'frame 0: "hero" → "s1" → "hero" own each other in a ring');
   // a getter is somebody's code: never run
   const getter = structuredClone(good);
   let ran = false;

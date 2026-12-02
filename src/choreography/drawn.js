@@ -9,7 +9,7 @@
  * A frame: `t` its time in seconds (0 or more, each frame later than the one before); `view` the camera it was drawn
  * under — frame = world × z + [tx, ty], the canvas's own setTransform(z, 0, 0, z, tx, ty); `marks` in the order drawn.
  * A mark: `id` its name, or null for a call drawn outside any mark (`unowned`: seen by every check, named by none);
- * `owner` the id of the mark it belongs to, or null; `role` one of DRAWN_ROLES (null only when unowned); `box` its drawn
+ * `owner` the id of the mark it belongs to, or null (owners form chains that end: a ring is refused); `role` one of DRAWN_ROLES (null only when unowned); `box` its drawn
  * extent [x0, y0, x1, y1] in frame px at 1600 × 900; `alpha` its drawn alpha, 0 to 1; `kind` one of DRAWN_KINDS; `sig` a
  * digest of what was drawn under it, in its own coordinates (a pure move keeps it, a change of colour, text or drawing
  * changes it); `note` (optional) words the recorder adds — an opaque layer's reason.
@@ -78,6 +78,16 @@ function readFrame(f, i, before, total) {
     }
     return mark;
   });
+  // ownership is a tree (owned(…) calls nest): a chain of owners that comes back to where it began is refused
+  const owners = new Map(read.filter((m) => m.id !== null).map((m) => [m.id, m.owner]));
+  for (const [id] of owners) {
+    const chain = [id];
+    for (let at = owners.get(id); at !== null && at !== undefined && owners.has(at); at = owners.get(at)) {
+      if (at === id) refuse(`${what}: ${chain.map((x) => `"${x}"`).join(' → ')} → "${id}" own each other in a ring — a mark's owners are a chain that ends (owned(…) calls nest)`);
+      if (chain.includes(at)) break;
+      chain.push(at);
+    }
+  }
   return Object.freeze({ t, view, marks: Object.freeze(read) });
 }
 
