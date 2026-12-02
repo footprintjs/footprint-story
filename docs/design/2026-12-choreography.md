@@ -1,6 +1,7 @@
 # Choreography — a director for pieces that travel, as one chart
 
-Status: design, 2026-12-02. Nothing built. It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
+Status: design, 2026-12-02. Round 1 built in 0.42.0 (`footprint-story/choreography`, `footprint-story/choreographyflow`;
+the readings it took are in `src/choreography/README.md`). It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
 chart) and the critic shape of `docs/design/2026-11-human-motion.md`. Round 1's case table is at the end of section 6.
 
 ## Why
@@ -237,8 +238,8 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
 - Rules: every stop inside the safe area under home; a key naming home compiles to home's values (by construction,
   since it is read from one entry); an overview leaves home only on a named moment; a drill-down pushes in from home
   and pulls back to it.
-- Messages: `stop "stop-7" sits 36 px past the safe area's right edge under "home" · fix: home zoom 0.59 keeps every
-  stop inside`; `the camera leaves "home" at 52.0 s on no named moment (an overview) · fix: name the moment, or stay`.
+- Messages: `stop "stop-7" sits 36 px past the safe area's right edge under "home" · fix: home {z: 0.59, tx: 800, ty: 370}
+  keeps every stop inside` (the whole view: a zoom alone, with home's offsets, would not clear it); `the camera leaves "home" at 52.0 s on no named moment (an overview) · fix: name the moment, or stay`.
 
 **R7. Emphasis** (planner numbers; critics `hero-size`, `keyword-hold`).
 - Springs by role: `{hero: {zeta: 0.5}, device: {zeta: 0.8}, text: {zeta: 1.0}}`, read by `motion/spring.js` as
@@ -257,7 +258,8 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
 - Message: `the old label reads 0.9 s whole (needs 1.4) · fix: move "struck" 0.5 s later`.
 
 **R9. Motion measured** (critic `rests`).
-- Inputs: the drawn record's change per sample; the planned rests the plan lists (`rests: [{at, why}]`).
+- Inputs: the drawn record's change per sample; the planned rests the plan lists (`plannedRests: [{at, why}]`, named
+  apart from round 4's `rests[]`, where a resting piece stands).
 - Numbers: no still stretch in the first 6 s; a planned rest at most 1.0 s; an unplanned rest is a finding at 0.5 s.
 - Message: `still 1.07 s at 101.2 s, not a planned rest (unplanned: at most 0.5 s; planned: 1.0 s) · fix: shorten the hold before it by 0.6 s, or
   start the fade sooner`.
@@ -278,7 +280,8 @@ from either round, and act before voice is spent, where a fault is cheapest; the
 
 **Round 1 — the critics over plain data (fs, `footprint-story/choreography`).**
 - API: `CHOREOGRAPHY` (numbers with basis); `readDrawn(frames)` (refuses a bad record, naming the frame and the field);
-  `checkChoreography({drawn, plan?, framings?, glossary?}) → {findings, notRun}`; each critic exported by name
+  `checkChoreography({drawn, plan?, framings?, glossary?}) → {findings, notRun}` (the plan's planned rests in
+  `plan.plannedRests`); each critic exported by name
   (`quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`, `heroSize`,
   `keywordHold`, `rests`).
 - The chart's `check` sub-flow (`footprint-story/choreographyflow` · `runChoreographyCheck`) so a check leaves its record.
@@ -354,7 +357,7 @@ frame px at 1600 × 900; 1080p widths are those × 1.2.
 | 23 | owner-alpha | route alpha 0.07, its plug 0.80 | warn | `part "plug-a" of "route-2" drawn at 0.80 while its owner is at 0.07 · fix: draw the part inside its owner's mark` |
 | 24 | owner-alpha | route 0.50, plug 0.51 | pass (within 0.02) | — |
 | 25 | stray-after-hide | owner at 0 at 95.0 s; 2 of its marks at 0.8 | warn | `after "route-2" hides at 95.0 s, 2 of its marks remain` |
-| 26 | home-frame | one stop 36 px past the safe area under home | warn | `stop "S7" sits 36 px past the safe area's right edge … · fix: home zoom 0.59` |
+| 26 | home-frame | one stop 36 px past the safe area under home | warn | `stop "S7" sits 36 px past the safe area's right edge … · fix: home {z: 0.59, tx: 800, ty: 370}` |
 | 27 | home-frame | overview; camera leaves home on a named moment | pass | — |
 | 28 | hero-size | hero 142 px in frame (170 px at 1080p) | pass | — |
 | 29 | hero-size | hero 126 px in frame (151 px at 1080p) | warn | `the hero is 151 px wide … (needs 170)` |

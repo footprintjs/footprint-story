@@ -4,7 +4,7 @@
  * passing through something leaves a curved border, and that alone is sampled, and says so.
  */
 import { add, dot, mul, rayAt, sub } from './lens.js';
-import { areaOf, keep, middleOf } from './polygon.js';
+import { areaOf, keep, middleOf } from '../plane/polygon.js';
 import { meet } from './solid.js';
 
 const SAMPLES = 144, MOST_INSET = 0.01, TIE = 1e-12;

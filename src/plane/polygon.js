@@ -1,4 +1,6 @@
-/** Convex polygons as lists of points, cut exactly: the one law behind every share of the picture. No checks here: callers build them. */
+/** Convex polygons as lists of points, cut exactly: the one law behind every share of the picture. No checks here: callers build them.
+ *  A shared leaf since 0.42.0 (moved from src/shot/): the shot door's cut-off and the choreography door's covered shares (a plate over a
+ *  device, a piece over its stop) are one law, so the two can never disagree on a share (src/plane/README.md). */
 
 /** The part of a convex polygon where `g` is at least 0; `g` must be linear along an edge. Points may carry any number of coordinates. */
 export function keep(points, g) {

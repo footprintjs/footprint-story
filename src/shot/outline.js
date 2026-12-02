@@ -4,7 +4,7 @@
  * frame. What reaches past the camera is cut at a plane just in front of it, so what is left has a place on the frame.
  */
 import { cross, inCamera, mul } from './lens.js';
-import { keep, rectangle } from './polygon.js';
+import { keep, rectangle } from '../plane/polygon.js';
 
 const LEAST_SIDES = 24, MOST_SIDES = 96, JUST_IN_FRONT = 1e-6;
 
