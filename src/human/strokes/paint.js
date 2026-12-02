@@ -13,7 +13,7 @@
  * middle more than HIDDEN px inside that face) is dropped: a painter's later face would hide it, and a stroke laid over
  * the whole list would not be hidden (the straight close of a cylinder's side, across its top).
  */
-import { mergeCorners } from './graph.js';
+import { mergeCorners, foldPath } from './graph.js';
 import { insideRing, toRing } from './geometry.js';
 
 /** The points an ellipse is walked round with, and an arc per this many radians. Ours: smooth at a 2 px step for a map's sizes. */
@@ -61,11 +61,15 @@ export const ringOf = (item) => ringsOf(item)[0]?.points ?? [];
  */
 export function shapesOfPaint(items, { roles = SOLID, group = '' } = {}) {
   const faces = items.map((it, index) => ({ it, index })).filter(({ it }) => roles.includes(it.role)).map(({ it, index }) => ({ index, rings: ringsOf(it) }));
-  const all = faces.flatMap((f) => f.rings.flatMap((r) => r.points)), { ids, corners } = mergeCorners(all);
+  // each ring folded before its corners merge (graph.js · foldPath): merged transitively, a ring sampled finer than
+  // MERGE — a small ball's outline, a small cylinder's rim — would fold whole into one corner and leave no silhouette.
+  // The hidden test below still reads the face's own ring, as painted.
+  const folded = faces.map((f) => f.rings.map((r) => ({ points: foldPath(r.points).kept, closed: r.closed })));
+  const all = folded.flatMap((rings) => rings.flatMap((r) => r.points)), { ids, corners } = mergeCorners(all);
   const edges = new Map();
   let base = 0;
-  for (const f of faces) {
-    for (const r of f.rings) {
+  for (const [k, f] of faces.entries()) {
+    for (const r of folded[k]) {
       const n = r.points.length, pairs = Array.from({ length: r.closed && n > 2 ? n : n - 1 }, (_, i) => [i, (i + 1) % n]);
       for (const [i, j] of pairs) {
         const a = ids[base + i], b = ids[base + j];
