@@ -3,11 +3,13 @@
  *
  *   indexOf(frame)                 → {byId: Map(id → mark), unowned: [mark, …]} (remembered per frame)
  *   ownsUp(frame, id, ids)         whether `id`'s chain of owners, in that frame, reaches one of `ids` (its own name counts)
- *   boxMoved(a, va, b, vb)         whether a mark's box moved between two samples (views va, vb): beyond CHOREOGRAPHY.moving
- *                                  both in the world and on the frame — so a camera move is no move, and neither is a mark
- *                                  held still on the frame while the camera moves under it
- *   changeOf(a, va, b, vb)         how a mark differs between two samples: null (the same), 'enters', 'leaves', 'changes'
- *                                  (its alpha or its sig), 'moves' (its box only)
+ *   stepMost(dt)                   the most a box may move between two samples dt seconds apart and not be moving:
+ *                                  CHOREOGRAPHY.moving (0.2 px a frame) × filmRate (30 frames a second) × dt
+ *   boxMoved(a, va, b, vb, most)   whether a mark's box moved between two samples (views va, vb) more than `most` px, both in
+ *                                  the world (at vb's zoom) and on the frame — so a camera move is no move, and neither is a
+ *                                  mark held still on the frame while the camera moves under it
+ *   changeOf(a, va, b, vb, most)   how a mark differs between two samples: null (the same), 'enters', 'leaves', 'changes'
+ *                                  (its alpha or its sig), 'moves' (its box only, beyond `most`: 0.2 px when left out)
  *   allIds(frames, roles?)         every named mark of the record (of those roles), in the order first drawn
  *
  * WHY "changed" is box, alpha or sig (design §3): box and alpha miss a piece that changes colour, text or inner drawing
@@ -38,17 +40,18 @@ export function ownsUp(frame, id, ids) {
   return false;
 }
 
-export function boxMoved(a, va, b, vb) {
-  const most = CHOREOGRAPHY.moving.value;
+export const stepMost = (dt) => CHOREOGRAPHY.moving.value * CHOREOGRAPHY.filmRate.value * dt;
+
+export function boxMoved(a, va, b, vb, most) {
   return boxDiff(a.box, b.box) > most && boxDiff(toWorld(a.box, va), toWorld(b.box, vb)) * vb.z > most;
 }
 
-export function changeOf(a, va, b, vb) {
+export function changeOf(a, va, b, vb, most = CHOREOGRAPHY.moving.value) {
   if (!a && !b) return null;
   if (!a) return 'enters';
   if (!b) return 'leaves';
   if (a.sig !== b.sig || Math.abs(a.alpha - b.alpha) >= CHOREOGRAPHY.seen.value) return 'changes';
-  return boxMoved(a, va, b, vb) ? 'moves' : null;
+  return boxMoved(a, va, b, vb, most) ? 'moves' : null;
 }
 
 export function allIds(frames, roles = null) {

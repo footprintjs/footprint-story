@@ -1,7 +1,8 @@
 /**
  * Flights: when each mover travels. A mover is a `hero` or `piece` mark, or a mark the plan names in `movers`; it
- * moves at a sample whose box moved more than CHOREOGRAPHY.moving since the sample before (marks.js · boxMoved). Pieces
- * the plan groups (`groups: '(a b)'`) are one mover.
+ * moves at a sample whose box moved faster than CHOREOGRAPHY.moving — 0.2 px a frame at 30 frames a second — since the
+ * sample before (marks.js · stepMost, boxMoved), whatever rate the record was sampled at. Pieces the plan groups
+ * (`groups: '(a b)'`) are one mover.
  *
  *   flightsOf(read)   → [{movers: [id, …], open, last, settled, iOpen, iLast}, …] in time order
  *     open     the time of the sample before its first moving sample (where it leaves from)
@@ -14,7 +15,7 @@
  * flight once they pass it.
  */
 import { CHOREOGRAPHY } from './numbers.js';
-import { indexOf, boxMoved, allIds } from './marks.js';
+import { indexOf, boxMoved, stepMost, allIds } from './marks.js';
 
 export const MOVER_ROLES = Object.freeze(['hero', 'piece']);
 
@@ -36,8 +37,8 @@ export function flightsOf({ drawn: frames, plan }) {
   for (const unit of unitsOf(frames, plan)) {
     const moving = [];
     for (let k = 1; k < frames.length; k += 1) {
-      const a = indexOf(frames[k - 1]).byId, b = indexOf(frames[k]).byId;
-      if (unit.some((id) => a.has(id) && b.has(id) && boxMoved(a.get(id), frames[k - 1].view, b.get(id), frames[k].view))) moving.push(k);
+      const a = indexOf(frames[k - 1]).byId, b = indexOf(frames[k]).byId, most = stepMost(frames[k].t - frames[k - 1].t);
+      if (unit.some((id) => a.has(id) && b.has(id) && boxMoved(a.get(id), frames[k - 1].view, b.get(id), frames[k].view, most))) moving.push(k);
     }
     let run = null;
     for (const k of moving) {

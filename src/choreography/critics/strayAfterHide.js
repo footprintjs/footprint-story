@@ -49,9 +49,10 @@ function judgeHide(frames, id, { k, last, until }) {
   let from = last;
   const alphaAt = (j) => indexOf(frames[j]).byId.get(id)?.alpha;
   while (from > 0 && alphaAt(from - 1) !== undefined && alphaAt(from - 1) > alphaAt(from)) from -= 1;
-  const changes = new Set();
+  // compared with how each looked when the fade began, so a slow drift is a change too (as quiet-stage compares)
+  const changes = new Set(), a = frames[from], ia = indexOf(a).byId;
   for (let j = from + 1; j <= k; j += 1) {
-    const a = frames[j - 1], b = frames[j], ia = indexOf(a).byId, ib = indexOf(b).byId;
+    const b = frames[j], ib = indexOf(b).byId;
     for (const mid of new Set([...ia.keys(), ...ib.keys()])) {
       if (mid === id || remain.has(mid) || changes.has(mid)) continue;
       const before = ia.get(mid), now = ib.get(mid);

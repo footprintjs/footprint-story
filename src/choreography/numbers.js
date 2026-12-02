@@ -14,7 +14,8 @@ const TRIAL = 'trial setting';
 
 export const CHOREOGRAPHY = Object.freeze({
   // R1 quiet stage
-  moving: n(0.2, 'px a frame', TRIAL, 'a mark whose box moves more than this between two samples is moving (frame px at that sample\'s zoom)'),
+  moving: n(0.2, 'px a frame', TRIAL, 'a mark whose box moves faster than this is moving (frame px at that sample\'s zoom); a mark held this close to where it was has not changed'),
+  filmRate: n(30, 'frames a second', 'the design\'s frames (§6: drawn-record frames at 30 a second unless said)', 'the frames "px a frame" counts in: two samples Δt apart moved when a box moved more than moving × filmRate × Δt px, so a record sampled at any rate reads alike'),
   settle: n(0.15, 's', TRIAL, 'a mover has settled this long after its last moving frame; nothing else may change before'),
   // R2 labels clear
   plateMargin: n(6, 'px', TRIAL, 'a label\'s plate reaches this far past its drawn box on every side'),

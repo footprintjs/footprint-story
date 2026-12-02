@@ -9,20 +9,20 @@
  *             6 s keep moving)"
  *
  * The screen changes between two samples when any mark enters, leaves, or changes its alpha or sig, or its box on the
- * frame moves more than 0.2 px — a camera move is motion here. A still stretch runs from a sample to the last sample
+ * frame moves faster than 0.2 px a frame (marks.js · stepMost) — a camera move is motion here. A still stretch runs from a sample to the last sample
  * after it that nothing changed in; its seconds are the time between the two. In the opening a stillness counts once it
  * outlasts the settle gap (0.15 s): a pause shorter than a mover's own settle is part of the motion. A planned rest is
  * a still stretch that holds its `at`. A stretch that runs to the record's end is judged as far as it is seen.
  */
 import { CHOREOGRAPHY } from '../numbers.js';
 import { defineCritic, warn } from './critic.js';
-import { indexOf } from '../marks.js';
+import { indexOf, stepMost } from '../marks.js';
 import { boxDiff } from '../boxes.js';
 import { moment, span, up } from '../words.js';
 
 /** Whether anything on the screen changed between two samples (in frame px: a camera move counts). */
 function changed(a, b) {
-  const ia = indexOf(a), ib = indexOf(b), level = CHOREOGRAPHY.seen.value, most = CHOREOGRAPHY.moving.value;
+  const ia = indexOf(a), ib = indexOf(b), level = CHOREOGRAPHY.seen.value, most = stepMost(b.t - a.t);
   const differs = (x, y) => !x || !y || x.sig !== y.sig || Math.abs(x.alpha - y.alpha) >= level || boxDiff(x.box, y.box) > most;
   if (ia.byId.size !== ib.byId.size || ia.unowned.length !== ib.unowned.length) return true;
   for (const [id, m] of ia.byId) if (differs(m, ib.byId.get(id))) return true;
