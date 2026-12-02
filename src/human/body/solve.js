@@ -18,11 +18,12 @@
  *     faded to nothing as the target comes to lie straight behind the base, where leaning either way is the same and
  *     neither is chosen. (FABRIK is not used for the lean: with joint windows its answer for a place out of reach is
  *     not a continuous function of the place — a straight-down reach flipped the spine a radian between two floats.)
- *   - the arm's two angles are solved WITHOUT limits, read nearest the start pose's, and their whole turns along the
- *     move are found once when the plan is made (`turns`, by bisection to the last float); so each raw angle runs on
- *     unbroken from the start, and holding it in its window (the window's reading that holds the start pose) is a clamp
- *     of a continuous number — continuous too. A joint taken past its limit stays at that end of its window; it never
- *     flips to the other end.
+ *   - the arm's two angles are solved WITHOUT limits — a limited joint read nearest its window's middle, a free one
+ *     nearest its start pose's — and their whole turns along the move are found once when the plan is made (`turns`;
+ *     every interval where an angle moves fast is halved down to the last float, so a fast swing is never taken for a
+ *     wrap); so each raw angle runs on unbroken from the start, and holding it in its window is a clamp of a continuous
+ *     number — continuous too. A joint taken past its limit stays at that end of its window; it never flips to the
+ *     other end.
  * The one gap left is the circle itself: across the place exactly opposite a joint's window nothing can be continuous
  * in the TARGET (a circle cannot be laid on an interval without a cut); in time, the cut is never crossed by a jump.
  */
@@ -99,10 +100,19 @@ function foldSide(plan, a2, p) {
   return Math.abs(Math.abs(a2 - p) - Math.PI) <= 1e-9 ? p - plan.bendSide * Math.PI : a2;
 }
 
-/** The arm's two raw angles (no limits, read nearest the start pose's) for a pose and a target. */
+/**
+ * The arm's two raw angles (solved with no limits) for a pose and a target. A limited joint is read nearest its window's
+ * middle (the window that holds the start pose's angle), so the reading's cut lies opposite the window, deepest in what
+ * the joint cannot reach — never just past one of its ends, where a common target (a hand raised overhead) would sit on
+ * it; a free joint is read nearest its start pose's angle (two-bone IK's own rule), a fold on its bend's side.
+ */
 function armRaw(rig, plan, pose, target) {
-  const [i1, i2] = plan.chainParts, solved = twoBone(freeRigOf(rig), pose, plan.chain, target);
-  return [solved.pose.angles[i1], foldSide(plan, solved.pose.angles[i2], plan.start.angles[i2])];
+  const solved = twoBone(freeRigOf(rig), pose, plan.chain, target);
+  return plan.chainParts.map((i, k) => {
+    const a = solved.pose.angles[i], w = windowAt(rig, i, plan.start.angles[i]);
+    if (w) { const mid = (w[0] + w[1]) / 2; return a + Math.round((mid - a) / TURN) * TURN; }
+    return k === 1 ? foldSide(plan, a, plan.start.angles[i]) : a;
+  });
 }
 
 /** The pose before the arm: the start, the head's look by the hand's progress, the spine's lean. */
@@ -141,25 +151,41 @@ export function solveAt(rig, plan, target, progress, t) {
 /** The arm's raw angles at t (no turns added): what the turns are looked for in. */
 const rawAt = (rig, plan, t) => { const d = driverAt(plan.driver, t), { pose } = bodyPose(plan, [d.x, d.y], d.progress); return armRaw(rig, plan, pose, [d.x, d.y]); };
 
-/** The whole turns each raw arm angle jumps by along the move, found on a grid and placed by bisection: [{joint, at, by}]. */
+/** The most a raw angle may change between two looks before the interval is halved (ours): an eighth of a turn. A step
+ *  past it is either a fast swing (it shrinks as the interval does) or a reading's whole turn (it does not). */
+const LOOK_STEP = Math.PI / 4;
+
+/**
+ * The whole turns each raw arm angle jumps by along the move: [{joint, at, by}]. Looked for on a grid, and every interval
+ * where an angle changes by more than LOOK_STEP is halved until it changes less (a fast swing: a hand passing close to
+ * its shoulder) or is down to the last float (a reading's jump, kept when it is a whole turn) — so a swing past half a
+ * turn within one grid step is never taken for a wrap.
+ */
 function turnsOf(rig, plan) {
   if (!(plan.seconds > 0)) return [];
   const steps = Math.min(Math.ceil(plan.seconds * TURN_RATE), MOST_TURN_STEPS), out = [];
+  const look = (t0, a0, t1, a1, depth) => {
+    const big = a1.some((v, j) => Math.abs(v - a0[j]) > LOOK_STEP);
+    if (!big) return;
+    const mid = (t0 + t1) / 2;
+    if (depth >= 80 || mid <= t0 || mid >= t1) {
+      a1.forEach((v, j) => {
+        // a whole turn of the reading; any other jump at one float is the solve's own (a target on the shoulder) and is left
+        const jump = Math.round((v - a0[j]) / TURN);
+        if (!jump || Math.abs(v - a0[j] - jump * TURN) > LOOK_STEP) return;
+        if (out.length >= MOST_WHOLE_TURNS) refuse(`a ${plan.hand} hand's move turns a joint of rig "${rig.name}" round more than ${MOST_WHOLE_TURNS} times — give a target that does not circle the shoulder`);
+        out.push(Object.freeze({ joint: j, at: t1, by: -jump }));
+      });
+      return;
+    }
+    const am = rawAt(rig, plan, mid);
+    look(t0, a0, mid, am, depth + 1);
+    look(mid, am, t1, a1, depth + 1);
+  };
   let t0 = 0, a0 = rawAt(rig, plan, 0);
   for (let k = 1; k <= steps; k += 1) {
     const t1 = k === steps ? plan.seconds : (k * plan.seconds) / steps, a1 = rawAt(rig, plan, t1);
-    a1.forEach((v, j) => {
-      const jump = Math.round((v - a0[j]) / TURN);
-      if (!jump) return;
-      let lo = t0, hi = t1;
-      for (let n = 0; n < 80; n += 1) {
-        const mid = (lo + hi) / 2;
-        if (mid <= lo || mid >= hi) break;
-        if (Math.round((rawAt(rig, plan, mid)[j] - a0[j]) / TURN) === 0) lo = mid; else hi = mid;
-      }
-      if (out.length >= MOST_WHOLE_TURNS) refuse(`a ${plan.hand} hand's move turns a joint of rig "${rig.name}" round more than ${MOST_WHOLE_TURNS} times — give a target that does not circle the shoulder`);
-      out.push(Object.freeze({ joint: j, at: hi, by: -jump }));
-    });
+    look(t0, a0, t1, a1, 0);
     t0 = t1; a0 = a1;
   }
   return out;
