@@ -249,7 +249,7 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
 **R9. Motion measured** (critic `rests`).
 - Inputs: the drawn record's change per sample; the planned rests the plan lists (`rests: [{at, why}]`).
 - Numbers: no still stretch in the first 6 s; a planned rest at most 1.0 s; an unplanned rest is a finding at 0.5 s.
-- Message: `still 1.07 s at 101.2 s (a planned rest is at most 1.0 s) · fix: shorten the hold before it by 0.1 s, or
+- Message: `still 1.07 s at 101.2 s, not a planned rest (unplanned: at most 0.5 s; planned: 1.0 s) · fix: shorten the hold before it by 0.6 s, or
   start the fade sooner`.
 
 **R10. Script checks** (critics `said-again`, `one-name`; fs `storyboard` level, before any voice is spent).
