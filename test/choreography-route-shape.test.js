@@ -67,47 +67,79 @@ test('control · route-shape finds its fault rebuilt as plain data: a cable that
   const plan = { routes: [route([[100, 300], [800, 300], [700, 300], [700, 500]]), { id: 'w9', from: 'x.out', to: 'y.in', points: [[100, 700], [500, 700]], width: 3 }] };
   const drawn = film({ from: 2, to: 2.2 }, () => [mark('a→b', 'route', [100, 300, 800, 500]), plug([100, 300], { z: 1, tx: 0, ty: 0 }, 'pa', 'a→b'), plug([700, 500], { z: 1, tx: 0, ty: 0 }, 'pb', 'a→b'), mark('box-3', 'device', [740, 260, 860, 340])]);
   const r = check('route-shape', { drawn, plan });
-  // right 700, back 100, down 200: two bends (the reversal is one), 1000 px over a straight 632, 100 px folded back,
-  // and 60 px under the box each way along y = 300
+  // right 700, back 100, down 200: three bends (the reversal turns 180°, two bends as any U is, and the turn down one),
+  // 1000 px over a straight 632, 95 px run back against the heading from start to end (100 × 600 ÷ 632), and 60 px
+  // under the box each way along y = 300
   assert.deepEqual(r.findings.map((f) => f.message), [
-    'route "a→b" bends twice (at most once)',
+    'route "a→b" bends 3 times (at most once)',
     'route "a→b": detour 1.58 (at most 1.25)',
-    'route "a→b" runs back on itself for 100 px on its way from "a.out" to "b.in"',
+    'route "a→b" runs back on itself for 95 px on its way from "a.out" to "b.in"',
     'route "a→b" passes under device "box-3" for 120 px',
     'route "w9" is in the plan but drawn in no frame (no mark "w9"), so its stroke, plugs and the devices over it go unchecked']);
 });
 
-// ---- bends are counted by turning, not by corner points (ways.js · bendsOf) ----------------------------------------
+// ---- bends are counted by turning, not by corner points (ways.js · turningOf): the five things one rule must hold ---
 import fc from 'fast-check';
-import { bendsOf } from '../src/choreography/ways.js';
+import { turningOf, bendsOf, backtrack } from '../src/choreography/ways.js';
+import { CHOREOGRAPHY } from '../choreography.js';
 
-/** A 90° corner drawn as an arc of `n` stretches, radius `r`, after a lead-in and before a lead-out of 200 px, turned by `spin` and either hand. */
+const SEED = 20261202;
+const rotate = (pts, spin) => pts.map(([x, y]) => [x * Math.cos(spin) - y * Math.sin(spin), x * Math.sin(spin) + y * Math.cos(spin)]);
+/** A 90° corner drawn as an arc of `n` stretches, radius `r`, between a lead-in and a lead-out of 200 px, turned by `spin` and either hand. */
 function corner(n, r, spin, hand) {
   const pts = [[-200, 0]];
   for (let i = 0; i <= n; i += 1) { const a = (Math.PI / 2) * i / n; pts.push([r * Math.sin(a), hand * (r - r * Math.cos(a))]); }
   pts.push([r, hand * (r + 200)]);
-  return pts.map(([x, y]) => [x * Math.cos(spin) - y * Math.sin(spin), x * Math.sin(spin) + y * Math.cos(spin)]);
+  return rotate(pts, spin);
 }
 
-test('one rounded 90° bend drawn as an arc of 4 to 64 stretches is exactly one bend, whatever its radius (20–100 px), direction or hand (seeded property)', () => {
-  fc.assert(fc.property(fc.integer({ min: 4, max: 64 }), fc.integer({ min: 20, max: 100 }), fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }), fc.constantFrom(1, -1), (n, r, spin, hand) => {
-    assert.equal(bendsOf(corner(n, r, spin, hand)), 1);
-  }), { numRuns: 300, seed: 20261202 });
-  // the case the reviewer found: 4 and 8 stretches were 5 and 7 bends, 16 and 32 were none
-  assert.deepEqual([4, 8, 16, 32].map((n) => bendsOf(corner(n, 60, 0, 1))), [1, 1, 1, 1]);
+test('1 · a 1,000 px straight line whose heading jitters up to ±1° at each point (each stretch within 1° of the line), stretches of 5, 10, 30 and 41 px: no bend, no weave, no fold (seeded property)', () => {
+  fc.assert(fc.property(fc.constantFrom(5, 10, 30, 41), fc.array(fc.double({ min: -1, max: 1, noNaN: true }), { minLength: 250, maxLength: 250 }), fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }), (step, jitter, spin) => {
+    const pts = [[0, 0]];
+    for (let k = 0; pts.length * step < 1000 + step; k += 1) { const h = jitter[k % jitter.length] * Math.PI / 180; pts.push([pts.at(-1)[0] + step * Math.cos(h), pts.at(-1)[1] + step * Math.sin(h)]); }
+    const way = rotate(pts, spin), { bends, weave } = turningOf(way);
+    assert.deepEqual([bends, weave], [0, 0], `step ${step}`);
+    assert.ok(backtrack(way) <= CHOREOGRAPHY.foldMost.value, `no fold: ${backtrack(way)}`);
+  }), { numRuns: 300, seed: SEED });
+  // the reviewer's case: ±0.5° at 10 px gave 1 bend and "runs back on itself for 2.09 px"
+  const half = [[0, 0]];
+  for (let k = 0; k < 100; k += 1) half.push([half.at(-1)[0] + 10 * Math.cos((k % 2 ? 0.5 : -0.5) * Math.PI / 180), half.at(-1)[1] + 10 * Math.sin((k % 2 ? 0.5 : -0.5) * Math.PI / 180)]);
+  assert.deepEqual([bendsOf(half), turningOf(half).weave, backtrack(half)], [0, 0, 0]);
 });
 
-test('an S of two arcs is two bends; a U with 100 px between its corners is two; ten small turns are counted by their sum, one way or weaving', () => {
+test('2 · one rounded 90° bend drawn as an arc of 4 to 64 stretches is exactly one bend, at any radius from 20 to 400 px, any direction, either hand (seeded property)', () => {
+  fc.assert(fc.property(fc.integer({ min: 4, max: 64 }), fc.integer({ min: 20, max: 400 }), fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }), fc.constantFrom(1, -1), (n, r, spin, hand) => {
+    assert.deepEqual(turningOf(corner(n, r, spin, hand)), { bends: 1, weave: 0 });
+  }), { numRuns: 300, seed: SEED });
+  // the reviewer's cases: radius 300 drawn in 4 and in 8 stretches were 4 and 7 bends
+  assert.deepEqual([4, 8, 16, 32].map((n) => bendsOf(corner(n, 300, 0, 1))), [1, 1, 1, 1]);
+});
+
+test('3 · two square corners count the same whatever their spacing: a U and a Z with corners 30 or 50 px apart are each two bends (so are 1, 39, 41 and 300 px)', () => {
+  for (const gap of [1, 30, 39, 41, 50, 300]) {
+    assert.equal(bendsOf([[0, 0], [300, 0], [300, gap], [0, gap]]), 2, `U, corners ${gap} px apart`);
+    assert.equal(bendsOf([[0, 0], [300, 0], [300, gap], [600, gap]]), 2, `Z, corners ${gap} px apart`);
+  }
+});
+
+test('4 · a weave of ten alternating 7° turns is reported — 70° of turning that cancels out, a finding of its own — never 0 and silent', () => {
+  const weave = [[0, 0]];
+  for (let i = 0; i < 11; i += 1) { const h = (i % 2 ? 7 : 0) * Math.PI / 180; weave.push([weave.at(-1)[0] + 20 * Math.cos(h), weave.at(-1)[1] + 20 * Math.sin(h)]); }
+  const t = turningOf(weave);
+  assert.equal(t.bends, 0);
+  assert.ok(Math.abs(t.weave - 70) < 1e-9, `weave ${t.weave}`);
+  const r = scene([route(weave.map(([x, y]) => [x + 400, y + 300]))]);
+  assert.deepEqual(r.findings.map(said), ['route "a→b" weaves: 70° of turning that cancels out, in turns too small to be bends · fix: straighten it between its ports (a way that zig-zags reads as unsteady), or let the planner route it']);
+  // ten 7° turns all one way are a gentle curve of 70°: one bend, no weave
+  const curve = [[0, 0]];
+  for (let i = 0; i < 11; i += 1) { const h = 7 * i * Math.PI / 180; curve.push([curve.at(-1)[0] + 20 * Math.cos(h), curve.at(-1)[1] + 20 * Math.sin(h)]); }
+  assert.deepEqual(turningOf(curve), { bends: 1, weave: 0 });
+});
+
+test('5 · an S of two arcs is two bends; and a route with one rounded corner drawn in 8 stretches has no bend finding', () => {
   const s = corner(16, 60, 0, 1).slice(0, -1), end = s.at(-1);
   for (let i = 1; i <= 16; i += 1) { const a = (Math.PI / 2) * i / 16; s.push([end[0] + 60 - 60 * Math.cos(a), end[1] + 60 * Math.sin(a)]); }
   s.push([s.at(-1)[0] + 200, s.at(-1)[1]]);
-  assert.equal(bendsOf(s), 2);
-  assert.equal(bendsOf([[0, 0], [300, 0], [300, 100], [0, 100]]), 2);
-  /** Ten turns of 7°, 20 px apart: all one way (70° in all), or weaving back and forth (70° of turning in all). */
-  const turns = (weave) => { const p = [[0, 0]]; let heading = 0; for (let i = 0; i < 11; i += 1) { p.push([p.at(-1)[0] + 20 * Math.cos(heading), p.at(-1)[1] + 20 * Math.sin(heading)]); heading = weave ? (i % 2 ? 0 : 7 * Math.PI / 180) : heading + 7 * Math.PI / 180; } return p; };
-  assert.equal(bendsOf(turns(false)), 1, 'a gentle curve of 70° is a bend');
-  assert.equal(bendsOf(turns(true)), 1, 'a weave of ten 7° turns is a bend, not none');
-  assert.equal(bendsOf([[0, 0], [100, 0], [200, 5]]), 0, 'one turn of 3° is no bend');
-  // and the critic says so: a route with one rounded corner drawn in 8 stretches has no bend finding
-  assert.deepEqual(scene([route(corner(8, 60, 0, 1).map(([x, y]) => [x + 400, y + 200]))]).findings.filter((f) => f.message.includes('bends')), []);
+  assert.deepEqual(turningOf(s), { bends: 2, weave: 0 });
+  assert.deepEqual(scene([route(corner(8, 60, 0, 1).map(([x, y]) => [x + 400, y + 200]))]).findings.filter((f) => f.message.includes('bends') || f.message.includes('weaves')), []);
 });
