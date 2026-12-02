@@ -6,7 +6,8 @@ and a pose (the root's place and turn, and each part's angle) — and the maths 
 here once, pure and closed form, for both tools and for the body moves the human door will plan from intents (round 1C
 of `docs/design/2026-11-bodies.md`). Nothing here draws and nothing here reads an intent. The folder has its own door,
 `footprint-story/body`; it may reach only the shared leaves (`src/geom/`, `src/timing/`, `src/seed/`) and never
-`src/human/` — the human door will import this folder, never the reverse (test/doors.test.js).
+`src/human/` — the human door's body moves (`src/human/body/`, 0.40.0) import this folder, never the reverse
+(test/doors.test.js).
 
 | file | holds |
 |---|---|

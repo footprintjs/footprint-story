@@ -232,6 +232,26 @@ Each step reads only the keys it names and gives back the keys it names (a test 
 `models` and `critics` go in the settings as for `planMove` (`planIntents(intents, {models, critics, frame})`): code is
 never state, so each step is handed them beside it. The result is frozen plain data, the same for the same intents.
 
+## A body's moves (the limb family)
+
+**Why:** a person is many points held together; the author writes one line for a body's move and the tool decides the
+joints. An intent that names a `body` (a rig handed in as `bodies`) is a body's move: its `do` is read in `BODY_DOS`
+(`reach`, `point` → the `limb` family), the hand moves by the human laws (the `min-jerk` plan, its seconds from Fitts),
+and IK fills the joints at each t from the move's start pose (`footprint-story/body`). A body's moves run in list order,
+each from the pose the one before ended in.
+
+```js
+import { planIntents } from 'footprint-story/human';
+import { humanRig } from 'footprint-story/body';
+
+const r = planIntents([{ do: 'reach', body: 'ana', from: [400, 600], to: [700, 330] }], { bodies: [humanRig({ name: 'ana', height: 350 })] });
+r.findings[0].fix;   // "walk closer first: {do: 'walk', body: 'ana', to: [597, 600]}, or reach nearer: to: [504, 319]"
+```
+
+Models `ik-reach` and `ik-point`, critics `reach-range` and `joint-limit`, the three changes the design names (a start
+pose for `planMove`, wrapping a body through its driver, a critic's `point`) and every reading the code took:
+[body/README.md](body/README.md).
+
 ## For the next builders
 
 - A new model: an object with the interface, in `models/`, added to `models/builtIn.js` (`BUILT_IN_MODELS`, and
@@ -239,5 +259,10 @@ never state, so each step is handed them beside it. The result is frozen plain d
 - A new critic: in `critics/`, added to `critics/builtIn.js` (`BUILT_IN_CRITICS`); a model names it in `checks`.
 - Each new file goes behind the door (`human.js`) with its types (`human.d.ts`); `test/doors.test.js` refuses one that is not.
 - A list of models or critics is read once and kept beside a copy of what it held; a list changed since is read again.
+- A body's model (family `limb`, and the families of later rounds) is handed `context.body` (the read rig) and
+  `context.start` (its start pose), gives `plan.end` (the pose its move ends in: the body's next move starts there),
+  keeps its driving point move in `plan.driver` so wrappers act on it (`body/wrapBody.js`), and names the point each
+  critic reads (`{critic, point}`, resolved by `plan.points`). Its file goes in `body/`, which imports `src/body/` —
+  never the reverse.
 - A new step of the intent decider: a pure function in `intents/steps.js` with the keys it reads and writes, in `HUMAN_STEPS`;
   the chart (`src/humanflow/`) builds itself from the list, and its property test checks the two still agree.
