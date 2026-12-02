@@ -17,11 +17,11 @@ import { readRig } from '../../body/rig.js';
 import { restPose, placeParts } from '../../body/pose.js';
 import { fnv1a } from '../../seed/seeded.js';
 
-/** The `do` words a body's move may say, and the family each means. Round 1C: a reach and a point (walk, look, wave,
- *  sit, stand, jump and fall come in later rounds of docs/design/2026-11-bodies.md). */
-export const BODY_DOS = Object.freeze({ reach: 'limb', point: 'limb' });
+/** The `do` words a body's move may say, and the family each means. Round 1C: a reach and a point; round 2: a walk (look,
+ *  wave, sit, stand, jump and fall come in later rounds of docs/design/2026-11-bodies.md). */
+export const BODY_DOS = Object.freeze({ reach: 'limb', point: 'limb', walk: 'walk' });
 /** The model each body `do` uses when the intent names none: per word, since one family (`limb`) serves several. */
-export const USUAL_BODY_MODELS = Object.freeze({ reach: 'ik-reach', point: 'ik-point' });
+export const USUAL_BODY_MODELS = Object.freeze({ reach: 'ik-reach', point: 'ik-point', walk: 'footsteps' });
 /** The most bodies one list may move (§10): bounded work and record per run. */
 export const MOST_BODIES = 8;
 
@@ -56,7 +56,7 @@ export function bodyOf(intent, bodies, who) {
 
 /** The family a body's `do` means (BODY_DOS), or a refusal naming the words there are. */
 export function bodyFamilyOf(doWord, who) {
-  if (typeof doWord !== 'string' || !Object.hasOwn(BODY_DOS, doWord)) refuse(`${who} names a body, so its do is a body's move: ${Object.keys(BODY_DOS).map((d) => `'${d}'`).join(', ')} — not ${shown(doWord)} (walk, look, wave, sit, stand, jump and fall come in later rounds)`);
+  if (typeof doWord !== 'string' || !Object.hasOwn(BODY_DOS, doWord)) refuse(`${who} names a body, so its do is a body's move: ${Object.keys(BODY_DOS).map((d) => `'${d}'`).join(', ')} — not ${shown(doWord)} (look, wave, sit, stand, jump and fall come in later rounds)`);
   return BODY_DOS[doWord];
 }
 

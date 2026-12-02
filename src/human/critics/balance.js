@@ -9,6 +9,8 @@
 import { round } from '../models/options.js';
 import { supportOf, overSupport } from '../body/measures.js';
 import { fixText } from '../body/fixes.js';
+import { isWalkPlan, walkBalance } from '../body/walk.js';
+import { walkFixText } from '../body/walkFixes.js';
 
 export const BALANCE_MOST = 0;
 
@@ -18,6 +20,8 @@ export const balance = Object.freeze({
   measure(track) {
     const p = track.plan;
     if (!p.rig || !p.start) return null;
+    // a walk: the extrapolated centre at each heel strike, and standing at either end (walk.js · walkBalance)
+    if (isWalkPlan(p)) { const w = walkBalance(p.rig, p); return { value: w.value, basis: { over: w.value, at: w.at, side: w.side, walk: true } }; }
     const span = supportOf(p.rig, p.start);
     if (!span) return null;
     let value = -Infinity, at = 0, x = 0;
@@ -26,6 +30,7 @@ export const balance = Object.freeze({
   },
   finding(over, who, basis, track) {
     if (!(over > BALANCE_MOST)) return null;
+    if (basis.walk) return { level: 'warn', message: `${who}: at ${round(basis.at)} s its centre of mass is carried ${round(over, 1)} px past its ${basis.side} — the step cannot catch it`, fix: track && track.plan.rig ? walkFixText(track.plan, 'balance') : "slow it: pace: 'stroll'" };
     return { level: 'warn', message: `${who}: at ${round(basis.at)} s its centre of mass is ${round(over, 1)} px past its ${basis.side} — it would tip over`,
       fix: track && track.plan.rig ? fixText(track.plan, 'move the feet first') : 'move the feet first, or reach less' };
   },
