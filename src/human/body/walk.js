@@ -76,9 +76,9 @@ function frameOf(rig, start, steps, who) {
   const knee = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(KNEE_SOFT));
   const far = 0.6 * steps.step;   // the farthest a planted ankle lies from under the hip in double support
   if (!(far < 0.98 * knee)) refuse(`${who}: rig "${rig.name}"'s legs are too short for a step of ${round(steps.step, 1)} px — give a slower pace`);
-  const stand = ankles[0][1] - hip[1];
+  const stand = ankles[0][1] - hip[1], swingReach = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(SWING_KNEE));
   return { legs, arms: armsOf(rig, legs), lean: rig.chains.some((c) => c.name === 'spine') ? index(rig, rig.chains.find((c) => c.name === 'spine').parts[0]) : -1,
-    hipOffset: [hip[0] - start.root[0], hip[1] - start.root[1]], x0: hip[0], ankleY: ankles[0][1], stand, low: Math.min(stand, Math.sqrt(knee * knee - far * far)), knee, facing: f };
+    hipOffset: [hip[0] - start.root[0], hip[1] - start.root[1]], x0: hip[0], ankleY: ankles[0][1], stand, low: Math.min(stand, Math.sqrt(knee * knee - far * far)), knee, swingReach, facing: f };
 }
 
 /**
@@ -96,8 +96,9 @@ export function buildWalk(rig, start, spec) {
     contacts, frame: { ...fr, legs: fr.legs.map((l) => ({ foot: l.foot, chain: l.chain, parts: [...l.parts] })) }, aim: 'to', target: [...steps.to], stand: [...stand],
     points: Object.fromEntries(fr.legs.map((l, j) => [`ankle-${j}`, rig.parts[l.parts[1]].name])), basis,
     why: `${steps.footsteps.length} footsteps over ${round(steps.distance, 1)} px: a step of ${round(steps.step, 1)} px at ${round(g.perMinute, 0)} steps a minute (Froude ${round(g.froude, 2)}: ${g.pace ? `pace '${g.pace}'` : `speed ${round(g.speed, 0)} px/s`}), the stride from the leg's ${round(g.legLength, 1)} px` };
-  plan.end = walkPoseAt(rig, plan, steps.seconds).pose;
-  return plan;
+  const made = withToeOffs(rig, plan);
+  made.end = walkPoseAt(rig, made, steps.seconds).pose;
+  return made;
 }
 
 // ---- the hip ------------------------------------------------------------------------------------------------------
@@ -130,32 +131,145 @@ function hipHeight(steps, fr, t, x) {
 
 // ---- the feet -----------------------------------------------------------------------------------------------------
 
-/** Where foot j is at t: {at: [x, y] the ankle, down (1 | 0), pitch (rad, written frame)}. */
-function footAt(plan, j, t) {
-  // contacts[0] and [1] are the two feet standing, in the legs' order
-  const name = plan.contacts[j].foot, mine = plan.contacts.filter((c) => c.foot === name);
-  const ankle = (p) => [p[0], plan.frame.ankleY + (p[1] - plan.steps.from[1])];
+/** Where the hip joint is at t: [x, y]. */
+function hipAt(plan, t) {
+  const { frame: fr, steps } = plan, tt = Math.min(Math.max(t, 0), steps.seconds), { x } = hipTravel(steps, tt);
+  return [fr.x0 + fr.facing * steps.travel * x, fr.ankleY - hipHeight(steps, fr, tt, x)];
+}
+
+/** A pose with its root under the hip at `hip`, every angle the start's: what a leg is solved on (legs hang from the root,
+ *  so the arms and the lean never move them). */
+const poseAt = (plan, hip, angles = plan.start.angles) => ({ root: [hip[0] - plan.frame.hipOffset[0], hip[1] - plan.frame.hipOffset[1]], turn: plan.start.turn, angles });
+
+/** How far a relative angle lies outside its window as the body faces (0 inside), the window read nearest its middle. */
+function outside(rig, i, rel) {
+  const limit = rig.parts[i].limit;
+  if (limit === null) return 0;
+  const [lo, hi] = rig.facing === 1 ? limit : [-limit[1], -limit[0]], r = rel + Math.round(((lo + hi) / 2 - rel) / TURN) * TURN;
+  return Math.max(lo - r, r - hi, 0);
+}
+
+/** The pitches (written frame, [least, most]) a foot may take on a shin at world angle `shin`, its window as the body
+ *  faces read nearest its rest; null for a free ankle. */
+function windowOf(rig, i, shin) {
+  const limit = rig.parts[i].limit;
+  if (limit === null) return null;
+  const f = rig.facing, [lo, hi] = f === 1 ? limit : [-limit[1], -limit[0]];
+  // facing +1: pitch = shin + rel; facing −1: pitch = π − shin − rel
+  const a = f === 1 ? [shin + lo, shin + hi] : [Math.PI - shin - hi, Math.PI - shin - lo], k = Math.round(-(a[0] + a[1]) / 2 / TURN) * TURN;
+  return [a[0] + k, a[1] + k];
+}
+
+/** The most a planted foot pitches about its toe (rad, ours): about the steepest a foot leaves the floor at in gait. */
+const MOST_HEEL = Math.PI / 3;
+/** Where in its stance a heel may start to lift (shares of a step after the foot lands, tried in turn; ours: heel-off
+ *  comes about 30–40% into the cycle, Perry & Burnfield). */
+const HEEL_FROM = Object.freeze([0.6, 0.5, 0.4, 0.3]);
+/** How many times a heel rise is checked between heel-off and toe-off when the plan is made (ours). */
+const HEEL_CHECKS = 48;
+
+/** A planted foot's toe (fixed while it is down) and its ankle when the foot pitches by p about it. */
+function footArc(rig, plan, j, c) {
+  const fr = plan.frame, f = fr.facing, Lf = rig.parts[fr.legs[j].foot].length, toe = [c.place[0] + f * Lf, fr.ankleY];
+  return { toe, ankleOf: (p) => [toe[0] - f * Lf * Math.cos(p), toe[1] - Lf * Math.sin(p)] };
+}
+
+/** How far the planted foot's ankle angle lies outside its window at t with the foot pitched by p (0: inside). */
+function heelMiss(rig, plan, j, c, t, p) {
+  const fr = plan.frame, leg = fr.legs[j], solved = twoBone(rig, poseAt(plan, hipAt(plan, t)), leg.chain, footArc(rig, plan, j, c).ankleOf(p));
+  return outside(rig, leg.foot, (fr.facing === 1 ? p : Math.PI - p) - placeParts(rig, solved.pose)[leg.parts[1]].angle);
+}
+
+/** The pitch a heel rise has reached at t: none before heel-off, then sin(π/2 · u) of its toe-off pitch (rising
+ *  quickest first, as the trailing ankle runs out of room fastest just after heel-off). */
+const heelAt = (heel, t, end) => (!heel || t <= heel.from ? 0 : heel.pitch * Math.sin((Math.PI / 2) * Math.min(1, (t - heel.from) / (end - heel.from))));
+
+/**
+ * A contact's heel rise, found when the plan is made: {from (s), pitch (rad, at toe-off)}, or null when the foot stays
+ * flat. WHY a planned rise and not the least pitch at each t: the least pitch that keeps the ankle in its window is not
+ * a continuous function of time (a knee near straight turns the shin faster than the foot pitches, so the pitches that
+ * work come in two runs, and the nearer one vanishes) — so the rise is a smooth curve from heel-off to toe-off, its
+ * toe-off pitch the least from which every steeper one works, the earliest heel-off and the least pitch that keep the
+ * ankle in its window at every check. Where none does, the steepest is kept and the joint-limit critic says so.
+ */
+function heelRise(rig, plan, j, c) {
+  const end = c.down[1], T = plan.steps.stepSeconds;
+  if (!(end < plan.seconds) || !(heelMiss(rig, plan, j, c, end, 0) > 0)) return null;
+  // the least toe-off pitch from which every steeper one keeps the window (on a grid of 64, then halved to the root)
+  const grid = Array.from({ length: 65 }, (_, k) => (MOST_HEEL * k) / 64), ok = grid.map((p) => heelMiss(rig, plan, j, c, end, p) === 0);
+  let k = 64;
+  while (k > 0 && ok[k - 1]) k -= 1;
+  if (!ok[64]) k = 64;
+  let pOff = grid[k];
+  if (k > 0 && ok[k]) { let lo = grid[k - 1], hi = grid[k]; for (let n = 0; n < 40; n += 1) { const mid = (lo + hi) / 2; if (heelMiss(rig, plan, j, c, end, mid) > 0) lo = mid; else hi = mid; } pOff = hi; }
+  let best = null;
+  for (const share of HEEL_FROM) {
+    const from = Math.max(c.down[0], c.down[0] + share * T);
+    for (let m = 0; m <= 10; m += 1) {
+      const heel = { from, pitch: Math.min(MOST_HEEL, pOff * (1 + 0.05 * m)) };
+      let fine = true;
+      for (let i = 1; i <= HEEL_CHECKS && fine; i += 1) { const t = from + ((end - from) * i) / HEEL_CHECKS; fine = heelMiss(rig, plan, j, c, t, heelAt(heel, t, end)) === 0; }
+      best = heel;
+      if (fine) return Object.freeze(heel);
+    }
+  }
+  return Object.freeze(best);
+}
+
+/** A planted foot at t: flat on its footstep, or pitched about its toe once its heel rises. {at (the ankle), pitch, toe}. */
+function plantedFoot(rig, plan, j, c, t) {
+  const arc = footArc(rig, plan, j, c), p = heelAt(c.heel, t, c.down[1]);
+  return { at: arc.ankleOf(p), pitch: p, toe: arc.toe };
+}
+
+/** The knee's least bend through mid-swing (rad, ours, about the 60° Perry & Burnfield measure at its peak): the swing
+ *  leg folds, so its foot clears the floor and its ankle stays where the path puts it. */
+export const SWING_KNEE = 1;
+
+/**
+ * Where foot j is at t: {at: [x, y] the ankle, down (1 | 0), pitch (rad, written frame)}. A swinging foot goes from where
+ * it left the floor (its toe-off ankle and pitch, `off`, found when the plan is made) to its next footstep: minimum jerk
+ * along, lifted 16u²(1 − u)² by FOOT_LIFT; the path is kept within the leg's reach — no further from the hip than the
+ * distances it starts and ends at, and through mid-swing no further than the leg with its knee bent SWING_KNEE — so the
+ * leg never locks straight and the ankle follows its path exactly. The toe pitches down and back (TOE_PITCH) as far as
+ * the ankle's window holds it, and never below the floor.
+ */
+function footAt(rig, plan, j, t, hip) {
+  const fr = plan.frame, name = plan.contacts[j].foot, mine = plan.contacts.filter((c) => c.foot === name);
   for (let i = 0; i < mine.length; i += 1) {
     const c = mine[i];
     if (t <= c.down[1] || i === mine.length - 1) {
-      if (t >= c.down[0] || i === 0) return { at: ankle(c.place), down: t >= c.down[0] && t <= c.down[1] ? 1 : 0, pitch: 0 };
-      // swinging from the contact before to this one
+      if (t >= c.down[0] || i === 0) return { ...plantedFoot(rig, plan, j, c, t), down: t >= c.down[0] && t <= c.down[1] ? 1 : 0 };
       const b = mine[i - 1], u = (t - b.down[1]) / (c.down[0] - b.down[1]), m = minJerk(u);
-      const from = ankle(b.place), to = ankle(c.place), lift = FOOT_LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
-      const pitch = TOE_PITCH * (u < 0.5 ? minJerk(2 * u) : minJerk(2 - 2 * u));
-      return { at: [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m - lift], down: 0, pitch };
+      const from = b.off.ankle, to = [c.place[0], fr.ankleY], lift = FOOT_LIFT * plan.basis.legLength * 16 * u * u * (1 - u) * (1 - u);
+      let at = [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m - lift];
+      const h0 = hipAt(plan, b.down[1]), h1 = hipAt(plan, c.down[0]), d0 = Math.hypot(from[0] - h0[0], from[1] - h0[1]), d1 = Math.hypot(to[0] - h1[0], to[1] - h1[1]);
+      const w = Math.sin(Math.PI * u) ** 2, along = d0 + (d1 - d0) * u, most = along * (1 - w) + Math.min(along, fr.swingReach) * w;
+      const dx = at[0] - hip[0], dy = at[1] - hip[1], dist = Math.hypot(dx, dy);
+      if (dist > most) at = [hip[0] + (dx * most) / dist, hip[1] + (dy * most) / dist];
+      const Lf = rig.parts[fr.legs[j].foot].length, planned = b.off.pitch * (1 - m) + TOE_PITCH * (u < 0.5 ? minJerk(2 * u) : minJerk(2 - 2 * u));
+      return { at, down: 0, pitch: planned, lowest: Math.asin(Math.min(1, Math.max(-1, (plan.steps.from[1] - at[1]) / Lf))) };
     }
   }
   /* c8 ignore next 2 */
   throw new Error('human: a foot with no contact (a bug: report it)');
 }
 
+/** Each contact's heel rise and toe-off — the ankle and the pitch its foot leaves the floor with — found when the plan is made. */
+function withToeOffs(rig, plan) {
+  const contacts = plan.contacts.map((c) => {
+    if (!(c.down[1] < plan.seconds)) return c;
+    const j = plan.frame.legs.findIndex((_, i) => plan.contacts[i].foot === c.foot), heel = heelRise(rig, plan, j, c), q = plantedFoot(rig, plan, j, { ...c, heel }, c.down[1]);
+    return Object.freeze({ ...c, ...(heel ? { heel } : {}), off: Object.freeze({ ankle: Object.freeze(q.at), pitch: q.pitch }) });
+  });
+  return { ...plan, contacts: Object.freeze(contacts) };
+}
+
 /** The pose at t from the plan and its rig, and what the solve reports. Pure. */
 export function walkPoseAt(rig, plan, t) {
-  const { frame: fr, steps, start } = plan, f = fr.facing, d = f * steps.travel, tt = Math.min(Math.max(t, 0), steps.seconds);
-  const { x, v } = hipTravel(steps, tt), h = hipHeight(steps, fr, tt, x);
-  const hip = [fr.x0 + d * x, fr.ankleY - h];
-  const feet = fr.legs.map((_, j) => footAt(plan, j, tt));
+  const { frame: fr, steps, start } = plan, f = fr.facing, tt = Math.min(Math.max(t, 0), steps.seconds);
+  const { v } = hipTravel(steps, tt), hip = hipAt(plan, tt);
+  const feet = fr.legs.map((_, j) => footAt(rig, plan, j, tt, hip));
   const angles = [...start.angles];
   if (fr.lean >= 0) angles[fr.lean] += f * steps.travel * WALK_LEAN * Math.min(1, v / (steps.step / steps.stepSeconds));
   fr.arms.forEach((part, j) => {
@@ -164,27 +278,28 @@ export function walkPoseAt(rig, plan, t) {
     const phi = Math.min(1, Math.max(-1, (f * (feet[j].at[0] - hip[0])) / (0.3 * plan.basis.stride)));
     angles[part] += f * ARM_SWING * phi;
   });
-  let pose = { root: [hip[0] - fr.hipOffset[0], hip[1] - fr.hipOffset[1]], turn: start.turn, angles };
-  let slip = 0;
+  let pose = poseAt(plan, hip, angles), slip = 0;
   fr.legs.forEach((leg, j) => {
     const solved = twoBone(rig, pose, leg.chain, feet[j].at);
-    if (feet[j].down) slip = Math.max(slip, solved.miss);
+    slip = Math.max(slip, solved.miss);
     pose = solved.pose;
   });
-  if (slip > PLANTED_MOST) refuse(`a walk of rig "${rig.name}" would plant an ankle ${slip} px off its footstep at ${t} s — the hip was planned out of the leg's reach (a bug: report it)`);
-  // each foot flat while down (pitched in the swing), as a relative angle read nearest its window's middle
+  if (slip > PLANTED_MOST) refuse(`a walk of rig "${rig.name}" would put an ankle ${slip} px off its path at ${t} s — the hip was planned out of the leg's reach (a bug: report it)`);
+  // each foot flat while down (or pitched about its toe at push-off; pitched in the swing), as a relative angle read
+  // nearest its window's middle
   const placed = placeParts(rig, pose), feetAngles = [...pose.angles];
   fr.legs.forEach((leg, j) => {
-    const world = f === 1 ? feet[j].pitch : Math.PI - feet[j].pitch, rel = world - placed[leg.parts[1]].angle;
+    // a swinging foot: its planned pitch held where its ankle's window lets it, then never toe-lower than it stood
+    const shin = placed[leg.parts[1]].angle, w = windowOf(rig, leg.foot, shin);
+    const pitch = feet[j].lowest === undefined ? feet[j].pitch : Math.min(w ? Math.min(Math.max(feet[j].pitch, w[0]), w[1]) : feet[j].pitch, feet[j].lowest);
+    const world = f === 1 ? pitch : Math.PI - pitch, rel = world - shin;
     feetAngles[leg.foot] = rel + Math.round((start.angles[leg.foot] - rel) / TURN) * TURN;
   });
   const held = clampPose(rig, { root: pose.root, turn: pose.turn, angles: feetAngles });
   let clamp = 0, clampPart = -1, worstBy = 0;
   for (const m of held.moved) clamp = Math.max(clamp, m.by);
   for (const c of held.clamped) if (Math.abs(c.by) > worstBy) { worstBy = Math.abs(c.by); clampPart = index(rig, c.part); }
-  // a foot held by its ankle's window is reported apart (`heel`): the ankle holds, and a heel lifting at push-off is a gait
-  const feetOnly = held.clamped.every((c) => fr.legs.some((l) => rig.parts[l.foot].name === c.part));
-  return { pose: held.pose, clamp, bound: held.clamped.length && !feetOnly ? 1 : 0, clampPart: feetOnly ? -1 : clampPart, heel: feetOnly ? worstBy : 0, down: feet.map((q) => q.down) };
+  return { pose: held.pose, clamp, bound: held.clamped.length ? 1 : 0, clampPart, down: feet.map((q) => q.down) };
 }
 
 /** The body at t, from its plan (its rig resolved) alone. Pure. */
