@@ -39,7 +39,7 @@ function drawnChecks(frames, route) {
   const out = [];
   if (!drawnAt.length) return [{ who: route.id, value: 0, basis: { check: 'drawn' } }];
   // stroke: at the least zoom it is drawn at
-  const [low] = [...drawnAt].sort(([a], [b]) => a.view.z - b.view.z || a.t - b.t);
+  const [[low]] = [...drawnAt].sort(([a], [b]) => a.view.z - b.view.z || a.t - b.t);
   out.push({ who: route.id, value: route.width * low.view.z * CHOREOGRAPHY.at1080.value, basis: { check: 'stroke', width: route.width, zoom: low.view.z, at: low.t } });
   // under: a device drawn after it, the frame where it runs inside most
   const under = new Map();

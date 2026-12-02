@@ -4,7 +4,7 @@ import { checkChoreography } from '../choreography.js';
 
 export const HOME = Object.freeze({ z: 1, tx: 0, ty: 0 });
 /** A named mark: alpha 1, a path, its sig its name's (so it changes only when a test changes it). */
-export const mark = (id, role, box, extra = {}) => ({ id, owner: null, role, box, alpha: 1, kind: 'path', sig: `${id}-sig`, ...extra });
+export const mark = (id, role, box, extra = {}) => ({ id, owner: null, role, box, alpha: 1, kind: 'path', sig: `${id.replace(/[^\x21-\x7e]/g, '_')}-sig`, ...extra });
 /** A mark drawn outside any mark. */
 export const unowned = (box, extra = {}) => ({ id: null, owner: null, role: null, box, alpha: 1, kind: 'path', sig: 'loose-sig', ...extra });
 /** Frames from `from` to `to` seconds at `rate` a second (whole frame numbers, so 10.0 and 11.0 fall on frames), each frame's marks from `at(t)`. */
