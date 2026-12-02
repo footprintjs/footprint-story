@@ -50,6 +50,10 @@ const GEOM = 'src/geom/';
  *  bodies, parts and chains, so the two can never disagree on a name. */
 const NAME_RULE = 'src/names/name.js';
 const GEOM_DOORS = ['geometry.js', 'shot.js', 'human.js', 'humanflow.js'];
+/** The body maths (footprint-story/body's folder). Since 0.40.0 the human door's body moves (src/human/body/) solve on it,
+ *  so the human and humanflow doors reach it — never the reverse: the body door never loads src/human. */
+const BODY = 'src/body/';
+const BODY_DOORS = ['body.js', 'human.js', 'humanflow.js'];
 
 test('the pure door, the motion door, the storyboard door, the shot door, the isometric door, the layout door, the geometry door and the body door reach no Node module and no package: they run in a browser', () => {
   for (const [file, specs] of [...reach('index.js'), ...reach('motion.js'), ...reach('storyboard.js'), ...reach('shot.js'), ...reach('isometric.js'), ...reach('layout.js'), ...reach('geometry.js'), ...reach('body.js')]) {
@@ -134,7 +138,7 @@ test('the shared seed rule is one leaf: it imports nothing, both the isometric a
 test('the human door is pure — no Node module, no package — and loads only src/human; no other door reaches src/human, and every file there is behind it', () => {
   const human = reach('human.js'), others = [...reach('index.js'), ...reach('voice.js'), ...reach('motion.js'), ...reach('storyboard.js'), ...reach('shot.js'), ...reach('isometric.js'), ...reach('layout.js'), ...reach('record.js'), ...reach('mapflow.js'), ...reach('geometry.js')];
   for (const [file, specs] of human) {
-    assert.ok(relative(file) === 'human.js' || relative(file).startsWith('src/human/') || [SEED, SPRING, MIN_JERK, NAME_RULE].includes(relative(file)) || relative(file).startsWith(GEOM), `${relative(file)}: the human door reaches its own folder, the shared seed rule, the motion spring, the minimum-jerk law, the name rule and the geometry leaf only (a page that moves a hand never loads the isometric maths)`);
+    assert.ok(relative(file) === 'human.js' || relative(file).startsWith('src/human/') || [SEED, SPRING, MIN_JERK, NAME_RULE].includes(relative(file)) || relative(file).startsWith(GEOM) || relative(file).startsWith(BODY), `${relative(file)}: the human door reaches its own folder, the shared seed rule, the motion spring, the minimum-jerk law, the name rule, the geometry leaf and the body maths only (a page that moves a hand never loads the isometric maths)`);
     for (const s of specs) {
       assert.ok(!NODE.has(s) && !s.startsWith('node:'), `${relative(file)} imports ${s}: the human door must run in a browser`);
       assert.ok(s.startsWith('.'), `${relative(file)} imports the package ${s}: footprint-story/human has no dependencies`);
@@ -186,13 +190,13 @@ test('the humanflow door reaches footprintjs alone, its own folder, and what the
     const f = relative(file);
     assert.ok(f === 'humanflow.js' || f.startsWith('src/humanflow/') || steps.has(f), `${f}: the humanflow door reaches its own folder and the decider's steps`);
   }
-  assert.ok(steps.has('src/human/intents/read.js') && [...steps].every((f) => f.startsWith('src/human/') || f === SEED || f === SPRING || f === MIN_JERK || f === NAME_RULE || f.startsWith(GEOM)), 'the steps reach the human folder only (and the shared seed rule, the motion spring, the minimum-jerk law, the name rule and the geometry leaf)');
+  assert.ok(steps.has('src/human/intents/read.js') && [...steps].every((f) => f.startsWith('src/human/') || f === SEED || f === SPRING || f === MIN_JERK || f === NAME_RULE || f.startsWith(GEOM) || f.startsWith(BODY)), 'the steps reach the human folder only (and the shared seed rule, the motion spring, the minimum-jerk law, the name rule, the geometry leaf and the body maths)');
   for (const f of readdirSync(path.join(root, 'src', 'humanflow')).filter((x) => x.endsWith('.js'))) assert.ok(flow.has(path.join(root, 'src', 'humanflow', f)), `src/humanflow/${f} is behind no door`);
 });
 
 /** What the body door may reach besides its own folder (docs/design/2026-11-bodies.md §11, decision 2): the shared
- *  leaves only — the geometry, the minimum-jerk law, the seed rule. Never src/human: the human door's body moves will
- *  import src/body (round 1C), never the reverse, so a page that poses a body never loads the human models. */
+ *  leaves only — the geometry, the minimum-jerk law, the seed rule. Never src/human: the human door's body moves import
+ *  src/body (round 1C, 0.40.0), never the reverse, so a page that poses a body never loads the human models. */
 const BODY_MAY = (f) => f === 'body.js' || f.startsWith('src/body/') || f.startsWith(GEOM) || f.startsWith('src/timing/') || f.startsWith('src/seed/') || f === NAME_RULE;
 
 test('the body door is pure — no Node module, no package — and reaches src/body and the shared leaves only, never src/human; no other door reaches src/body, and every file there is behind it', () => {
@@ -205,8 +209,11 @@ test('the body door is pure — no Node module, no package — and reaches src/b
       assert.ok(s.startsWith('.'), `${relative(file)} imports the package ${s}: footprint-story/body has no dependencies`);
     }
   }
-  const others = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js'];
-  for (const door of others) for (const [file] of reach(door)) assert.ok(!relative(file).startsWith('src/body/'), `${relative(file)} (behind ${door}): src/body loads only through its own door until the human door's body moves (round 1C)`);
+  const others = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'geometry.js'];
+  for (const door of others) for (const [file] of reach(door)) assert.ok(!relative(file).startsWith(BODY), `${relative(file)} (behind ${door}): src/body loads only through its own door and the doors whose body moves solve on it (${BODY_DOORS.join(', ')})`);
+  // the human door's body moves reach the body maths — and the body door reaches none of them back
+  for (const door of ['human.js', 'humanflow.js']) assert.ok([...reach(door).keys()].map(relative).some((f) => f.startsWith(BODY)), `${door} reaches src/body: its body moves solve on it`);
+  for (const f of filesUnder('src/body')) for (const s of specifiers(path.join(root, f))) assert.ok(!path.resolve(path.dirname(path.join(root, f)), s).startsWith(path.join(root, 'src', 'human')), `${f} imports ${s}: src/body never imports src/human`);
   for (const f of filesUnder('src/body')) assert.ok(body.has(path.join(root, f)), `${f} is behind no door`);
   assert.ok(filesUnder('src/body').length >= 5);
 });

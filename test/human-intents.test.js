@@ -133,8 +133,8 @@ test('refusals name the entry and the fix, before anything is planned', () => {
   refused([{ ...HAND, wrap: [{ wrapper: 'hold' }] }], undefined, /intents\[0\] \("hand"\): hold's at is a number/);
   refused([{ ...HAND, wrap: [{ wrapper: 'anticipate', speed: 2 }] }], undefined, /anticipate's options takes share, by — not "speed"/);
   refused([{ ...HAND, from: [0] }], undefined, /intents\[0\] \("hand"\)'s from is a point \[x, y\]/);
-  refused([HAND], 'fast', /planIntents's settings are \{models, critics, frame\}, or none — not "fast"/);
-  refused([HAND], { rate: 30 }, /planIntents's settings are models, critics, frame — not "rate"/);
+  refused([HAND], 'fast', /planIntents's settings are \{models, critics, frame, bodies\}, or none — not "fast"/);
+  refused([HAND], { rate: 30 }, /planIntents's settings are models, critics, frame, bodies — not "rate"/);
   refused([HAND], { frame: [0] }, /planIntents' frame \(its width and height\) is a point/);
   refused([HAND], { models: 'chalk' }, /models are a list of at most 64/);
   let ran = 0;

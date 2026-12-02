@@ -51,7 +51,7 @@ function armOf(rig, start, intent, who) {
 }
 
 /** The head's turn toward a point, as a pose's relative angle held in the head's window: {part, from, to, held}, or null for a rig with no part named `head`. */
-function lookAt(rig, start, placed, toward) {
+function gazeTurn(rig, start, placed, toward) {
   const i = rig.parts.findIndex((p) => p.name === 'head');
   if (i < 0 || rig.parts[i].parent === null) return null;
   const f = rig.facing, at = placed[i].start, gaze = Math.atan2(toward[1] - at[1], f * (toward[0] - at[0]));
@@ -116,7 +116,7 @@ export const ikPointModel = Object.freeze({
     const dir = d > 1e-9 * arm.reach ? [(toward[0] - sx) / d, (toward[1] - sy) / d] : [context.body.facing, 0];
     const target = Object.freeze([sx + dir[0] * POINT_REACH * arm.reach, sy + dir[1] * POINT_REACH * arm.reach]);
     if (!(Math.abs(target[0]) <= FAR && Math.abs(target[1]) <= FAR)) refuse(`${who}: the hand would point past ±${FAR} px — stand the body nearer the frame`);
-    const look = lookAt(context.body, context.start, arm.placed, toward);
+    const look = gazeTurn(context.body, context.start, arm.placed, toward);
     return plan(intent, { ...context, arm }, { aim: 'toward', target, toward, look, extraKeys: [] });
   },
   sample: sampleLimb,

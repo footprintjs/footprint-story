@@ -185,14 +185,14 @@ test('the chart runs on its own with the input {humanIntents, humanFrame}; a ref
   }
   await assert.rejects(new FlowChartExecutor(humanFlow()).run(), /planIntents takes a list of intents/);
   await assert.rejects(runHumanFlow([HAND], { models: 'chalk' }), /models are a list of at most 64/);
-  assert.throws(() => humanFlow({ frame: [1, 1] }), /humanFlow takes models and critics; the frame is the run's input/);
-  assert.throws(() => humanFlow('x'), /humanFlow's settings are \{models, critics, frame\}, or none/);
+  assert.throws(() => humanFlow({ frame: [1, 1] }), /humanFlow takes models, critics and bodies; the frame is the run's input/);
+  assert.throws(() => humanFlow('x'), /humanFlow's settings are \{models, critics, frame, bodies\}, or none/);
 });
 
 test('runHumanFlow\'s options are checked, each read by its own stored field', async () => {
-  await assert.rejects(runHumanFlow([HAND], 'fast'), /runHumanFlow's options are \{models, critics, frame, sink, recorders\}, or none — not string/);
+  await assert.rejects(runHumanFlow([HAND], 'fast'), /runHumanFlow's options are \{models, critics, bodies, frame, sink, recorders\}, or none — not string/);
   await assert.rejects(runHumanFlow([HAND], [1]), /or none — not a list/);
-  await assert.rejects(runHumanFlow([HAND], { speed: 1 }), /runHumanFlow's options are models, critics, frame, sink, recorders — not "speed"/);
+  await assert.rejects(runHumanFlow([HAND], { speed: 1 }), /runHumanFlow's options are models, critics, bodies, frame, sink, recorders — not "speed"/);
   await assert.rejects(runHumanFlow([HAND], { recorders: {} }), /runHumanFlow's recorders are a list of combined recorders/);
   let ran = 0;
   await assert.rejects(runHumanFlow([HAND], { get sink() { ran += 1; return undefined; } }), /runHumanFlow's sink is read as a stored value, and this one is a getter/);
