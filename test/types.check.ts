@@ -459,3 +459,17 @@ import { fabrik } from 'footprint-story/body';
 import type { FabrikResult } from 'footprint-story/body';
 const bodySpine: FabrikResult = fabrik({ points: [[0, 0], [3, 0], [7, 0]], target: [0, 5], limits: [[-0.5, 0.5], null] });
 export const bodySpineBy: 'passes' | 'finish' | 'straight' | 'fold' = bodySpine.by;
+
+// round 2: a body walks — planSteps on the body door; the walk model, the corrective step and their keys on the human door
+import { planSteps, gaitOf, PACE_FROUDE, WALK_RUN_FROUDE, STANCE_SHARE, DOUBLE_SHARE, MOST_STEPS } from 'footprint-story/body';
+import type { StepsPlan, Gait, Footstep } from 'footprint-story/body';
+import { KNEE_SOFT, FOOT_LIFT, ARM_SWING, WALK_LEAN, TOE_PITCH, STRATEGY_RULES, BACK_PACE, FOOT_SLIDE_MOST } from 'footprint-story/human';
+import type { WalkPlan, WalkSample, HumanStrategy, StepFirstPlan, WalkContact } from 'footprint-story/human';
+const walkSteps: StepsPlan = planSteps(bodyAna, [[400, 600], [-100, 600]], { pace: 'brisk' });
+const walkGait: Gait = gaitOf(bodyArm.feet.length ? bodyArm : bodyAna, { speed: 200 });
+const walkFoot: Footstep = walkSteps.footsteps[0];
+const walked: HumanIntentsResult = planIntents([{ do: 'walk', body: 'ana', from: [400, 600], to: [900, 600], pace: 'stroll' }, { do: 'reach', body: 'ana', to: [970, 380] }], { bodies: [ana] });
+const walkPlan = walked.moves[0].plan as WalkPlan, walkSample = sampleMove(walked.moves[0], 0.3, { bodies: [ana] }) as WalkSample, walkContact: WalkContact = walkPlan.contacts[0];
+const strategy: HumanStrategy | undefined = walked.moves[1].strategy, stepped = walked.moves[1].plan as LimbPlan | StepFirstPlan;
+export const walking: unknown[] = [walkSteps.seconds, walkGait.perMinute, walkFoot.down[1], walkPlan.steps.travel, walkSample.down[0], walkContact.place[0], strategy?.strategy, stepped.seconds,
+  walked['contacts-0'].footsteps, walked['strategy-1'].rule, PACE_FROUDE.brisk + WALK_RUN_FROUDE + STANCE_SHARE + DOUBLE_SHARE + MOST_STEPS, KNEE_SOFT + FOOT_LIFT + ARM_SWING + WALK_LEAN + TOE_PITCH + FOOT_SLIDE_MOST, STRATEGY_RULES[0].then, BACK_PACE];

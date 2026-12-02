@@ -146,8 +146,8 @@ function footAt(plan, j, t) {
       return { at: [from[0] + (to[0] - from[0]) * m, from[1] + (to[1] - from[1]) * m - lift], down: 0, pitch };
     }
   }
-  /* c8 ignore next */
-  return { at: ankle(mine[mine.length - 1].place), down: 1, pitch: 0 };
+  /* c8 ignore next 2 */
+  throw new Error('human: a foot with no contact (a bug: report it)');
 }
 
 /** The pose at t from the plan and its rig, and what the solve reports. Pure. */

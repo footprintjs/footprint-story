@@ -95,5 +95,29 @@ export function mirrorPose(rig: RigInput | Rig, pose: Pose): Pose;
 /** A two-bone chain's two angles solved so its point reaches `target`, then the pose clamped. */
 export function twoBone(rig: RigInput | Rig, pose: Pose, chain: string, target: Point): TwoBoneResult;
 
+/** A walk's gait: a pace word (the Froude number: stroll 0.1, walk 0.2, brisk 0.35) or a speed (px a second), not both;
+ *  `back` steps backward, the body still facing its way. */
+export interface GaitInput { readonly pace?: 'stroll' | 'walk' | 'brisk'; readonly speed?: number; readonly back?: boolean }
+/** The gait numbers from the leg (design §4): L the hip height, v = √(Fr g L), λ = 2.3 L Fr^0.3, step λ/2, cadence v / step. */
+export interface Gait { readonly pace: 'stroll' | 'walk' | 'brisk' | null; readonly legLength: number; readonly froude: number; readonly speed: number; readonly stride: number; readonly step: number; readonly cadence: number; readonly perMinute: number; readonly stepSeconds: number }
+/** A foot down: the foot's name, the floor point under its ankle, and when it is down (s). */
+export interface Footstep { readonly foot: string; readonly place: Point; readonly down: readonly [number, number] }
+/** The footsteps from a path: the standing contacts, n + 1 footsteps (the last two on the path's end), the gait. */
+export interface StepsPlan {
+  readonly gait: Gait; readonly facing: 1 | -1; readonly travel: 1 | -1; readonly floor: number; readonly from: Point; readonly to: Point; readonly distance: number;
+  readonly steps: number; readonly step: number; readonly stepSeconds: number; readonly seconds: number; readonly lead: string;
+  readonly standing: readonly Footstep[]; readonly footsteps: readonly Footstep[];
+}
+/** The pace words' Froude numbers, the walk–run change (0.5), a cycle's stance share (0.6), each double support's share of the cycle (0.1), the most footsteps a walk (512). */
+export declare const PACE_FROUDE: Readonly<{ stroll: 0.1; walk: 0.2; brisk: 0.35 }>;
+export declare const WALK_RUN_FROUDE: 0.5;
+export declare const STANCE_SHARE: 0.6;
+export declare const DOUBLE_SHARE: 0.1;
+export declare const MOST_STEPS: 512;
+/** The gait numbers from a rig's leg (two feet, each under a two-bone leg). */
+export function gaitOf(rig: RigInput | Rig, gait?: GaitInput): Gait;
+/** The footsteps from a path along the floor: its first point where the body stands, then the places it walks through. */
+export function planSteps(rig: RigInput | Rig, path: readonly Point[], gait?: GaitInput): StepsPlan;
+
 // FABRIK: a chain of 2 to 16 parts reaching for a point (src/body/fabrik.d.ts)
 export * from './src/body/fabrik.js';
