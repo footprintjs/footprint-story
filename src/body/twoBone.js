@@ -17,8 +17,11 @@
  * previous answer. Degenerate targets are named rules with an epsilon, never a test for exact zero:
  *   - a target within NEAR × (l1 + l2) of the chain's root has no direction: the first part keeps its world angle in
  *     the pose handed in, and the chain folds as close as it can;
- *   - a target within NEAR × (l1 + l2) of full reach is straight.
- * NEAR is half of the guarantee (1e-9 × (l1 + l2)), so even a target at the edge of either rule is met within it.
+ *   - a target at or past full reach is straight. Just inside it the triangle's own angles are taken (Kahan's form keeps
+ *     their digits there), and they go to 0 at full reach, so the bend never snaps: a band "within NEAR of full reach is
+ *     straight" (0.39.0) made the elbow jump by about √(NEAR) rad (6e-5 for an arm) between two adjacent targets, which a
+ *     move sampled in time showed as a step (0.40.0).
+ * NEAR is half of the guarantee (1e-9 × (l1 + l2)), so even a target at the edge of the root's rule is met within it.
  * The answer ends in the one clamp (limits.js · clampPose); what it clamped is reported, and `miss` is measured after it.
  */
 import { readPoint, refuse, shown } from './read.js';
@@ -96,7 +99,7 @@ export function twoBone(rig, pose, chain, target) {
     upper = placed[i1].angle; bend = Math.PI; folded = d < short;
   } else {
     const towards = Math.atan2(dy, dx);
-    if (full - d <= NEAR * full) { upper = towards; bend = 0; stretched = d > full; }
+    if (d >= full) { upper = towards; bend = 0; stretched = d > full; }
     else if (d <= short) { upper = towards + (l1 > l2 ? 0 : s * Math.PI); bend = Math.PI; folded = d < short; }
     else { const a = twoBoneAngles(l1, l2, d); upper = towards + s * a.root; bend = a.bend; }
   }

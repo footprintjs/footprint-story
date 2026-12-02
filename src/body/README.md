@@ -76,8 +76,10 @@ limb almost straight keeps every digit of how far it bends (pinned against an ex
 - **Pure.** The answer depends only on the pose handed in — a move's start pose, which its plan holds — never on the
   last answer, so a move sampled at any rate gives the same pose at the same time.
 - **Degenerate targets are rules, never a division by zero:** a target within 0.5e-9 × (l1 + l2) of the chain's root
-  has no direction, so the first part keeps its angle from the pose handed in; one within that of full reach is
-  straight. (Half the guarantee, so a target on the edge of either rule is still met within it.) A joint with no limit
+  has no direction, so the first part keeps its angle from the pose handed in; one at or past full reach is straight,
+  and just inside it the triangle's own angles go to 0, so the bend never snaps (0.40.0: a band "within 0.5e-9 of full
+  reach is straight" made the elbow jump by about √(0.5e-9) rad between two adjacent targets). (Half the guarantee, so a
+  target on the edge of the root's rule is still met within it.) A joint with no limit
   takes the reading of its new angle nearest its angle in the pose handed in.
 
 ## The rig, as data
@@ -169,7 +171,7 @@ Where `docs/design/2026-11-bodies.md` left a choice open, the code takes the saf
 - **The root's entry in `angles` is 0**, and `turn` is the root's world angle: one number for one meaning. A pose with
   anything else there is refused.
 - **A chain may not start at the root:** the root has no joint, and its turn moves the whole body.
-- **The degenerate bands are 0.5e-9 × (l1 + l2)** (no direction at the root; straight at full reach): half the 1e-9
+- **The degenerate band is 0.5e-9 × (l1 + l2)** (no direction at the root; straight only at or past full reach, since 0.40.0): half the 1e-9
   guarantee, so a target on the edge of either band is still met within it.
 - **Elbows bend with `limit: [-2.6, 0]`:** with y down and the body facing +x, a forearm that comes forward turns
   anticlockwise (negative); a knee bends the other way, `[0, 2.5]`.

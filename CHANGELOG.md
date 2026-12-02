@@ -46,6 +46,9 @@
   of every thing's family and one reach, digested against 0.39.0 (test/human-bytes.test.js). Refusal words that list
   the settings and families name `bodies`, `start` and `limb` now; a critic's `finding` is handed the track as a fourth
   argument.
+- **`footprint-story/body` · `twoBone`: straight only at or past full reach.** Just inside it the triangle's own angles
+  are taken, and they go to 0 there, so the bend never snaps; the 0.39.0 band "within 0.5e-9 × (l1 + l2) of full reach is
+  straight" made the elbow jump about 6e-5 rad between two adjacent targets, which a body's move showed as a step.
 - **Doors.** The human and humanflow doors reach `src/body/`; the body door still never loads `src/human/`
   (test/doors.test.js pins both ways).
 - New on `footprint-story/human`: `BODY_DOS`, `USUAL_BODY_MODELS`, `MOST_BODIES`, `HANDS`, `POINT_REACH`, `LEAN_FROM`,

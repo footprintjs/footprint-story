@@ -347,3 +347,14 @@ test('humanRig, poses, windows and targets refuse what they cannot hold', () => 
   const ana = humanRig({ name: 'ana', height: 350 });
   refused(() => twoBone(ana, restPose(ana), 'spine', [0, 0]), /"spine" is a fabrik chain: use its own solver/);
 });
+
+test('two-bone near full reach never snaps: the bend goes to 0 with the triangle, so adjacent targets give adjacent elbows (0.40.0)', () => {
+  const r = arm(65.1, 51.1), full = 116.2;
+  let last = null;
+  for (let k = 40; k >= 0; k -= 1) {
+    const d = full * (1 - k * 1e-11), bend = Math.abs(twoBone(r, at(r), 'reach', [d, 0]).pose.angles[2]);
+    if (last !== null) assert.ok(bend <= last + 1e-15 && last - bend < 2e-6, `bend ${bend} after ${last} at ${k}e-11`);
+    last = bend;
+  }
+  assert.equal(last, 0, 'straight at full reach');
+});
