@@ -102,7 +102,7 @@ export function grid(cell, room, tick) {
     }
   };
   return {
-    add(a, b, item) { for (const k of cellsOf(a, b)) (cells.get(k) ?? cells.set(k, []).get(k)).push({ a, b, item }); },
+    add(a, b, item) { const e = { a, b, item }; for (const k of cellsOf(a, b)) (cells.get(k) ?? cells.set(k, []).get(k)).push(e); },
     near(a, b) { const out = new Set(); for (const k of cellsOf(a, b)) for (const e of cells.get(k) ?? []) { tick(); out.add(e); } return [...out]; },
   };
 }

@@ -115,7 +115,7 @@ test('P10 a change whose "struck" phrase ends before the old label has read: a w
 
 test('P11–P12 still stretches: a long one is a note; a reading hold is a planned rest that carries its own most', () => {
   const s = planFrame(rowIntent({ n: 3, beats: [{ go: 'hero', to: 's1', at: [6.2, 7.2] }, { go: 'hero', to: 's2', at: [10, 11] }] }), rowKit({ n: 3 }));
-  assert.match(said(s.findings, s.findings.find((f) => f.who?.startsWith('still at'))?.who)[0], /^the plan leaves the screen still 2\.\d+ s from 7\.\d+ s \(after hero travels to s1, before hero travels to s2\): the rests critic warns unless the kit moves something there/);
+  assert.match(said(s.findings, s.findings.find((f) => f.who?.startsWith('still at 7'))?.who)[0], /^the plan leaves the screen still 2\.\d+ s from 7\.\d+ s \(after hero travels to s1, before hero travels to s2\): the rests critic warns unless the kit moves something there/);
   const r = planFrame(rowIntent({ labels: [{ id: 'n', of: 's0', text: 'one two three four' }], beats: [{ go: 'hero', to: 's1', at: [6.2, 7] }, { show: 'n', at: 8 }, { go: 'hero', to: 's0', at: [9.6, 10.6] }] }), rowKit({ measured: { n: [200, 20] } }));
   const hold = r.plannedRests.find((x) => x.why.startsWith('reading'));
   assert.ok(hold && hold.most >= 1.2 - 1e-9 && hold.most <= CHOREOGRAPHY.plannedRestMost.value, JSON.stringify(r.plannedRests));
