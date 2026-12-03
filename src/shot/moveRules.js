@@ -6,6 +6,7 @@
  * (`shownAgainst`), so a sentence never says "45° is more than 45°".
  */
 import { deepFreeze } from './fields.js';
+import { CAMERA_PACE } from '../timing/cameraPace.js';
 
 /**
  * The numbers the rule table, the timing and the critics use. Each is ours: a starting choice to be judged by eye on real
@@ -20,16 +21,16 @@ export const CAMERA_MOVES = deepFreeze({
   rise: 10,
   /** The highest an arc's middle goes, in degrees: above this the view looks down on the subject's top. */
   highest: 75,
-  /** The fastest the look may turn, in degrees a second; the `turn-speed` critic's limit. */
-  comfort: 45,
-  /** The fastest the target may slide across the picture, in frame heights a second; part of `travel-speed`. */
-  slide: 1,
-  /** The most the subject may grow or shrink in a second, as a factor (a zoom or a dolly); part of `travel-speed`. */
-  zoom: 2,
-  /** The share of each limit a planned move's fastest moment is held to, so a check sampled at any rate stays under it. */
-  planShare: 0.9,
-  /** The shortest move, in seconds: even a move that barely moves takes a beat. */
-  leastSeconds: 0.5,
+  /** comfort: the shared camera pace (src/timing/cameraPace.js), moved there in 0.44.0 so the choreography push is timed alike. */
+  comfort: CAMERA_PACE.comfort,
+  /** slide: the shared camera pace (src/timing/cameraPace.js), moved there in 0.44.0 so the choreography push is timed alike. */
+  slide: CAMERA_PACE.slide,
+  /** zoom: the shared camera pace (src/timing/cameraPace.js), moved there in 0.44.0 so the choreography push is timed alike. */
+  zoom: CAMERA_PACE.zoom,
+  /** planShare: the shared camera pace (src/timing/cameraPace.js), moved there in 0.44.0 so the choreography push is timed alike. */
+  planShare: CAMERA_PACE.planShare,
+  /** leastSeconds: the shared camera pace (src/timing/cameraPace.js), moved there in 0.44.0 so the choreography push is timed alike. */
+  leastSeconds: CAMERA_PACE.leastSeconds,
   /** The longest fly, in seconds: one its limits would stretch past this (a thing far off, a zoom from a speck) cuts. */
   longest: 12,
 });

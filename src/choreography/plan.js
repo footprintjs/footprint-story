@@ -6,8 +6,10 @@
  *     movers     [{id, why?}]                    marks judged as movers whatever their role (heroes and pieces always are)
  *     reactions  [{of, mark, because}]           `mark` may change while `of` travels; the record keeps `because`
  *     groups     '(a b) (c d)'                   pieces named in one breath move as one (motion/turns.js · readTurns' form)
- *     plannedRests [{at, why}]                   still stretches the plan means (R9): one holding `at` is planned — named
- *                                                apart from round 4's `rests` (where a resting piece stands)
+ *     plannedRests [{at, why, most?}]            still stretches the plan means (R9): one holding `at` is planned, and lasts
+ *                                                at most its own `most` (0.44.0: a reading hold's reading time; up to
+ *                                                CHOREOGRAPHY.plannedRestMost), else 1.0 s — named apart from round 4's
+ *                                                `stands` (where a resting piece stands)
  *     routes     [{id, from, to, points, width}] each route's way in world px, its ports' names, its stroke's world width
  *     keywords   [{id, text?, rides?}]           a key word's words (for the reading law) and the mark it rides with
  *     moments    [{at, until, why}]              the named moments the camera may leave home in (an overview)
@@ -51,7 +53,10 @@ const READERS = {
     for (const g of groups) for (const name of g) { if (seen.has(name)) refuse(`${w}: "${name}" is in two groups — a piece moves with one group`); seen.add(name); }
     return Object.freeze(groups.map((g) => Object.freeze([...g])));
   },
-  plannedRests: (v, w) => list(v, w, (x, at) => { const r = entry(x, ['at', 'why'], ['at', 'why'], at); return { at: seconds(r.at, `${at}.at`), why: readWords(r.why, `${at}.why`) }; }),
+  plannedRests: (v, w) => list(v, w, (x, at) => {
+    const r = entry(x, ['at', 'why', 'most'], ['at', 'why'], at), most = CHOREOGRAPHY.plannedRestMost.value;
+    return { at: seconds(r.at, `${at}.at`), why: readWords(r.why, `${at}.why`), ...(r.most !== undefined ? { most: readNumber(r.most, `${at}.most`, { lo: 0, above: true, hi: most }) } : {}) };
+  }),
   routes: (v, w) => {
     const routes = list(v, w, (x, at) => {
       const r = entry(x, ['id', 'from', 'to', 'points', 'width'], ['id', 'from', 'to', 'points', 'width'], at);

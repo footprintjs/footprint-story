@@ -1,6 +1,8 @@
 /**
  * R9 · `rests`: motion measured. Where nothing on the screen changes, the film rests; a rest the plan lists
- * (`plannedRests: [{at, why}]`) lasts at most 1.0 s, any other at most 0.5 s, and the opening 6 s hold no still stretch at all.
+ * (`plannedRests: [{at, why, most?}]`) lasts at most its own `most` (0.44.0), else 1.0 s, any other at most 0.5 s, and the
+ * opening 6 s hold no still stretch at all. A stretch's length is read from samples, so it is a finding only when it is over
+ * its limit by more than the sample interval at its ends (slack.js).
  *
  *   measure → one entry per still stretch: {who: null, value: its seconds, basis: {from, to, planned: why | null,
  *             opening, limit}}; one clear entry when the screen never stands still
@@ -20,6 +22,7 @@ import { defineCritic, warn, note } from './critic.js';
 import { indexOf, stepMost } from '../marks.js';
 import { boxDiff } from '../boxes.js';
 import { moment, span, up } from '../words.js';
+import { slackOf, past } from '../slack.js';
 
 /** Whether anything on the screen changed between two samples (in frame px: a camera move counts). */
 function changed(a, b) {
@@ -43,15 +46,15 @@ export const rests = defineCritic({
       if (end === k) { k += 1; continue; }
       const from = frames[k].t, to = frames[end].t, rest = planned.find((r) => r.at >= from - 1e-9 && r.at <= to + 1e-9);
       const inOpening = from < opening - 1e-9;
-      const limit = inOpening ? CHOREOGRAPHY.settle.value : rest ? CHOREOGRAPHY.plannedRest.value : CHOREOGRAPHY.unplannedRest.value;
+      const limit = inOpening ? CHOREOGRAPHY.settle.value : rest ? rest.most ?? CHOREOGRAPHY.plannedRest.value : CHOREOGRAPHY.unplannedRest.value;
       const cut = k === 0 && end === frames.length - 1 ? 'both' : k === 0 ? 'start' : end === frames.length - 1 ? 'end' : null;
-      out.push({ who: null, value: to - from, basis: { from, to, planned: rest?.why ?? null, opening: inOpening, limit, cut } });
+      out.push({ who: null, value: to - from, basis: { from, to, planned: rest?.why ?? null, opening: inOpening, limit, cut, slack: slackOf(frames, k, end) } });
       k = end;
     }
     return out.length ? out : [{ who: null, value: 0, basis: { from: null, to: null, planned: null, opening: false, limit: CHOREOGRAPHY.unplannedRest.value } }];
   },
   finding(value, who, basis) {
-    if (!(value > basis.limit + 1e-9)) {
+    if (!past(value - basis.limit, basis.slack ?? 0)) {
       // a stillness the record cuts short of its limit may run on past it: said, never passed in silence
       if (!basis.cut) return null;
       const where = { start: 'the record starts on', end: 'the record ends on', both: 'the whole record is' }[basis.cut];
@@ -59,7 +62,7 @@ export const rests = defineCritic({
     }
     const planned = CHOREOGRAPHY.plannedRest.value.toFixed(1), unplanned = CHOREOGRAPHY.unplannedRest.value.toFixed(1), over = up(value - basis.limit, 1);
     if (basis.opening) return warn(`still ${span(value)} s in the opening (at ${moment(basis.from)} s; the first ${CHOREOGRAPHY.opening.value} s keep moving)`, `start the next change sooner, or move the rest past ${CHOREOGRAPHY.opening.value} s`);
-    if (basis.planned !== null) return warn(`the planned rest at ${moment(basis.from)} s (${basis.planned}) is still ${span(value)} s (planned: at most ${planned} s)`, `shorten it by ${over} s`);
+    if (basis.planned !== null) return warn(`the planned rest at ${moment(basis.from)} s (${basis.planned}) is still ${span(value)} s (planned: at most ${basis.limit === CHOREOGRAPHY.plannedRest.value ? planned : span(basis.limit)} s)`, `shorten it by ${over} s`);
     return warn(`still ${span(value)} s at ${moment(basis.from)} s, not a planned rest (unplanned: at most ${unplanned} s; planned: ${planned} s)`, `shorten the hold before it by ${over} s, or start the fade sooner`);
   },
 });

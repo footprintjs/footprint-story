@@ -10,7 +10,8 @@
  * alpha within one 8-bit level of the showing's highest, and its box within 0.2 px of its widest and tallest — so a
  * word that fades or grows in is counted from when it has arrived, and one that fades out from when it starts to go.
  * Its words are the plan's (`keywords: [{id, text}]`, counted between spaces); a key word the plan does not spell is
- * held to the least, 1 s, and named by its mark. A showing cut by an end of the record (`cut`: 'start', 'end' or 'both')
+ * held to the least, 1 s, and named by its mark. A hold read from samples is short only when it is short by more than the
+ * sample interval at its ends (slack.js, 0.44.0). A showing cut by an end of the record (`cut`: 'start', 'end' or 'both')
  * that has not yet held long enough cannot be judged — how long it was held is not known — so it is a `note` naming the
  * word and the end that cut it, never a silent pass (one that already held long enough read, and passes); when no showing
  * can be judged, the critic is `not run` and says why.
@@ -19,6 +20,7 @@ import { CHOREOGRAPHY } from '../numbers.js';
 import { defineCritic, warn, note, seen } from './critic.js';
 import { indexOf } from '../marks.js';
 import { span, need as needText, after, quoted } from '../words.js';
+import { slackOf, past } from '../slack.js';
 
 export const keywordHold = defineCritic({
   name: 'keyword-hold',
@@ -42,7 +44,7 @@ export const keywordHold = defineCritic({
         const need = Math.max(CHOREOGRAPHY.readingLeast.value, words === null ? 0 : words * CHOREOGRAPHY.readingPerWord.value);
         const from = frames[whole[0]].t, to = frames[whole.at(-1)].t;
         const cut = k === 0 && end === frames.length - 1 ? 'both' : k === 0 ? 'start' : end === frames.length - 1 ? 'end' : null;
-        out.push({ who: id, value: to - from, basis: { text, words, need, from, to, cut } });
+        out.push({ who: id, value: to - from, basis: { text, words, need, from, to, cut, slack: slackOf(frames, whole[0], whole.at(-1)) } });
         k = end + 1;
       }
     }
@@ -58,7 +60,7 @@ export const keywordHold = defineCritic({
       const where = { start: 'is already shown when the record starts', end: 'is still shown when the record ends', both: 'is shown from the record\'s start to its end' }[basis.cut];
       return note(`${quoted(basis.text ?? who)} ${where}, so how long it is held is not known (seen whole ${span(value)} s; it needs ${needText(basis.need)})`, `check a record that ${basis.cut === 'end' ? 'runs until it leaves' : basis.cut === 'start' ? 'starts before it enters' : 'starts before it enters and runs until it leaves'}`);
     }
-    if (!(value < basis.need - 1e-9)) return null;
+    if (!past(basis.need - value, basis.slack ?? 0)) return null;   // within one sample interval of its need: not known to be short (slack.js)
     const law = basis.words !== null && basis.words * CHOREOGRAPHY.readingPerWord.value > CHOREOGRAPHY.readingLeast.value ? `the reading law, ${CHOREOGRAPHY.readingPerWord.value} s a word` : 'the reading law, at least 1 s';
     return warn(`${quoted(basis.text ?? who)} held ${span(value)} s (needs ${needText(basis.need)}: ${law})`, `hold it to ${after(basis.from + basis.need)} s`);
   },
