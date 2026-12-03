@@ -1,5 +1,5 @@
-// footprint-story/choreography — the choreography critics over a film's drawn record, as plain data (round 1), and the
-// script checks over its lines, before any voice is recorded (round 2).
+// footprint-story/choreography — the choreography critics over a film's drawn record, as plain data (round 1), the
+// script checks over its lines, before any voice is recorded (round 2), and the planners that decide it (round 4, 0.44.0).
 
 /** A number of the choreography table: its value, its unit, where it comes from ('trial setting' for the trial's), and what it bounds. */
 export interface ChoreographyNumber<T = number> { readonly value: T; readonly unit: string; readonly basis: string; readonly about: string }
@@ -15,6 +15,13 @@ export declare const CHOREOGRAPHY: {
   /** R10 (round 2): 8 s and 3 words, decision 6's settings; the estimate's 3 words a second; the script's bounds. */
   readonly saidAgainWindow: ChoreographyNumber; readonly saidAgainLeast: ChoreographyNumber; readonly speakingRate: ChoreographyNumber;
   readonly mostLines: ChoreographyNumber; readonly mostLetters: ChoreographyNumber; readonly mostWords: ChoreographyNumber;
+  /** Round 4 (0.44.0): a planned rest's ceiling, and every planner number (design §9). */
+  readonly plannedRestMost: ChoreographyNumber; readonly standGap: ChoreographyNumber; readonly travelLeast: ChoreographyNumber; readonly travelSpeed: ChoreographyNumber;
+  readonly travelMost: ChoreographyNumber; readonly travelTop: ChoreographyNumber; readonly runPast: ChoreographyNumber; readonly calloutGap: ChoreographyNumber;
+  readonly calloutStep: ChoreographyNumber; readonly calloutSteps: ChoreographyNumber; readonly portStub: ChoreographyNumber; readonly bendStep: ChoreographyNumber;
+  readonly bendSteps: ChoreographyNumber; readonly bendRadius: ChoreographyNumber; readonly bendArc: ChoreographyNumber; readonly routeClear: ChoreographyNumber;
+  readonly portAngle: ChoreographyNumber; readonly homeMost: ChoreographyNumber; readonly closeShare: ChoreographyNumber; readonly closeMost: ChoreographyNumber;
+  readonly textLeast: ChoreographyNumber; readonly mostStates: ChoreographyNumber;
 };
 
 export type DrawnRole = 'hero' | 'piece' | 'stop' | 'badge' | 'device' | 'route' | 'part' | 'label' | 'keyword' | 'legend' | 'ground';
@@ -48,7 +55,7 @@ export interface ChoreographyPlan {
   /** Pieces named in one breath, written as an order is: '(a b) (c d)'. */
   readonly groups?: string;
   /** Still stretches the plan means: one holding `at` is planned. */
-  readonly plannedRests?: readonly { readonly at: number; readonly why: string }[];
+  readonly plannedRests?: readonly { readonly at: number; readonly why: string; /** 0.44.0: its own limit, seconds (a reading hold's reading time; at most CHOREOGRAPHY.plannedRestMost); else 1.0 s. */ readonly most?: number }[];
   /** Each route's way in world px, its ports' names and its stroke's world width. */
   readonly routes?: readonly { readonly id: string; readonly from: string; readonly to: string; readonly points: readonly (readonly [number, number])[]; readonly width: number }[];
   /** A key word's words (for the reading law) and the mark it rides with (exempt from that mark in labels-clear). */
@@ -141,7 +148,7 @@ export declare const homeFrame: ChoreographyCritic<'home-frame'>;
 export declare const heroSize: ChoreographyCritic<'hero-size'>;
 /** R7: a key word is held by the reading law — 0.3 s a word, at least 1 s. */
 export declare const keywordHold: ChoreographyCritic<'keyword-hold'>;
-/** R9: a planned rest lasts at most 1.0 s, any other stillness at most 0.5 s, and the opening 6 s hold none. */
+/** R9: a planned rest lasts at most its own `most` (else 1.0 s), any other stillness at most 0.5 s, and the opening 6 s hold none; read from samples, only an excess past one sample interval is a finding. */
 export declare const rests: ChoreographyCritic<'rests'>;
 
 /** One script check's result, in checkChoreography's shape for its one critic. */
@@ -164,3 +171,98 @@ export function saidAgain(lines: readonly ScriptLine[], options?: { readonly win
  * never named (a note). `lines` null: the glossary alone is judged and a note says the narration was not.
  */
 export function oneName(lines: readonly ScriptLine[] | null, glossary: Glossary, options?: { readonly rules?: ScriptRules } | null): ScriptCheck<'one-name'>;
+
+// ——— round 4 (0.44.0): the planners (docs/design/2026-12-choreography.md §9) ———
+
+/** A world point [x, y] and a world box [x0, y0, x1, y1], in the kit's own units (frame = world × z + [tx, ty]). */
+export type WorldPoint = readonly [number, number];
+export type WorldBox = readonly [number, number, number, number];
+/** A time on the film clock: a moment (seconds) or a phrase [start, end] (what StoryReel's clock.places gives). */
+export type PlanTime = number | readonly [number, number];
+export type SpringRole = 'hero' | 'piece' | 'device' | 'text';
+/** The springs a planner gives each role: a damping ratio and a frequency, read by footprint-story/motion's readFeel. */
+export declare const SPRING_ROLES: { readonly [role in SpringRole]: { readonly zeta: number; readonly hz: number } };
+
+/** The kit's side: what it draws still, its pieces and its measured texts, in world px — the planner never touches a canvas. */
+export interface ChoreographyKit {
+  readonly frame?: readonly [1600, 900];
+  /** Narrowed inside StoryReel's safe area [40, 40, 1560, 700] (frame px). */
+  readonly safe?: DrawnBox;
+  readonly things: { readonly [id: string]: { readonly role: 'stop' | 'device' | 'badge' | 'legend'; readonly box: WorldBox; readonly owner?: string; readonly ports?: { readonly [name: string]: WorldPoint } } };
+  readonly pieces: { readonly [id: string]: { readonly role: 'hero' | 'piece'; readonly size: readonly [number, number] } };
+  /** Each label's and key word's text box, measured by the tool that draws it, in world px. */
+  readonly measured?: { readonly [id: string]: readonly [number, number] };
+  /** The routes' stroke, world px (6 when left out). */
+  readonly routeWidth?: number;
+}
+export type ChoreographyBeat =
+  | { readonly go: string | readonly string[]; readonly to: string; readonly at: PlanTime; readonly seconds?: number }
+  | { readonly show: string | readonly string[]; readonly at: PlanTime; readonly until?: PlanTime; readonly stop?: string }
+  | { readonly hide: string | readonly string[]; readonly at: PlanTime }
+  | { readonly keyword: string; readonly text: string; readonly on: string; readonly at: PlanTime; readonly until?: PlanTime }
+  | { readonly change: string; readonly stop: string; readonly from: string; readonly to: string; readonly beats: readonly [PlanTime, PlanTime, PlanTime] }
+  | { readonly spot: string; readonly at: PlanTime; readonly until: PlanTime }
+  | { readonly close: string; readonly at: PlanTime; readonly until: PlanTime; readonly why?: string };
+/** What an author writes: a verb, a thing, a phrase — no coordinate and no start time. */
+export interface ChoreographyIntent {
+  readonly pieces: readonly { readonly id: string; readonly starts: string; readonly hidden?: boolean }[];
+  readonly beats: readonly ChoreographyBeat[];
+  readonly routes?: readonly { readonly id?: string; readonly from: string; readonly to: string; readonly oneWay?: boolean }[];
+  readonly labels?: readonly { readonly id: string; readonly of: string; readonly text: string }[];
+  readonly reactions?: readonly { readonly of: string; readonly mark: string; readonly because: string }[];
+  readonly groups?: string;
+  readonly accept?: readonly { readonly critic: string; readonly who?: string; readonly because: string }[];
+  readonly film?: 'overview' | 'drill-down';
+  readonly ends?: number;
+  readonly strategies?: { readonly route?: 'one-bend'; readonly frame?: 'home' };
+}
+export interface PlanFinding { readonly planner: string; readonly critic: string | null; readonly who: string | null; readonly level: 'warn' | 'note'; readonly message: string; readonly fix: string }
+export interface PlanShowing { readonly enters: number | null; readonly whole: number; readonly leaves: number | null; readonly gone: number | null }
+export interface PlanMover {
+  readonly id: string; readonly pieces: readonly string[]; readonly beat: number; readonly from: string; readonly to: string; readonly routes: readonly string[]; readonly reverse: readonly boolean[];
+  readonly leaves: number; readonly arrives: number; readonly still: number; readonly settles: number; readonly travel: number; readonly need: number; readonly spring: SpringRole;
+  readonly ways: readonly { readonly piece: string; readonly points: readonly WorldPoint[]; readonly length: number; readonly runPast: WorldPoint }[]; readonly length: number; readonly speed: number; readonly why: string;
+}
+export interface PlanStand { readonly piece: string; readonly stop: string; readonly box: WorldBox; readonly side: 'up' | 'right' | 'down' | 'left'; readonly moved: { readonly side: 'up' | 'right' | 'down' | 'left'; readonly by: number } | null; readonly from: number; readonly until: number | null; readonly port: string | null; readonly arrivedBy: string | null; readonly leavesBy: string | null; readonly clear: boolean; readonly why: string }
+export interface PlanCallout {
+  readonly id: string; readonly of: string; readonly role: 'label' | 'keyword'; readonly text: string; readonly box: WorldBox; readonly plate: WorldBox; readonly pointer: readonly [WorldPoint, WorldPoint] | null;
+  readonly side: 'below' | 'above' | 'right' | 'left'; readonly step: number; readonly place: number; readonly enters: number; readonly whole: number; readonly leaves: number | null; readonly gone: number | null;
+  readonly struck: number | null; readonly owner: string | null; readonly anchor: WorldBox | null; readonly clear: boolean; readonly why: string;
+}
+export interface PlanRoute { readonly id: string; readonly from: string; readonly to: string; readonly points: readonly WorldPoint[]; readonly width: number; readonly bends: 0 | 1; readonly detour: number; readonly clear: boolean; readonly family: string; readonly why: string }
+export interface PlanPush { readonly framing: string; readonly at: number; readonly inSeconds: number; readonly until: number; readonly backSeconds: number; readonly backEnd: number; readonly back: 'home'; readonly beat: number; readonly why: string }
+export interface ChoreographyPlanned {
+  readonly pieces: readonly { readonly id: string; readonly role: 'hero' | 'piece'; readonly size: readonly [number, number]; readonly spring: { readonly zeta: number; readonly hz: number }; readonly shown: readonly PlanShowing[] }[];
+  readonly movers: readonly PlanMover[];
+  readonly stands: readonly PlanStand[];
+  readonly callouts: readonly PlanCallout[];
+  readonly routes: readonly PlanRoute[];
+  readonly framings: { readonly home: DrawnView; readonly [name: string]: DrawnView };
+  readonly pushes: readonly PlanPush[];
+  readonly emphasis: readonly { readonly kind: 'spring' | 'hero-size' | 'keyword' | 'change' | 'spot'; readonly why: string; readonly [key: string]: unknown }[];
+  readonly plannedRests: readonly { readonly at: number; readonly why: string; readonly most?: number }[];
+  readonly findings: readonly PlanFinding[];
+  readonly decisions: { readonly passes: 1 | 2; readonly taken: readonly { readonly who: string; readonly finding: string; readonly fix: string; readonly pass: 1; readonly cleared: boolean | null }[]; readonly reported: readonly { readonly planner: string; readonly critic: string | null; readonly who: string | null; readonly message: string; readonly tries?: readonly unknown[] }[]; readonly label: string };
+  /** Exactly what checkChoreography reads beside a drawn record: checkChoreography({drawn, ...plan.checkInput}). */
+  readonly checkInput: { readonly plan: ChoreographyPlan; readonly framings: { readonly [name: string]: DrawnView } };
+  /** The safe area the plan framed in (frame px). */
+  readonly safe: DrawnBox;
+}
+/** The planners: the intent in, the plan out — passing round 1's critics by construction, or saying why not. Refuses an unreadable intent or kit naming the entry and the field. */
+export function planChoreography(intent: ChoreographyIntent, kit: ChoreographyKit): ChoreographyPlanned;
+export function planSchedule(intent: ChoreographyIntent, kit: ChoreographyKit): { readonly movers: readonly unknown[]; readonly showings: readonly unknown[]; readonly changes: readonly unknown[]; readonly closes: readonly unknown[]; readonly activity: readonly unknown[]; readonly plannedRests: readonly { readonly at: number; readonly why: string; readonly most?: number }[]; readonly findings: readonly PlanFinding[] };
+export function planRests(intent: ChoreographyIntent, kit: ChoreographyKit): { readonly stands: readonly PlanStand[]; readonly findings: readonly PlanFinding[] };
+export function planCallouts(intent: ChoreographyIntent, kit: ChoreographyKit): { readonly callouts: readonly PlanCallout[]; readonly findings: readonly PlanFinding[] };
+export function planRoutes(intent: ChoreographyIntent, kit: ChoreographyKit): { readonly routes: readonly PlanRoute[]; readonly findings: readonly PlanFinding[] };
+export function planFrame(intent: ChoreographyIntent, kit: ChoreographyKit): { readonly framings: ChoreographyPlanned['framings']; readonly pushes: readonly PlanPush[]; readonly moments: readonly { readonly at: number; readonly until: number; readonly why: string }[]; readonly findings: readonly PlanFinding[] };
+/** Each planner by name: the names an intent's `strategies` chooses among. */
+export declare const PLANNERS: { readonly schedule: typeof planSchedule; readonly rest: typeof planRests; readonly callout: typeof planCallouts; readonly route: { readonly 'one-bend': typeof planRoutes }; readonly frame: { readonly home: typeof planFrame } };
+/** The plan at a moment: everything a kit draws at t (world px), and nothing it must work out itself. */
+export interface ChoreographyMoment {
+  readonly t: number; readonly camera: string; readonly view: DrawnView;
+  readonly pieces: readonly { readonly id: string; readonly role: 'hero' | 'piece'; readonly box: WorldBox; readonly alpha: number; readonly travelling: boolean }[];
+  readonly labels: readonly { readonly id: string; readonly of: string; readonly role: 'label' | 'keyword'; readonly owner: string | null; readonly text: string; readonly box: WorldBox; readonly plate: WorldBox; readonly pointer: readonly [WorldPoint, WorldPoint] | null; readonly alpha: number; readonly struck: number }[];
+  readonly spots: readonly { readonly on: string; readonly share: number; readonly w: number }[];
+  readonly change: readonly { readonly piece: string; readonly stop: string; readonly phase: 'before' | 'out' | 'struck' | 'in' | 'done'; readonly strike: number }[];
+}
+export function choreographyAt(plan: ChoreographyPlanned, t: number): ChoreographyMoment;
