@@ -472,6 +472,38 @@ for a plate over a way, stand or plate (its next place, all blockers known); a c
 floor (its next place inward); a stand over a way (its next side). Then pass 2. Taken: `{finding, fix, pass, cleared}`; still there: `reported`
 with both tries. Routes, stops, the voice clock and the hero's size have no mechanical fix: reported at once; the decision's label says which.
 
+**Rulings on review (2026-12-02), taken before the build.** The nine choices above stand. Six additions:
+- **A planned rest carries what it is**: `plannedRests [{at, why, most?}]`. A reading hold's `most` is that text's reading
+  time (the planner sets it; a hand-written one may, up to `CHOREOGRAPHY.plannedRestMost`, 10 s, ours); the round-1 `rests`
+  critic judges a planned rest by its own `most`, else the 1.0 s setting. **A duration read from samples is known only to
+  within one sample interval**, so `rests`, `keyword-hold` and quiet-stage's settle report only an excess larger than the
+  interval around the measured ends (one helper, `slack.js`). Both are "Changed for callers" in 0.44.0 (rows P31, P32).
+- **Pieces enter and leave**: `pieces [{id, starts, hidden?}]`; `{show: piece, stop?, at}` puts it at its stand at that stop
+  (left out: where it last stood), `{hide: piece, at}` takes it away, each a change scheduled like any other, its alpha on
+  the text spring. A go asked of a piece not shown by then (in time order) is **refused**, naming both beats: the order of
+  beats is the author's, known before anything is placed.
+- **A go may ride a chain, either way**: a route is ridden in both directions unless it says `oneWay: true`. `{go, to}`
+  takes the chain of fewest routes from where the piece stands; on a tie the shorter sum of stop-to-stop distances; then
+  the chain whose routes come first in the intent. `need` sums the legs' centre distances; the ride is one minimum-jerk
+  ease over the whole way by arc length, passing each stop port to port without resting, so the phrase is shared across
+  the legs by their length. After routing, the mover's drawn speed (way length ÷ travel) is in its why, and past
+  `travelTop` (1200 world px/s, ours) it warns. P26's refusal holds only when no chain joins the two stops.
+- **`choreographyAt(plan, t)`** samples the plan, pure: `{t, view: {z, tx, ty}, camera: 'home' | name, pieces: [{id, role,
+  box, alpha, travelling}], labels: [{id, of, role: 'label' | 'keyword', owner, text, box, plate, pointer, alpha, struck}],
+  spots: [{on, share, w}], change: [{piece, stop, phase, strike}]}`. A piece rides its way by arc length on the minimum-jerk
+  law over `[leaves, arrives]`, then runs past by `runPast` (6 world px, ours) and back on its role spring until `still`;
+  a push flies in at `at` and back at `until` over the shot door's pace limits (zoom by equal ratios, the centre in a line,
+  minimum-jerk progress), the shared part moved to the leaf `src/timing/cameraPace.js`. Every alpha eases on the text
+  spring (an exit in half the time). The sampler is what a kit draws; the property test draws its record from it.
+- **Labels and plates live in the world** and scale with the camera (a plate measured at home zoom is twice as large on
+  screen in a 2× close); a thing fixed to the screen is a `legend`. `frame` warns when a label shown during a push would be
+  under `textLeast` (16 px tall at 1080p, ours) or outside the safe area under the close (P33).
+- **The room**: `place` keeps every stand and plate inside the safe area under the view that fits the stops (known before
+  anything is placed), so home is that view by construction; P23 now reads "a label that fits only outside the room".
+
+Plan additions: `pieces [{id, role, size, spring, shown: [{enters, whole, leaves, gone}]}]`; a mover is `{id, pieces,
+beat, from, to, routes, reverse, ways, length, speed, leaves, arrives, still, settles, spring, why}`.
+
 **Worked film** (numbers worked by hand from these rules; the first test pins the built values):
 
 ```js
@@ -524,7 +556,7 @@ planChoreography(intent, kit) /* → (… marks a why or an entry abridged here)
 | P20 | no one-bend way clears a device | warn `route "b→c": no way with one bend clears device "crate" (straight, 9 elbows from "b.out", 9 into "c.in", both corners) · fix: move "crate" or a port`; least-bad kept |
 | P21 | a way that must cross an earlier route | warn naming that route; least-bad kept |
 | P22 | stops that fit only at zoom 0.52; the hero needs 1.02 | warn `every stop fits the safe area only at home zoom 0.52 or less; the hero needs 1.02 or more to stay 170 px wide at 1080p · fix: draw the hero 2× wider, or a drill-down` |
-| P23 | an outer callout holding home under the hero floor | decide moves it inward; home reaches the floor |
+| P23 | a label that fits only outside the room | its next place inside; none, P16's warning |
 | P24 | an overview's close with no `why`; a drill-down's | warn `the camera would leave "home" at 52.0 s on no named moment (an overview) · fix: name the moment (why), or stay`, no push; pushed and back |
 | P25 | `readFeel({zeta: 0.5, hz: 3})`; `{zeta: 0}`, `{hz: NaN}` | `{k: 355.3, d: 18.85}`, `settleTime` 0.4875 s; refused |
 | P26 | hostile: a piece starting at an unknown stop; a go no route joins; a beat with two verbs | refused, naming the entry and the field |
@@ -532,5 +564,13 @@ planChoreography(intent, kit) /* → (… marks a why or an entry abridged here)
 | P28 | hostile: owners in a ring; `__proto__` and `constructor` as ids | the ring refused; the ids read as data, no prototype touched |
 | P29 | 1,000 stops 400 px apart, 999 routes | planned inside `mostPairs` a planner (counted); P22's warning; past a bound, a note and the rest not placed — not passed |
 | P30 | the worked plan drawn by the test's reference drawer | `checkChoreography` gives no warning; the chart's plan equals the call's |
-
+| P31 | `rests` on a planned rest `{at, why, most: 1.2}` still 1.15 s; the same without `most` | pass; warn (round 1's limit) |
+| P32 | a still of 1.02 s against 1.0 s sampled at 15 a second; a key word held 0.98 s against 1.00 at 30 | pass for both: within one sample interval |
+| P33 | a label shown during a close that leaves the safe area under it; one under 16 px tall at 1080p | warn `label "name-a" lies outside the safe area under "close-c" (10.4–15.4 s) · fix: hide it before the close, or frame wider`; warn `… is 13 px tall at 1080p under "home" (needs 16)` |
+| P34 | a piece shown at a stop mid-film; one shown during another's flight; a go of a piece before its show | at its stand, entering on the text spring; waits for the settle (warns past its phrase); refused naming both beats |
+| P35 | a go from a to d over a→b→c→d on a short phrase | one mover over three routes, passing b and c; warn `"hero" needs 1.58 s to reach "d" …`; the why gives the drawn speed; past `travelTop` a warning |
+| P36 | the way back c→b over routes declared b→c; a route `oneWay: true` asked backwards | ridden reversed; refused when no chain joins |
+| P37 | two chains of two routes each | the shorter summed distance; equal, the one whose routes come first |
+| P38 | `choreographyAt` at a flight's middle, its run-past, a label's entrance, a push half way | the box on the way by arc length; past the stand by under 6 px; alpha between 0 and 1; a view between home and the close |
+| P39 | the plan sampled at 15 and 30 a second by `choreographyAt`, drawn as plain boxes (seeded films) | every round-1 critic passes, or a plan finding names the same thing |
 **Left out:** StoryReel's wiring (recipe key, findings in `storyreel check`, framings to the `director`, measuring: round 4's second half); the isometric router; camera flights; drawn roles (round 5); two-bend routes; filling a long still stretch.
