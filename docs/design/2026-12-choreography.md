@@ -501,6 +501,15 @@ with both tries. Routes, stops, the voice clock and the hero's size have no mech
 - **The room**: `place` keeps every stand and plate inside the safe area under the view that fits the stops (known before
   anything is placed), so home is that view by construction; P23 now reads "a label that fits only outside the room".
 
+**Review round (2026-12-02, the one fix round).** One law: where a planner decides that something is clear, fits or lasts,
+it asks the critic's own function (route shape, plate margin in frame px, the reading law). Planned rests name what they
+read (`reads`) and the critic computes the limit — `most` is gone; `rests` and quiet-stage's settle take no slack (only
+`keyword-hold` does); the opening's still stretch is 0.5 s (`openingStill`, the trial detector's threshold); the planners keep
+`sampleMargin` (2/15 s) under every limit and read alphas at 60 a second, so the promise holds at 15, 30 and 60; a list in
+a go is a group; what is not on screen cannot be named; anything not placed is `placed: false` and every stop at a bound a
+warning; the intent counts closes (1,024) and changes (8,192). Rows: P31 and P32 replaced; P39 adds 60 a second; the
+review's own rows are in `test/choreography-plan-review.test.js` (B1, B2, S1–S10).
+
 Plan additions: `pieces [{id, role, size, spring, shown: [{enters, whole, leaves, gone}]}]`; a mover is `{id, pieces,
 beat, from, to, routes, reverse, ways, length, speed, leaves, arrives, still, settles, spring, why}`.
 
@@ -596,13 +605,13 @@ planChoreography(intent, kit) /* → as built (the first test pins it) */ === { 
 | P28 | hostile: owners in a ring; `__proto__` and `constructor` as ids | the ring refused; the ids read as data, no prototype touched |
 | P29 | 1,000 stops 400 px apart, 999 routes | planned inside `mostPairs` a planner (counted); P22's warning; past a bound, a note and the rest not placed — not passed |
 | P30 | the worked plan drawn by the test's reference drawer | `checkChoreography` gives no warning; the chart's plan equals the call's |
-| P31 | `rests` on a planned rest `{at, why, most: 1.2}` still 1.15 s; the same without `most` | pass; warn (round 1's limit) |
-| P32 | a still of 1.02 s against 1.0 s sampled at 15 a second; a key word held 0.98 s against 1.00 at 30 | pass for both: within one sample interval |
+| P31 | `rests` on a planned rest `{at, why, reads: 'one two'}` still 1.13 s; the same with no text; a hand-written `most` | pass (the reading law allows 1.41 s); warn (1.0 s); refused — a limit comes from what is read, never from the caller |
+| P32 | a key word read 0.98 s against 1.00 at 30 a second; a still read 1.07 s against 1.0 at 15; the opening's 0.3 s and 0.6 s stills | pass (a hold read short by under an interval); warn (a still read is never longer than the real one: no slack); pass, warn (`openingStill` 0.5 s) |
 | P33 | a label shown during a close that leaves the safe area under it; one under 16 px tall at 1080p | warn `label "name-a" lies outside the safe area under "close-c" (10.4–15.4 s) · fix: hide it before the close, or frame wider`; warn `… is 13 px tall at 1080p under "home" (needs 16)` |
 | P34 | a piece shown at a stop mid-film; one shown during another's flight; a go of a piece before its show | at its stand, entering on the text spring; waits for the settle (warns past its phrase); refused naming both beats |
 | P35 | a go from a to d over a→b→c→d on a short phrase | one mover over three routes, passing b and c; warn `"hero" needs 1.58 s to reach "d" …`; the why gives the drawn speed; past `travelTop` a warning |
 | P36 | the way back c→b over routes declared b→c; a route `oneWay: true` asked backwards | ridden reversed; refused when no chain joins |
 | P37 | two chains of two routes each | the shorter summed distance; equal, the one whose routes come first |
 | P38 | `choreographyAt` at a flight's middle, its run-past, a label's entrance, a push half way | the box on the way by arc length; past the stand by under 6 px; alpha between 0 and 1; a view between home and the close |
-| P39 | the plan sampled at 15 and 30 a second by `choreographyAt`, drawn as plain boxes (seeded films) | every round-1 critic passes, or a plan finding names the same thing |
+| P39 | the plan sampled at 15, 30 and 60 a second by `choreographyAt`, drawn as plain boxes (seeded films) | every round-1 critic passes, or a plan finding names the same thing |
 **Left out:** StoryReel's wiring (recipe key, findings in `storyreel check`, framings to the `director`, measuring: round 4's second half); the isometric router; camera flights; drawn roles (round 5); two-bend routes; filling a long still stretch.

@@ -31,10 +31,10 @@ test('P32 the slack belongs to keyword-hold alone: a hold read short by under on
   assert.deepEqual(check('rests', { drawn: stillFor(1.1, 15), plan: { plannedRests: [{ at: 8.5, why: 'a breath' }] } }).findings.map((f) => f.message), ['the planned rest at 8.0 s (a breath) is still 1.07 s (planned: at most 1.0 s)']);
   // the quiet stage's settle: any change before it is a finding, however near
   const enters = (at) => film({ from: 9.5, to: 12, rate: 30 }, (t) => [mark('hero', 'hero', [100 + ramp(t, 10, 11, 0, 150), 400, 240 + ramp(t, 10, 11, 0, 150), 500]), t >= at ? mark('L', 'label', [600, 100, 700, 130]) : null]);
-  assert.deepEqual(check('quiet-stage', { drawn: enters(11.14) }).findings.map((f) => f.message), ['"L" enters 0.13 s after "hero" stops; it may enter at 11.15 s']);
+  assert.deepEqual(check('quiet-stage', { drawn: enters(11.12) }).findings.map((f) => f.message), ['"L" enters 0.13 s after "hero" stops; it may enter at 11.15 s']);
   assert.deepEqual(check('quiet-stage', { drawn: enters(11.2) }).findings, []);
   // the opening: a still under 0.5 s is no still stretch (M1, the trial's detector's threshold); 0.5 s or more is
-  const open = (still) => film({ from: 0, to: 3, rate: 30 }, (t) => [mark('p', 'piece', [ramp(t, 0, 1, 0, 150) + ramp(t, 1 + still, 2 + still, 0, 150), 400, ramp(t, 0, 1, 0, 150) + ramp(t, 1 + still, 2 + still, 0, 150) + 50, 450])]);
+  const open = (still) => film({ from: 0, to: 1.9 + still, rate: 30 }, (t) => [mark('p', 'piece', [ramp(t, 0, 1, 0, 150) + ramp(t, 1 + still, 2 + still, 0, 150), 400, ramp(t, 0, 1, 0, 150) + ramp(t, 1 + still, 2 + still, 0, 150) + 50, 450])]);
   assert.deepEqual(check('rests', { drawn: open(0.3) }).findings, []);
   assert.equal(check('rests', { drawn: open(0.6) }).findings.length, 1);
 });

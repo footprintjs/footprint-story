@@ -62,7 +62,7 @@ export function corridorsOf(ways, sizes) {
     const [hw, hh] = sizes.get(w.piece).map((v) => v / 2), pts = [...w.points, w.runPast];
     for (let i = 1; i < pts.length; i += 1) {
       const [a, b] = [pts[i - 1], pts[i]];
-      out.push({ piece: w.piece, from: w.from, to: w.to, box: [Math.min(a[0], b[0]) - hw, Math.min(a[1], b[1]) - hh, Math.max(a[0], b[0]) + hw, Math.max(a[1], b[1]) + hh], what: `the way of ${quoted(w.piece)}` });
+      out.push({ piece: w.piece, from: w.from, to: w.to, a, b, half: [hw, hh], box: [Math.min(a[0], b[0]) - hw, Math.min(a[1], b[1]) - hh, Math.max(a[0], b[0]) + hw, Math.max(a[1], b[1]) + hh], what: `the way of ${quoted(w.piece)}` });
     }
   }
   return out;

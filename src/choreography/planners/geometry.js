@@ -10,7 +10,7 @@
  *   rounded(p, corner, q, radius, arc)      the way p → corner → q with its corner rounded: radius cut to fit 45 % of the
  *                                           shorter leg, drawn as max(4, ⌈turn ÷ arc⌉) stretches; null when it does not turn
  *   angleBetween(u, v)                      the angle between two directions, in degrees
- *   grid(cell, room, tick)                  a grid of stretches inside `room`: add(a, b, item), near(a, b) → items in the cells
+ *   grid(cell, room, tick)                  a grid of stretches inside `room`: add(a, b, item), near(a, b), nearBox(box) → items in the cells
  *                                           it crosses — each stretch clipped to the room and walked cell by cell, every cell
  *                                           a `tick` (the planner's work bound)
  *
@@ -104,5 +104,12 @@ export function grid(cell, room, tick) {
   return {
     add(a, b, item) { const e = { a, b, item }; for (const k of cellsOf(a, b)) (cells.get(k) ?? cells.set(k, []).get(k)).push(e); },
     near(a, b) { const out = new Set(); for (const k of cellsOf(a, b)) for (const e of cells.get(k) ?? []) { tick(); out.add(e); } return [...out]; },
+    /** The stretches in the cells a box covers (clipped to the room): a small box asks a few cells, whatever is laid. */
+    nearBox(box) {
+      const out = new Set(), [x0, y0] = [Math.max(box[0], room[0]), Math.max(box[1], room[1])], [x1, y1] = [Math.min(box[2], room[2]), Math.min(box[3], room[3])];
+      if (!(x1 >= x0 && y1 >= y0)) return [];
+      for (let x = Math.floor(x0 / cell); x <= Math.floor(x1 / cell); x += 1) for (let y = Math.floor(y0 / cell); y <= Math.floor(y1 / cell); y += 1) { tick(); for (const e of cells.get(`${x},${y}`) ?? []) { tick(); out.add(e); } }
+      return [...out];
+    },
   };
 }

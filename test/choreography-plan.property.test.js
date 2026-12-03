@@ -1,5 +1,5 @@
 // Round 4's properties, seeded (no verdict by chance: every run must hold, none is counted against a threshold).
-// P39: a plan drawn by the tests' own reference drawer from choreographyAt, at 15 and at 30 a second, passes every round-1
+// P39: a plan drawn by the tests' own reference drawer from choreographyAt, at 15, 30 and 60 a second, passes every round-1
 // critic — or the plan's own findings name the same thing (planners and critics cannot drift apart).
 // The chart: runChoreographyFlow gives planChoreography's plan, or both refuse in one set of words.
 import test from 'node:test';
@@ -22,10 +22,10 @@ function excused(f, plan) {
   return plan.findings.some((p) => typeof p.who === 'string' && p.who.startsWith('still at ') && Math.abs(Number(p.who.slice(9, -2)) - at) <= 1);
 }
 
-test('P39 a plan drawn from choreographyAt at 15 and 30 a second passes every round-1 critic, or its own findings say why', () => {
+test('P39 a plan drawn from choreographyAt at 15, 30 and 60 a second passes every round-1 critic, or its own findings say why', () => {
   fc.assert(fc.property(filmArb, ({ intent, kit, ends }) => {
     const plan = planChoreography(intent, kit);
-    for (const fps of [15, 30]) {
+    for (const fps of [15, 30, 60]) {
       const r = checkChoreography({ drawn: drawPlan(plan, kit, { fps, to: ends }), ...plan.checkInput });
       const loose = r.findings.filter((f) => f.level === 'warn' && !excused(f, plan));
       assert.deepEqual(loose.map((f) => `${fps}/s ${f.critic} ${f.who}: ${f.message}`), []);

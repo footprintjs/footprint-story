@@ -49,7 +49,8 @@ will be pinned to pass these critics, or say why.
 | `repeats.js` | round 2: runs of words said again — the one repeated-phrase rule, linear in the script's length |
 | `names.js` | round 2: where a script says a glossary name, word by word, the longest name first |
 | `script.js` | round 2: `saidAgain` and `oneName` on their own, before any drawing exists |
-| `slack.js` | 0.44.0: how well a duration read from samples is known — one sample interval at each end; `rests`, `keyword-hold` and quiet-stage's settle report only an excess past it |
+| `slack.js` | 0.44.0: how well a duration read from samples is known — one sample interval at each end; `keyword-hold` reports a hold short only past it |
+| `reading.js` | 0.44.0: the reading law once — a text's need, its entrance, and how long a still screen may last while it is read |
 | `planners/` | round 4: the planners, one job a file — [below](#round-4--the-planners) |
 
 ## The critics
@@ -175,13 +176,14 @@ Where the design leaves a choice, this is the reading taken — the one that rep
   round 4's `rests`, where a resting piece stands). A stretch that runs off an end of the record is judged as far as it
   is seen: already past its limit, a warning; short of it, a note (it may run on past the record).
 - **The glossary** is judged by round 2's `one-name` critic (its readings are below).
-- **0.44.0 — a duration read from samples is known only to within one sample interval** (`slack.js`): a change drawn between
-  two samples is seen at the later one. So `rests` (a still stretch against its limit), `keyword-hold` (a hold against its
-  need) and quiet-stage's settle (a change after the last moving sample, against the settle) report only an excess larger
-  than the sample interval at the measured ends — one rule, one helper. A planned rest may carry its own limit,
-  `plannedRests: [{at, why, most?}]` (a reading hold's reading time; at most `CHOREOGRAPHY.plannedRestMost`, 10 s), judged
-  instead of the 1.0 s setting. `keyword-hold` reads a word's size in the world (its frame box over the camera's zoom), so a
-  word shown while the camera pushes is not read as never whole.
+- **0.44.0 — durations read from samples, and the reading law in one place.** A change drawn between two samples is seen
+  at the later one, so a key word's hold read from samples can be shorter than the truth: `keyword-hold` reports a hold
+  short only past one sample interval (`slack.js`). A still stretch is the other way round (read ≤ real), so `rests` and
+  quiet-stage's settle judge the read value as it is. A planned rest may name what is read, `plannedRests: [{at, why,
+  reads?}]`, and is judged by what the reading law gives that text (`reading.js · readingHoldMost`: its reading time from
+  whole plus its entrance, at least 1.0 s) — never by a number handed in. In the opening a still stretch is 0.5 s or more
+  (`CHOREOGRAPHY.openingStill`: the trial's detector's own threshold). `keyword-hold` reads a word's size in the world (its
+  frame box over the camera's zoom), so a word shown while the camera pushes is not read as never whole.
 
 ## Bounds
 
@@ -410,7 +412,7 @@ checkChoreography({ drawn, ...plan.checkInput });   // the critics over the film
 | `planners/intent.js` | the intent read against the kit, its beats walked once in time order so what cannot be played is refused before anything is placed |
 | `planners/chains.js` | which routes a go rides: fewest routes, then the shorter distance, then the intent's order; either way unless `oneWay` |
 | `planners/time.js` | the springs' times: an entrance's whole (within 1/255), an exit (half), a role's settle, alpha at t, the reading law |
-| `planners/seen.js` | what a record at 30 a second sees change: an entrance's visible steps, a flight's visible motion |
+| `planners/seen.js` | what a record sees change, read at 60 a second (the rate that sees least): an entrance's visible steps, a flight's visible motion |
 | `planners/schedule.js` | `schedule`: one mover at a time, words after the settle, a change holds its piece |
 | `planners/stills.js` | the still stretches a plan leaves, the camera's pushes counted: planned rests (with `most`) and notes |
 | `planners/rests.js` | `rest`: where a resting piece stands (the plan's `stands`) |
@@ -432,39 +434,50 @@ checkChoreography({ drawn, ...plan.checkInput });   // the critics over the film
 
 Where the addendum leaves a choice, or where the build had to differ from it, the reading taken and why.
 
-- **Still stretches are read once the camera's pushes are known** (the `frame` step writes `plannedRests`, the schedule
-  writes the flights and changes it saw). A camera move is motion to the rests critic, so a reading hold the camera pushes
-  through is no still stretch, and a close's hold is one. The schedule could not know this before the frame was planned.
-- **A stretch is what a record sees** (`seen.js`): an alpha's last steps under one 8-bit level a frame and a ride's first and
-  last motion under 0.2 px a frame are drawn but not seen as change, so the planner reads each change's seen part at the film
-  rate (30 a second) and home's zoom (the least the plan shows). Without this a planned 1.0 s rest read 1.1 s on the drawn film.
-- **A reading hold's `most` is its length** (the reading time, plus the entrance's last steps too faint to see), so a hold
-  of 1.2 s is planned at 1.2 s, never under its own reading time; a stretch that runs out of the opening is classed both
-  ways (an opening note and a planned rest or a note), because a record may sample its start just past 6 s.
-- **Ports level with each other and something between them have no one-bend way**: every elbow lies on the straight line
-  (the candidate is dropped as not turning), so the route is kept straight, `clear: false`, with the warning — round 1's
-  critic says the same of the drawn way.
-- **The room**: stands and plates stay inside the safe area under the view that fits the stops (computable before anything
-  is placed), so home is that view by construction.
+- **One law.** Wherever a planner decides that something is clear, fits or lasts long enough, it asks the critic's own
+  function: a route's shape by `ways.js · shapeOf` / `SHAPE_FAULTS` and its crossings by `timesCrossed` (route-shape's own;
+  the planner's port angle, clearance and touch tests sit beside them, stricter); a plate's margin in the critic's unit
+  (6 frame px, so 6 ÷ home's zoom in the world); a reading hold by `reading.js`; the plan's own check by round 1's critics.
+- **Still stretches are read once the camera's pushes are known** (the `frame` step writes `plannedRests`, the schedule the
+  flights and changes it saw). A camera move is motion to the rests critic, so a reading hold the camera pushes through is
+  no still stretch, and a close's hold is one. The camera is seen moving while any point the kit draws (the hull of its
+  things' corners and its routes' ends) steps 0.2 px a frame.
+- **A stretch is what a record sees, at the rate that sees least** (`seen.js`): an alpha's last steps under one 8-bit level a
+  sample and a ride's first and last creep are drawn but not seen as change, so each change is read as briefly as 60
+  samples a second sees it (a spot's veil at its drawn alpha, 1 − share), and every still stretch is kept
+  `CHOREOGRAPHY.sampleMargin` (two intervals at 15 a second) under the limit it is judged by. So the plan's promise holds at
+  15, 30 and 60 samples a second (the property draws at all three).
+- **A reading hold names its text** (`reads`); the critic computes the limit. A stretch that runs out of the opening is
+  classed both ways (an opening note and a planned rest or a note), because a record may sample its start just past 6 s.
+- **Ports level with each other and something between them have no one-bend way**: every elbow lies on the straight line,
+  so the route is kept straight, `clear: false`, and the warning says, kind by kind, what was tried and why it failed.
+- **The room**: stands and plates stay inside the safe area under the view that fits the stops, so home is that view by
+  construction, held `homeInset` (0.5 frame px) inside the safe area so a float's round trip through a push never tips a
+  stop over.
 - **Labels and plates live in the world**; a thing fixed to the screen is a legend. A close is checked for every label shown
-  while the camera is away, at the close and at 24 views on the way (a plate can drift out between two views that hold it).
+  while the camera is away, at the close and at 24 views on the way.
 - **One alpha law**: every entrance and exit — a label, a key word, a piece shown or hidden, a spot's veil, a strike —
-  eases on the text spring; an exit takes half an entrance.
-- **A go of a piece not shown then is refused**, naming both beats (the order of beats is the author's, known before
-  anything is placed); a group must be named in `groups` and stand at one stop.
-- **The decide loop's fixes**: a plate over a drawn way (pass 1 knew only the straight lines), a plate labels-clear finds
-  over something, and a stand on another piece's way (stands are placed before any way exists) or one rest-beside finds;
-  each is taken once, pass 2 places again with the ways known, and what pass 2 does not clear is reported with both tries.
+  eases on the text spring; an exit takes half an entrance. A landing's run past is tapered to end exactly on its stand.
+- **What is not on screen cannot be named**: a go, a label, a key word, a spot or a close on a piece not shown then, and a
+  hide of what is not shown, are refused naming both beats; a group is a list in a go (or `intent.groups`), one group a piece.
+- **The decide loop's fixes**: a plate over a drawn way (pass 1 knew only the straight lines), a plate labels-clear finds over
+  something, a stand on another piece's way or one rest-beside finds; each is taken once, pass 2 places again with the ways
+  known, and what pass 2 does not clear is reported with both tries.
+- **Nothing is passed in silence**: a stop at a work bound is a warning; a label asked for and not placed is in `callouts`
+  with `placed: false`; `clear` flags are set from the final check; a film that ends before its work is said.
 
 ### Bounds (round 4)
 
-An intent holds at most 64 pieces, 1,024 routes and labels, 4,096 beats (a show or a go names at most 64), 1,024 reactions;
+An intent holds at most 64 pieces, 1,024 routes and labels, 4,096 beats (a show or a go names at most 64) making at most
+8,192 changes on screen and 1,024 closes, 1,024 reactions;
 a kit 4,096 things of 16 ports, 64 pieces, 8,192 measured texts, every coordinate within `worldMost` (100,000 world px) of
 0 and every port within `portReach` (64 px) of its stop — refused, naming the entry and the field, past any of them. Work
 that grows with what the caller hands is counted against `mostPairs` per planner and ends with a note saying how far it got
 (never a pass): the routes' candidate tests and the grid cells they walk (`geometry.js · grid` walks only the cells a stretch
 crosses inside the room — a stretch 1e9 px long costs the room's width in cells), the callouts' comparisons, the check's
-plate-and-stand-on-a-way comparisons; the still record judges at most `mostStates` (256) resting states. Loops whose length a
+plate-and-stand-on-a-way look-ups (a grid of the ways' stretches); the still record judges what never moves once and at most
+`mostStates` (256) resting states, each by what it shows and the things beside it; chains are found in layers, three numbers
+a stop and at most 16 trees kept. Loops whose length a
 caller could set are fixed or halved: 20 callout places; 22 route candidates, each bend at most 16 stretches; a ride's and a
 push's seen motion found by halving (40 steps); a run past scanned over its own settle (under 2 s); a close's labels at 24
 views; the schedule's queue a heap and its flights halved; stands against an index built once. Counted, never timed:

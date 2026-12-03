@@ -18,7 +18,7 @@ import { boxIndex } from '../index.js';
 import { workBound } from '../work.js';
 import { finding } from './findings.js';
 import { rounded, segmentBox, segmentsCross, dist, angleBetween, grid } from './geometry.js';
-import { shapeOf, SHAPE_FAULTS, lengthInside } from '../ways.js';
+import { shapeOf, SHAPE_FAULTS, lengthInside, timesCrossed, segmentIndex } from '../ways.js';
 import { quoted, span } from '../words.js';
 
 const FACE = Object.freeze({ up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] });
@@ -33,7 +33,7 @@ export function routesOf({ intent, kit, count = undefined }) {
   // the room routes are laid in: the kit's things, grown by the furthest an elbow and its bend reach from a port
   const reach = C.portStub.value + C.bendSteps.value * C.bendStep.value + C.bendRadius.value + CHOREOGRAPHY.portReach.value;
   const all = kit.things.map((t) => t.box), room = [Math.min(...all.map((b) => b[0])) - reach, Math.min(...all.map((b) => b[1])) - reach, Math.max(...all.map((b) => b[2])) + reach, Math.max(...all.map((b) => b[3])) + reach];
-  const laid = grid(200, room, () => work.tick());
+  const laid = grid(200, room, () => work.tick()), laidRoutes = new Map();
   let halted = null;
   for (const [n, r] of intent.routes.entries()) {
     const fromPort = things.get(r.from.stop).ports.find((p) => p.name === r.from.port), toPort = things.get(r.to.stop).ports.find((p) => p.name === r.to.port);
@@ -67,7 +67,7 @@ export function routesOf({ intent, kit, count = undefined }) {
       // the planner's own, stricter: each end leaves or meets its port along its facing; clear of a device by routeClear
       const out = [points[1][0] - P[0], points[1][1] - P[1]], into = [Q[0] - points.at(-2)[0], Q[1] - points.at(-2)[1]];
       if (angleBetween(out, f) > C.portAngle.value + 1e-9 || angleBetween(into, [-g[0], -g[1]]) > C.portAngle.value + 1e-9) fails.push('meets a port at a slant');
-      let near = null, crossed = null;
+      let near = null, crossed = [];
       for (let i = 1; i < points.length && !near; i += 1) {
         const a = points[i - 1], b = points[i];
         for (const t of obstacles.meeting([Math.min(a[0], b[0]) - clearance, Math.min(a[1], b[1]) - clearance, Math.max(a[0], b[0]) + clearance, Math.max(a[1], b[1]) + clearance])) {
@@ -77,11 +77,16 @@ export function routesOf({ intent, kit, count = undefined }) {
         }
       }
       if (near) fails.push(lengthInside(points, near.box) > 1e-9 ? `passes under ${near.role} ${quoted(near.id)}` : `comes within ${C.routeClear.value} px of ${near.role} ${quoted(near.id)}`);
-      for (let i = 1; i < points.length && !crossed; i += 1) for (const e of laid.near(points[i - 1], points[i])) { work.tick(); if (segmentsCross(points[i - 1], points[i], e.a, e.b)) { crossed = e.item; break; } }
-      if (crossed) fails.push(`crosses route ${quoted(crossed)}`);
+      // crossings: route-shape's own count (ways.js · timesCrossed, strictly through each other) against every earlier route
+      // the grid finds near, and the planner's stricter touch test beside it
+      const nearIds = new Set(), crossing = new Set();
+      for (let i = 1; i < points.length; i += 1) for (const e of laid.near(points[i - 1], points[i])) { work.tick(); nearIds.add(e.item); if (segmentsCross(points[i - 1], points[i], e.a, e.b)) crossing.add(e.item); }
+      for (const id of nearIds) { if (crossing.has(id)) continue; const other = laidRoutes.get(id); if (timesCrossed(points, other.points, other.index, () => work.tick()) > 0) crossing.add(id); }
+      crossed = [...crossing];
+      if (crossed.length) fails.push(`crosses route ${quoted(crossed[0])}${crossed.length > 1 ? ` and ${crossed.length - 1} more` : ''}`);
       judged.push({ ...c, points, radius, stretches, detour: shape.detour, fails, crossed });
     }
-    if (!judged.length) judged.push({ family: 'straight', kind: 'straight', points: [P, Q].map(r4), radius: null, stretches: 0, detour: 1, fails: ['not judged: the work bound was reached'], crossed: null });
+    if (!judged.length) judged.push({ family: 'straight', kind: 'straight', points: [P, Q].map(r4), radius: null, stretches: 0, detour: 1, fails: ['not judged: the work bound was reached'], crossed: [] });
     if (work.spent()) halted ??= { n: n + 1 };
     const passing = judged.filter((c) => !c.fails.length);
     const pick = passing.length ? passing.reduce((a, b) => (b.detour < a.detour - 1e-9 ? b : a)) : judged.reduce((a, b) => (b.fails.length < a.fails.length || (b.fails.length === a.fails.length && b.detour < a.detour - 1e-9) ? b : a));
@@ -91,10 +96,11 @@ export function routesOf({ intent, kit, count = undefined }) {
     const why = passing.length ? `${shape}: detour ${span(pick.detour)} (at most ${C.detour.value})${said ? `; nearer ways fail: ${said}` : ''}` : `no way with one bend passes: kept ${shape}, which ${pick.fails.join(' and ')}`;
     if (!passing.length) findings.push(finding('route', r.id, 'warn', `route ${quoted(r.id)}: no way with one bend passes — ${triedInWords(judged, flat, fromName, toName)}`, `move a port of ${quoted(r.from.stop)} or ${quoted(r.to.stop)}, or what is in the way`));
     for (let i = 1; i < pick.points.length; i += 1) laid.add(pick.points[i - 1], pick.points[i], r.id);
+    laidRoutes.set(r.id, { points: pick.points, index: segmentIndex(pick.points) });
     routes.push({ id: r.id, from: fromName, to: toName, points: pick.points, width, bends: pick.corner ? 1 : 0, detour: Number(pick.detour.toFixed(4)), clear: passing.length > 0, family: pick.corner ? pick.family : 'straight', why, crosses: pick.crossed });
   }
   // a crossing makes both routes of the pair unclear, the earlier one too (its flag was set before the later was laid)
-  for (const r of routes) if (r.crosses) { const other = routes.find((x) => x.id === r.crosses); if (other?.clear) { other.clear = false; other.why += `; crossed by route ${quoted(r.id)}, laid after it`; } }
+  for (const r of routes) for (const id of r.crosses) { const other = routes.find((x) => x.id === id); if (other?.clear) { other.clear = false; other.why += `; crossed by route ${quoted(r.id)}, laid after it`; } }
   for (const r of routes) delete r.crosses;
   if (halted) findings.push(finding('route', null, 'warn', `route stopped after ${work.used} comparisons (the most a planner makes, CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${halted.n} of ${intent.routes.length} routes routed; the rest drawn straight — not passed`, 'route fewer routes at once'));
   return { routes, findings };

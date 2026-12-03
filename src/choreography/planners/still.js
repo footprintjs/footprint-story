@@ -28,7 +28,7 @@ import { toFrame, pointToFrame } from '../boxes.js';
 import { fnv1a } from '../../seed/seeded.js';
 import { choreographyAt } from './sampler.js';
 import { corridorsOf } from './ways.js';
-import { meets } from './geometry.js';
+import { meets, grid } from './geometry.js';
 import { quoted } from '../words.js';
 import { workBound } from '../work.js';
 import { boxIndex } from '../index.js';
@@ -82,11 +82,11 @@ function routeBatches(routes, devices, home, out = []) {
   return routeBatches(routes.slice(half), devices, home, out);
 }
 
-export function checkPlan(plan, kit, activity, sizes, ends, count = undefined) {
+export function checkPlan(plan, kit, activity, sizes, ends, count = undefined, countMarks = undefined) {
   const findings = [], times = restingTimes(activity, ends), most = CHOREOGRAPHY.mostStates.value, seen = new Set();
   const planRead = readPlan(plan.checkInput.plan), framings = readFramings(plan.checkInput.framings), home = plan.framings.home;
   const judge = (frame, critics, t) => {
-    if (count) for (let k = 0; k < frame.marks.length; k += 1) count();
+    if (countMarks) for (let k = 0; k < frame.marks.length; k += 1) countMarks();
     const input = asRead({ drawn: readDrawn([frame]), plan: planRead, framings, glossary: null, lines: null });
     for (const critic of critics) for (const f of judgeCritic(critic, input).findings) {
       if (f.level !== 'warn' || f.who === null) continue;
@@ -119,18 +119,23 @@ export function checkPlan(plan, kit, activity, sizes, ends, count = undefined) {
   const corridors = corridorsOf(plan.movers.flatMap((m) => m.ways.map((w) => ({ ...w, from: m.leaves, to: m.still }))), sizes);
   const during = (a0, a1, b0, b1) => a0 < (b1 ?? Infinity) - 1e-9 && b0 < (a1 ?? Infinity) - 1e-9;
   // each plate and stand against each way's stretch is counted (work.js): past the bound the rest are not judged — said
-  const work = workBound(count);
-  const meetsWay = (k, box, from, to, piece) => { work.tick(); return k.piece !== piece && during(from, to, k.from, k.to) && meets(k.box, box); };
+  // the ways' stretches in a grid (geometry.js, walked cell by cell): a plate or a stand asks the cells its box covers, never
+  // every way (0.44.0 review: every stand against every way grew as stops × goes), each one looked at counted (work.js)
+  const work = workBound(count), all = [...plan.stands.map((x) => x.box), ...plan.callouts.filter((c) => c.placed !== false).map((c) => c.plate), ...corridors.map((k) => k.box)];
+  const room = all.length ? [Math.min(...all.map((b) => b[0])), Math.min(...all.map((b) => b[1])), Math.max(...all.map((b) => b[2])), Math.max(...all.map((b) => b[3]))] : [0, 0, 1, 1];
+  const ways = grid(200, room, () => work.tick()), reach = Math.max(0, ...corridors.map((k) => Math.max(...k.half)));
+  for (const k of corridors) ways.add(k.a, k.b, k);
+  const hitOf = (box, from, to, piece) => ways.nearBox([box[0] - reach, box[1] - reach, box[2] + reach, box[3] + reach]).map((e) => e.item).find((k) => k.piece !== piece && during(from, to, k.from, k.to) && meets(k.box, box));
   let halted = null;
   for (const [n, c] of plan.callouts.entries()) {
     if (work.spent()) { halted = `${n} of ${plan.callouts.length} plates`; break; }
     if (c.placed === false) continue;
-    const hit = corridors.find((k) => meetsWay(k, c.plate, c.enters, c.gone, c.owner));
+    const hit = hitOf(c.plate, c.enters, c.gone, c.owner);
     if (hit) findings.push({ planner: 'check', critic: 'way', who: c.id, level: 'warn', message: `${c.role === 'keyword' ? 'key word' : 'label'} ${quoted(c.id)} lies on ${hit.what} (${t2(hit.from)}–${t2(hit.to)} s)`, fix: 'its next place', at: hit.from, fixable: true });
   }
   for (const [n, s] of plan.stands.entries()) {
     if (halted || work.spent()) { halted ??= `every plate, ${n} of ${plan.stands.length} stands`; break; }
-    const hit = corridors.find((k) => meetsWay(k, s.box, s.from, s.until, s.piece));
+    const hit = hitOf(s.box, s.from, s.until, s.piece);
     if (hit) findings.push({ planner: 'check', critic: 'way', who: s.piece, level: 'warn', message: `${quoted(s.piece)} stands at ${quoted(s.stop)} on ${hit.what} (${t2(hit.from)}–${t2(hit.to)} s)`, fix: 'its next side', at: s.from, fixable: true, stand: { piece: s.piece, stop: s.stop, boxes: corridors.filter((k) => k.piece === hit.piece && during(s.from, s.until, k.from, k.to)).map((k) => k.box), what: hit.what } });
   }
   if (halted) findings.push({ planner: 'check', critic: 'way', who: null, level: 'warn', message: `the way check stopped after ${work.used} comparisons (CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${halted} judged; the rest not judged — not passed`, fix: 'plan fewer labels and pieces at once', at: null, fixable: false });
