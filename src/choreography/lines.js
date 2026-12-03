@@ -23,7 +23,8 @@
 import { CHOREOGRAPHY } from './numbers.js';
 import { refuse, shown, readRecord, readList, readName, readNumber, guarded } from './read.js';
 import { moment } from './words.js';
-import { DEFAULT_RULES, saidWords, timed } from './said.js';
+import { DEFAULT_RULES, saidWords, timed, endOf } from './said.js';
+import { cutTo } from './words.js';
 import { UNSPACED } from '../spoken/unspaced.js';
 
 export const LINE_KEYS = Object.freeze(['id', 'text', 'at', 'words', 'slots']);
@@ -31,17 +32,25 @@ export const LINE_KEYS = Object.freeze(['id', 'text', 'at', 'words', 'slots']);
 export const MOST_TEXT = 10000;
 const SAID = new WeakMap();
 
-/** The voice's timed words, read: [{text, start, end}], starts in order, each start at or before its end. */
+/**
+ * The voice's timed words, read: [{text, start, end}], starts in order, each start at or before its end, and each end at
+ * most CHOREOGRAPHY.wordOverlap past the next word's start — a voice says its words in turn. WHY end too: one word's end
+ * stretched far into the future both hides a repeat after it and makes an earlier saying seem to end just before a later
+ * one; a word's end is a time a check measures from, so it is held to the next word.
+ */
 function readVoice(v, what) {
-  const most = CHOREOGRAPHY.mostWords.value;
+  const most = CHOREOGRAPHY.mostWords.value, overlap = CHOREOGRAPHY.wordOverlap.value;
   return Object.freeze(readList(v, what, most).map((w, k) => {
     const at = `${what}[${k}]`, r = readRecord(w, ['text', 'start', 'end'], at);
     if (typeof r.text !== 'string' || r.text.length > MOST_TEXT) refuse(`${at}.text is the word as the voice said it — not ${shown(r.text)}`);
     readNumber(r.start, `${at}.start`, { lo: 0 });
     readNumber(r.end, `${at}.end`, { lo: r.start });
     return Object.freeze({ text: r.text, start: r.start, end: r.end });
-  }).map((w, k, all) => {
+  }).map((w, k, all) => {   // the order of the starts first, so a word said out of order is named as that
     if (k && w.start < all[k - 1].start) refuse(`${what}[${k}].start is at or after the word before it (${all[k - 1].start} s) — not ${w.start}: a voice says its words in order`);
+    return w;
+  }).map((w, k, all) => {
+    if (k + 1 < all.length && w.end > all[k + 1].start + overlap) refuse(`${what}[${k}].end is at most the next word's start (${all[k + 1].start} s) plus ${overlap} s — not ${w.end}: a voice says its words in turn`);
     return w;
   }));
 }
@@ -56,7 +65,7 @@ export function readLines(v, what = 'lines', rules = DEFAULT_RULES) {
 
 function readAll(v, what, rules) {
   const list = readList(v, what, CHOREOGRAPHY.mostLines.value), ids = new Set(), out = [], words = [], lines = [];
-  let end = 0, start = null, letters = 0, timedWords = 0;
+  let end = 0, start = null, letters = 0, timedWords = 0, before = null;   // before: the last line's voice and start
   list.forEach((x, i) => {
     const at = `${what}[${i}]`, r = readRecord(x, LINE_KEYS, at);
     if (typeof r.text !== 'string' || r.text.length > MOST_TEXT) refuse(`${at}.text is the line as written ('' says nothing), at most ${MOST_TEXT} letters — not ${shown(r.text)}`);
@@ -64,7 +73,7 @@ function readAll(v, what, rules) {
     if (letters > CHOREOGRAPHY.mostLetters.value) refuse(`${what}: a script check reads at most ${CHOREOGRAPHY.mostLetters.value} letters — ${at} passes it: check the script in parts`);
     if (r.id !== undefined) {
       readName(r.id, `${at}.id`);
-      if (ids.has(r.id)) refuse(`${at}.id is "${r.id}" again: one line a name`);
+      if (ids.has(r.id)) refuse(`${at}.id is ${JSON.stringify(cutTo(r.id, 40))} again: one line a name`);
       ids.add(r.id);
     }
     if (r.at !== undefined) {
@@ -82,11 +91,20 @@ function readAll(v, what, rules) {
     const said = saidWords(r.text, { slots, rules }, at);
     if (words.length + said.length > CHOREOGRAPHY.mostWords.value) refuse(`${what}: a script check reads at most ${CHOREOGRAPHY.mostWords.value} words as spoken — ${at} passes it: check the script in parts`);
     start = r.at ?? end;
+    // the line before's voice ends where this line starts, at the latest: given an `at`, a word past it is refused; with
+    // none (back to back), its last word's end is taken to be this start — one stretched end moves nothing after it
+    if (before?.voice?.length) {
+      const k = before.voice.length - 1, ends = before.at + before.voice[k].end;
+      if (r.at !== undefined && ends > r.at + CHOREOGRAPHY.wordOverlap.value) refuse(`${what}[${i - 1}].words[${k}].end runs to ${ends} s, past ${at}'s start (${r.at} s) by more than ${CHOREOGRAPHY.wordOverlap.value} s: a line's voice ends before the next line starts`);
+      const w = before.lastSaid;
+      if (w !== null && words[w].end > start) words[w] = Object.freeze({ ...words[w], end: Math.max(words[w].start, start) });
+    }
     const t = timed(said, voice, start, at);
     const unspaced = said.filter((w) => UNSPACED.test(w.raw)).map((w) => w.raw);
-    for (const w of t.words) words.push(Object.freeze({ ...w, line: i }));
-    lines.push(Object.freeze({ who: r.id ?? at, at: start, end: t.end, voiced: voice !== null, count: said.length, unspaced: Object.freeze(unspaced) }));
-    end = t.end;
+    for (const w of t) words.push(Object.freeze({ ...w, line: i }));
+    end = endOf(t, start);
+    before = { voice, at: start, lastSaid: t.length ? words.length - 1 : null };
+    lines.push(Object.freeze({ who: r.id ?? at, at: start, end, voiced: voice !== null, count: said.length, unspaced: Object.freeze(unspaced) }));
     out.push(Object.freeze({ ...(r.id !== undefined ? { id: r.id } : {}), text: r.text, ...(r.at !== undefined ? { at: r.at } : {}), ...(voice ? { words: voice } : {}), ...(slots ? { slots } : {}) }));
   });
   const read = Object.freeze(out);

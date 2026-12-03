@@ -1,8 +1,8 @@
 // Round 2 · the script checks as properties, seeded (FC_RUNS=20000 npm test runs a deep sweep):
 //  1. a script with no repeated run of `least` words gives no said-again warning, whatever its case, punctuation, line
 //     breaks or digits;
-//  2. said-again warns exactly when a quadratic oracle finds two sayings of one `least`-word run, the later starting
-//     after the earlier ended and within the window of its end — with times from the estimate or from a voice;
+//  2. said-again agrees with an oracle written from the README's sentence alone (the most recent earlier saying, grown,
+//     gated on its END) — with times from the estimate or from a voice;
 //  3. one-name warns once for each not-name said, at its word's time, and never for a script that says none.
 // Every word comes from a made-up vocabulary.
 import test from 'node:test';
@@ -50,16 +50,23 @@ function linesOf({ words, shown, breaks, voice, times }) {
   return { lines: lines.map((l) => (voice ? { text: l.text.join(' '), at: l.at, words: l.words } : { text: l.text.join(' ') })), clock };
 }
 
-/** The quadratic oracle: two sayings of one run of `least` words, the later starting after the earlier ended, within the window. */
+/**
+ * The oracle, written from the README's sentence and nothing else (quadratic, on purpose): at word j, take the most recent
+ * earlier saying of j's first `least` words that ended before j began; grow the pair while the two go on alike and the
+ * earlier still ends before j; j is a saying again when it starts within `window` of that grown saying's END.
+ * → for each such j, {j, i, a}: the earlier saying runs from i to a.
+ */
 function oracle(clock, least, window) {
+  const out = [], same = (x, y, k) => { for (let m = 0; m < k; m += 1) if (clock[x + m].word !== clock[y + m].word) return false; return true; };
   for (let j = 0; j + least <= clock.length; j += 1) {
-    for (let i = 0; i + least <= j; i += 1) {
-      let same = true;
-      for (let k = 0; k < least && same; k += 1) same = clock[i + k].word === clock[j + k].word;
-      if (same && clock[j].start - clock[i + least - 1].end <= window + 1e-9) return true;
-    }
+    let i = -1;
+    for (let x = j - least; x >= 0; x -= 1) if (same(x, j, least)) { i = x; break; }
+    if (i < 0) continue;
+    let length = least;
+    while (i + length < j && j + length < clock.length && clock[i + length].word === clock[j + length].word) length += 1;
+    if (clock[j].start - clock[i + length - 1].end <= window + 1e-9) out.push({ j, i, a: i + length - 1 });
   }
-  return false;
+  return out;
 }
 const anyRepeat = (words, least) => { const seen = new Set(); for (let j = 0; j + least <= words.length; j += 1) { const key = words.slice(j, j + least).join(' '); if (seen.has(key)) return true; seen.add(key); } return false; };
 
@@ -74,13 +81,19 @@ test('a script with no repeated run of `least` words gives no said-again warning
   assert.ok(judged > RUNS / 2, `most scripts say something (${judged} of ${RUNS})`);
 });
 
-test('said-again warns exactly when the quadratic oracle finds a run said again inside the window — estimated or voiced', () => {
+test('said-again agrees with the oracle written from the README\'s sentence: every saying again it names is reported (whole, or inside a reported one), and every report is one — estimated or voiced', () => {
   let found = 0, voicedFound = 0;
   fc.assert(fc.property(scriptArb(NARROW, 24, 8), fc.integer({ min: 2, max: 4 }), fc.double({ min: 0.2, max: 10, noNaN: true }), (script, least, window) => {
-    const { lines, clock } = linesOf(script), r = saidAgain(lines, { least, window });
-    const warned = r.findings.some((f) => f.level === 'warn'), expected = oracle(clock, least, window);
-    assert.equal(warned, expected, JSON.stringify({ lines, least, window }));
-    if (expected) { found += 1; if (script.voice) voicedFound += 1; }
+    const { lines, clock } = linesOf(script), r = saidAgain(lines, { least, window }), why = JSON.stringify({ lines, least, window });
+    const reported = r.measures['said-again'].filter((m) => m.basis.kind === 'repeat').map((m) => m.basis), expected = oracle(clock, least, window);
+    // every report starts at a j the oracle names, with the same earlier saying
+    for (const b of reported) assert.deepEqual(expected.find((e) => e.j === b.later[0]) && [b.earlier[0], b.earlier[1]], [expected.find((e) => e.j === b.later[0])?.i, expected.find((e) => e.j === b.later[0])?.a], why);
+    // every j the oracle names is reported: at its start, or inside a later saying already reported (partly, never missed)
+    for (const { j } of expected) assert.ok(reported.some((b) => b.later[0] <= j && j <= b.later[1]), `${why}: j = ${j} is not reported`);
+    // reports go forward and never share a later word
+    reported.forEach((b, k) => { if (k) assert.ok(b.later[0] > reported[k - 1].later[1], why); });
+    assert.equal(r.findings.some((f) => f.level === 'warn'), expected.length > 0, why);
+    if (expected.length) { found += 1; if (script.voice) voicedFound += 1; }
   }), { numRuns: RUNS, seed: SEED + 1 });
   assert.ok(found > RUNS / 4 && voicedFound > RUNS / 10, `repeats are found, voiced ones too (${found}, ${voicedFound} of ${RUNS})`);
 });

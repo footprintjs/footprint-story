@@ -44,13 +44,14 @@ export const oneNameCritic = defineScriptCritic({
   name: 'one-name',
   limit: 0,
   idle: 'there is no glossary (glossary: {thing: [name, …]})',
+  idleFor: ({ glossary }) => (glossary ? 'the glossary names no thing (glossary: {thing: [name, …]})' : 'there is no glossary (glossary: {thing: [name, …]})'),
   measure({ glossary, lines, drawn }, { count }) {
-    if (!glossary) return null;
+    if (!glossary || !Object.keys(glossary).length) return null;   // an empty glossary names nothing to judge: not run, never a pass
     const s = lines ? sayingsOf(lines) : null, ix = namesOf(glossary, s ? s.rules : DEFAULT_RULES), list = capped();
-    for (const { name, things } of ix.shared) list.add('warn', { who: name, value: things.length, basis: { kind: 'shared', things } });
-    for (const { name, thing, of } of ix.crossed) list.add('note', { who: thing, value: of.length, basis: { kind: 'crossed', name, of } });
+    for (const { name, things } of ix.shared) list.add('warn', () => ({ who: name, value: things.length, basis: { kind: 'shared', things } }));
+    for (const { name, thing, of } of ix.crossed) list.add('note', () => ({ who: thing, value: of.length, basis: { kind: 'crossed', name, of } }));
     let said = 0;
-    if (!s) list.add('note', { who: null, value: 0, basis: { kind: 'no-lines' } });
+    if (!s) list.add('note', () => ({ who: null, value: 0, basis: { kind: 'no-lines' } }));
     else {
       const named = new Set();
       for (const hit of ix.said(s.words, count)) {
@@ -60,13 +61,13 @@ export const oneNameCritic = defineScriptCritic({
         if (owners.length) continue;   // also a name of another thing: taken as that one's (a crossed note says so)
         const first = s.words[hit.at], line = s.lines[first.line];
         for (const e of hit.entries) {
-          list.add('warn', { who: line.who, value: first.start, basis: { kind: 'called', thing: e.thing, name: e.name, said: phrase(s.words.slice(hit.at, hit.at + hit.length)), at: first.start, estimated: !line.voiced, names: glossary[e.thing].names } });
+          list.add('warn', () => ({ who: line.who, value: first.start, basis: { kind: 'called', thing: e.thing, name: e.name, said: phrase(s.words, hit.at, hit.at + hit.length), at: first.start, estimated: !line.voiced, names: glossary[e.thing].names } }));
         }
       }
-      for (const [thing, { names }] of Object.entries(glossary)) if (!named.has(thing)) list.add('note', { who: thing, value: 0, basis: { kind: 'unnamed', names } });
-      for (const line of s.lines) if (line.unspaced.length) list.add('note', unspacedEntry(line, 'a name'));
+      for (const [thing, { names }] of Object.entries(glossary)) if (!named.has(thing)) list.add('note', () => ({ who: thing, value: 0, basis: { kind: 'unnamed', names } }));
+      for (const line of s.lines) if (line.unspaced.length) list.add('note', () => unspacedEntry(line, 'a name'));
     }
-    if (drawn !== undefined) list.add('note', { who: null, value: 0, basis: { kind: 'screen' } });
+    if (drawn !== undefined) list.add('note', () => ({ who: null, value: 0, basis: { kind: 'screen' } }));
     return [...list.entries(), { who: null, value: said, basis: { kind: 'judged', things: Object.keys(glossary).length, lines: s ? s.lines.length : 0, said } }];
   },
   finding(value, who, basis) {

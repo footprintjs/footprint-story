@@ -39,8 +39,9 @@ export function readGlossary(glossary) {
   const things = Object.keys(glossary);
   if (things.length > MOST_THINGS) refuse(`the glossary holds at most ${MOST_THINGS} things — not ${things.length}`);
   return deepFreeze(Object.fromEntries(things.map((thing) => {
-    const read = readThing(stored(glossary, thing, `glossary.${thing}`), `glossary.${thing}`);
-    if (!read.names.length) refuse(`glossary.${thing} names the thing at least once`);
-    return [readName(thing, 'a glossary thing'), read];
+    readName(thing, 'a glossary thing');   // first: a refusal names the thing, and a name is at most 128 letters
+    const at = `glossary.${thing}`, read = readThing(stored(glossary, thing, at), at);
+    if (!read.names.length) refuse(`${at} names the thing at least once`);
+    return [thing, read];
   })));
 }

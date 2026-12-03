@@ -1,49 +1,61 @@
 /**
- * Runs of words said again: the one repeated-phrase rule (R10 · said-again), over a script's words as spoken, in time
- * linear in its length.
+ * Runs of words said again: the one repeated-phrase rule (R10 · said-again), over a script's words as spoken.
  *
- *   repeats(words, { least, window, count? })
+ *   repeats(words, { least, window, count?, most? })
  *     words  [{norm, start, end}] in the order said (lines.js · sayingsOf: across sentence and line ends)
- *     → [{ earlier: [i0, i1], later: [j0, j1], gap }]   word indices, inclusive; gap in seconds (0 or more), from the
- *       earlier saying's last word's end to the later one's first word's start
+ *     → { found: [{ earlier: [i0, i1], later: [j0, j1], gap }], stopped: null | { at, used } }
+ *       word indices, inclusive; gap in seconds (0 or more), from the earlier saying's last word's END to the later
+ *       saying's first word's start
  *
- * The rule:
- * 1. A run of `least` words (compared as normSpeech compares, so case, punctuation and a number's digits aside) is said
- *    again at j when the same run was said at an earlier i that ENDED before j began (i + least ≤ j: a saying that starts
- *    inside the one before it is the same breath, not a saying again), and j starts at most `window` seconds after that
- *    saying's last word ended. Of the earlier sayings the nearest is taken: it is the one in the window, if any is.
- * 2. Found at its first `least` words, a run said again is grown word by word while the two sayings go on alike (and the
- *    earlier still ends before the later begins), so a longer repeat is ONE finding, never one per `least`-word window
- *    inside it. The words of a later saying already reported are not looked at again as the start of another, but they
- *    are still remembered as sayings for what comes after — so a phrase said three times is two findings, the second
- *    against the first and the third against the second.
+ * THE RULE (the README's sentence; the property test's oracle is written from it, not from this code):
+ *   At word j, take the most recent earlier saying of j's first `least` words that ended before j began (at i, with
+ *   i + least ≤ j: a saying that starts inside the one before it is the same breath, not a saying again). Grow the pair
+ *   word by word while the two go on alike and the earlier still ends before j. The run is said again when j starts at
+ *   most `window` seconds after the END of that grown earlier saying.
+ * A later saying reported covers its words: a run that starts inside it is part of that finding — reported partly, never
+ * missed outright — so a longer repeat is ONE finding, and a phrase said three times is two (each against the one before).
  *
- * WHY linear: a script is the caller's input, as long or as hostile as it likes ("the the the …"). Each position builds
- * one key of `least` words, keeps at most `least` earlier positions per key (the overlapping ones are all within
- * `least` of it, so the nearest that ended before it is always kept) and looks at those, and each word is grown over at
- * most once — at most about 2·least·n + n steps, `count` (a test's counter) called once for each.
+ * WHY grow before the gate: a 30-word sentence said twice back to back ends its first saying 10 s after it began; gated on
+ * its first three words it was never "within 8 s". The listener heard the whole sentence end a moment ago.
+ *
+ * WHY it stays linear: each position builds one key of `least` words and keeps at most `least` earlier positions per key
+ * (the overlapping ones are all within `least` of it, so the nearest that ended before it is always kept) — 2·least steps a
+ * word. Growing walks an ALIGNMENT (the offset j − i): the matching stretch found on an alignment is remembered, so a later
+ * pair on the same alignment inside it reads its end in one step instead of growing again ("when a grown pair is outside
+ * the window, the starts inside it on that alignment end at the same place, or at j − 1 when the two sayings abut"). Each
+ * word of an alignment is grown over at most once. Growing on many alignments at once is counted against `most`
+ * (CHOREOGRAPHY.mostPairs) and, past it, the search stops between two words and says where (`stopped`) — never a silent
+ * stop, never a pass for what it did not reach. `count` (a test's counter) is called once per step.
  */
 
-export function repeats(words, { least, window, count = undefined }) {
-  const tick = count ?? (() => {}), recent = new Map(), out = [], n = words.length;
-  let covered = -1;   // the last word of a later saying already reported
+export function repeats(words, { least, window, count = undefined, most = Infinity }) {
+  const tick = count ?? (() => {}), recent = new Map(), stretches = new Map(), found = [], n = words.length;
+  let covered = -1, grown = 0;   // covered: the last word of a later saying already reported
   for (let j = 0; j + least <= n; j += 1) {
+    if (grown > most) return { found, stopped: { at: j, used: grown } };
     const parts = new Array(least);
     for (let k = 0; k < least; k += 1) { tick(); parts[k] = words[j + k].norm; }
     const key = parts.join(' '), seen = recent.get(key);
     if (seen && j > covered) {
       let i = -1;
       for (let k = seen.length - 1; k >= 0; k -= 1) { tick(); if (seen[k] + least <= j) { i = seen[k]; break; } }
-      const gap = i < 0 ? Infinity : words[j].start - words[i + least - 1].end;
-      if (gap <= window + 1e-9) {   // the window includes its edge; 1e-9 keeps 40.1 − 32.1 from missing 8
-        let a = i + least - 1, b = j + least - 1;
-        while (b + 1 < n && a + 1 < j && words[a + 1].norm === words[b + 1].norm) { tick(); a += 1; b += 1; }
-        // the gap said is the whole run's: from the earlier saying's last word (grown) to the later one's first
-        out.push({ earlier: [i, a], later: [j, b], gap: Math.max(0, words[j].start - words[a].end) });
-        covered = b;
+      if (i >= 0) {
+        // the stretch of the alignment d where earlier word x matches later word x + d, from at or before i: its last x
+        const d = j - i, known = stretches.get(d);
+        let last;
+        if (known && i >= known.from && i <= known.to) { tick(); last = known.to; } else {
+          last = i + least - 1;
+          while (last + 1 + d < n && words[last + 1].norm === words[last + 1 + d].norm) { tick(); grown += 1; last += 1; }
+          stretches.set(d, { from: i, to: last });
+        }
+        const a = Math.min(last, j - 1), gap = words[j].start - words[a].end;   // the earlier saying ends before j begins
+        if (gap <= window + 1e-9) {   // the window includes its edge; 1e-9 keeps 40.1 − 32.1 from missing 8
+          found.push({ earlier: [i, a], later: [j, a + d], gap: Math.max(0, gap) });
+          covered = a + d;
+        }
       }
     }
     if (seen) { seen.push(j); if (seen.length > least) seen.shift(); } else recent.set(key, [j]);
   }
-  return out;
+  return { found, stopped: null };
 }

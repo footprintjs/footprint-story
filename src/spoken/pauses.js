@@ -10,7 +10,11 @@ const LETTER = /\p{L}/u;
  * comma, unless it ends in a stop already.
  */
 function settle(before, word) {
-  const end = /[.?!]+$/.exec(word)?.[0];
+  // the run of . ? ! at the word's end, found by a scan from the end: a regex /[.?!]+$/ backtracks over a long run of
+  // them followed by another mark (quadratic in a caller's word), the scan reads each character once
+  let from = word.length;
+  while (from > 0 && '.?!'.includes(word[from - 1])) from -= 1;
+  const end = from < word.length ? word.slice(from) : undefined;
   if (end) return /[.?!]$/.test(before) ? before : before.replace(/[,;:]$/, '') + end;
   return /[,.;:!?]$/.test(before) ? before : `${before},`;
 }

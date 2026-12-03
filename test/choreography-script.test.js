@@ -24,7 +24,7 @@ test('S1 · a repeat inside the window, voiced: the design\'s own message, with 
   assert.deepEqual(r.findings.map((f) => [f.critic, f.who]), [['said-again', 'b']]);
   assert.deepEqual(r.notRun, []);
   const entry = r.measures['said-again'].find((m) => m.basis.kind === 'repeat');
-  assert.deepEqual({ ...entry.basis, gap: +entry.value.toFixed(6) }, { kind: 'repeat', phrase: 'in the same place', words: 4, at: 34, said: 31.2, line: 'b', saidIn: 'a', estimated: false, window: 8, least: 3, gap: 1.9 });   // from "place." (32.1 s) to "in" (34.0 s)
+  assert.deepEqual({ ...entry.basis, gap: +entry.value.toFixed(6) }, { kind: 'repeat', phrase: 'in the same place', words: 4, at: 34, said: 31.2, line: 'b', saidIn: 'a', estimated: false, earlier: [2, 5], later: [8, 11], window: 8, least: 3, gap: 1.9 });   // from "place." (32.1 s) to "in" (34.0 s)
 });
 
 test('S2 · outside the window: the gap from the earlier saying\'s end to the later one\'s start is past 8 s — nothing; exactly 8 s is inside', () => {
@@ -112,7 +112,7 @@ test('S13 · the same window either way: a voice whose words fall where the esti
   assert.deepEqual(warnings(voice), ['"The bridge at dawn" again at 3.3 s (said at 0.7 s) · fix: reword one']);
   // and a slower voice can push a repeat out of the window the estimate kept it in (the estimate is the brisk one, so it
   // reports more): at 2.5 s a word, "dawn" ends at 15 s and the second saying starts at 25 s
-  const slow = saidAgain([{ text: texts[0], words: voiced(texts[0], { per: 2.5 }) }, { text: texts[1], words: voiced(texts[1], { per: 2.5 }) }]);
+  const slow = saidAgain([{ text: texts[0], words: voiced(texts[0], { per: 2.5 }) }, { text: texts[1], at: 25, words: voiced(texts[1], { per: 2.5 }) }]);
   assert.deepEqual(warnings(slow), []);
 });
 

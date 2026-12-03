@@ -18,6 +18,7 @@
  */
 import { refuse } from './read.js';
 import { saidWords } from './said.js';
+import { cutTo } from './words.js';
 
 /** The most words a name has, as spoken. Ours: a bound on the search; a name is a few words. */
 export const MOST_NAME_WORDS = 32;
@@ -27,11 +28,11 @@ export function nameIndex(glossary, rules) {
   for (const [thing, { names, not }] of Object.entries(glossary)) {   // own entries: a thing named __proto__ is data
     const mine = new Map();
     for (const [kind, list] of [['name', names], ['not', not]]) for (const name of list) {
-      const at = `glossary.${thing}: the ${kind === 'name' ? 'name' : 'not-name'} ${JSON.stringify(name)}`, words = saidWords(name, { rules }, at);
+      const at = `glossary.${cutTo(thing, 40)}: the ${kind === 'name' ? 'name' : 'not-name'} ${JSON.stringify(cutTo(name, 40))}`, words = saidWords(name, { rules }, at);
       if (!words.length) refuse(`${at} has no word a voice says`);
       if (words.length > MOST_NAME_WORDS) refuse(`${at} is ${words.length} words as spoken — a name is at most ${MOST_NAME_WORDS}`);
       const key = words.map((w) => w.norm).join(' ');
-      if (mine.has(key) && mine.get(key) !== kind) refuse(`glossary.${thing}: ${JSON.stringify(name)} is one of its names and on its not-list — it is one or the other`);
+      if (mine.has(key) && mine.get(key) !== kind) refuse(`glossary.${cutTo(thing, 40)}: ${JSON.stringify(cutTo(name, 40))} is one of its names and on its not-list — it is one or the other`);
       if (mine.has(key)) continue;   // said alike twice ("Counter", "counter"): one name
       mine.set(key, kind);
       let node = root;

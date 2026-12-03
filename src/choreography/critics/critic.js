@@ -84,13 +84,15 @@ export function defineScriptCritic({ name, limit, idle, idleFor = undefined, mea
 /**
  * The entries a script critic lists, at most CHOREOGRAPHY.mostFindings of each level kept whole, the rest only counted —
  * so a script that says "the the the …" a hundred thousand times neither builds a hundred thousand entries nor words them.
- * `add(level, entry)`; `entries()` gives the kept ones then a closing entry per level that had more ({who: null, value: n,
- * basis: {unlisted: n, level}}, which the listing counts with the closing finding).
+ * `add(level, make)`: `make()` builds the entry, and is called only for one that is kept — so what a kept entry quotes
+ * (a phrase cut from a caller's words) is never worked out for the hundred thousand that are only counted. `entries()`
+ * gives the kept ones then a closing entry per level that had more ({who: null, value: n, basis: {unlisted: n, level}},
+ * which the listing counts with the closing finding).
  */
 export function capped(most = CHOREOGRAPHY.mostFindings.value) {
   const kept = { warn: 0, note: 0 }, more = { warn: 0, note: 0 }, out = [];
   return {
-    add(level, entry) { if (kept[level] < most) { kept[level] += 1; out.push(entry); } else more[level] += 1; },
+    add(level, make) { if (kept[level] < most) { kept[level] += 1; out.push(make()); } else more[level] += 1; },
     entries: () => [...out, ...['warn', 'note'].filter((l) => more[l]).map((l) => ({ who: null, value: more[l], basis: { unlisted: more[l], level: l } }))],
   };
 }
