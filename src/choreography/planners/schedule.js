@@ -3,7 +3,7 @@
  * other change (a label or a piece in or out, a key word, a spot, each step of a change) happens; and the still stretches
  * the plan leaves.
  *
- *   scheduleOf(intent, kit) → { movers, showings, changes, closes, activity, plannedRests, findings }
+ *   scheduleOf(intent, kit) → { movers, showings, changes, closes, activity, findings }   (activity: what a record sees change, for stills.js)
  *
  * The beats become events in a queue by time, played in order:
  * - a go leaves at the latest of its phrase's start, the last mover's settle, the end of any change under way and the end
@@ -15,9 +15,8 @@
  *   (time.js · WHOLE) or an exit (EXIT) — so nothing changes while a piece travels (R1), by construction;
  * - a start pushed past its phrase, or a phrase shorter than need, warns; the later time is kept.
  * A key word leaves at its `until`, but not before it has been read (the reading law); a change strikes the old label only
- * once it has been read, and takes the new one in once it has. Still stretches: up to 0.5 s nothing; a reading hold (a
- * stretch that opens as a text becomes whole) up to that text's reading time, and any other up to 1.0 s, a planned rest;
- * longer, a note (the kit may move something there, which the planner cannot see); any in the opening 6 s, a note.
+ * once it has been read, and takes the new one in once it has. The still stretches the plan leaves are read once the
+ * camera's pushes are known (stills.js).
  */
 import { CHOREOGRAPHY } from '../numbers.js';
 import { WHOLE, EXIT, settleOf, readingNeed } from './time.js';
@@ -184,34 +183,6 @@ export function scheduleOf(intent, kit) {
       delete c.lock;
     }
   }
-  // shown to the end (no leave): the film's end, if given, is where each still showing stops
-  const plannedRests = stillStretches(activity, showings, intent.ends, say);
-  return { movers, showings, changes, closes, activity, plannedRests, findings };
+  return { movers, showings, changes, closes, activity, findings };
 }
 
-/** The still stretches the plan leaves (see the module's header): planned rests, and notes for the rest. */
-function stillStretches(activity, showings, ends, say) {
-  const spans = [...activity].sort((a, b) => a.from - b.from), out = [], opening = CHOREOGRAPHY.opening.value;
-  const gaps = [];
-  let at = 0, prev = null;
-  for (const s of spans) {
-    if (s.from > at + EPS) gaps.push({ from: at, to: s.from, prev, next: s });
-    if (s.to > at) { at = s.to; prev = s; }
-  }
-  if (ends !== null && ends > at + EPS) gaps.push({ from: at, to: ends, prev, next: null });
-  for (const g of gaps) {
-    const len = g.to - g.from, mid = Number(((g.from + g.to) / 2).toFixed(4));
-    if (g.from < opening - EPS) {
-      if (len > CHOREOGRAPHY.settle.value + EPS) say('schedule', 'opening', 'note', `the plan changes nothing from ${t2(g.from)} to ${t2(g.to)} s, inside the opening (no still stretch in the first ${opening} s): judged only if the kit moves something there`, `start a beat by ${after(g.from + CHOREOGRAPHY.settle.value)} s`);
-      continue;
-    }
-    if (len <= CHOREOGRAPHY.unplannedRest.value + EPS) continue;
-    const read = showings.filter((s) => s.text && s.enters !== null && Math.abs(s.enters + ENTER_SEEN - g.from) <= 1e-6), need = Math.max(0, ...read.map((s) => readingNeed(s.text)));
-    const around = `${g.prev ? `after ${g.prev.what}` : 'from the start'}${g.next ? `, before ${g.next.what}` : ', to the film\'s end'}`;
-    if (read.length && len <= Math.max(CHOREOGRAPHY.plannedRest.value, need) + 0.05) {
-      out.push({ at: mid, why: `reading ${read.map((s) => quoted(s.text)).join(' and ')} (${span(len)} s)`, ...(Math.max(need, len) > CHOREOGRAPHY.plannedRest.value + EPS ? { most: Math.ceil(Math.max(need, len) * 100 - 1e-9) / 100 } : {}) });
-    } else if (len <= CHOREOGRAPHY.plannedRest.value + EPS) out.push({ at: mid, why: `${around} (${span(len)} s)` });
-    else say('schedule', `still at ${t2(g.from)} s`, 'note', `the plan leaves the screen still ${span(len)} s from ${t2(g.from)} s (${around}): the rests critic warns unless the kit moves something there`, 'add a beat there, or shorten the pause');
-  }
-  return out;
-}

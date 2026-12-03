@@ -24,6 +24,7 @@ import { waysOf, corridorsOf, straightRoutes } from './ways.js';
 import { homeOf, frameOf } from './frame.js';
 import { emphasisOf } from './emphasis.js';
 import { checkPlan } from './still.js';
+import { stillsOf } from './stills.js';
 import { decideFixes } from './decide.js';
 import { listFindings } from './findings.js';
 import { CHOREOGRAPHY } from '../numbers.js';
@@ -43,9 +44,9 @@ function planOf(s) {
   const keywords = s.intent.keywords.map((k) => ({ id: k.id, text: k.text, ...(s.intent.pieces.some((p) => p.id === k.on) ? { rides: k.on } : {}) }));
   const movingPieces = [...new Set(s.schedule.movers.flatMap((m) => m.pieces))];
   const safeGiven = s.kit.safe.some((v, i) => v !== CHOREOGRAPHY.safe.value[i]);
-  const checkInput = { plan: { movers: movingPieces.map((id) => ({ id })), reactions: s.intent.reactions, ...(s.intent.groups !== null ? { groups: s.intent.groups } : {}), plannedRests: s.schedule.plannedRests,
+  const checkInput = { plan: { movers: movingPieces.map((id) => ({ id })), reactions: s.intent.reactions, ...(s.intent.groups !== null ? { groups: s.intent.groups } : {}), plannedRests: s.plannedRests,
     routes: s.routes.map((r) => ({ id: r.id, from: r.from, to: r.to, points: r.points, width: r.width })), keywords, moments: s.moments, film: s.intent.film, ...(safeGiven ? { safe: s.kit.safe } : {}) }, framings: s.framings };
-  return { pieces, movers, stands: s.stands, callouts: s.callouts, routes: s.routes, framings: s.framings, pushes: s.pushes, emphasis: s.emphasis, plannedRests: s.schedule.plannedRests, safe: s.kit.safe, checkInput };
+  return { pieces, movers, stands: s.stands, callouts: s.callouts, routes: s.routes, framings: s.framings, pushes: s.pushes, emphasis: s.emphasis, plannedRests: s.plannedRests, safe: s.kit.safe, checkInput };
 }
 
 export const PLAN_STEPS = Object.freeze([
@@ -62,17 +63,20 @@ export const PLAN_STEPS = Object.freeze([
     }),
   step('route', 'each route\'s way, port to port, at most one rounded bend; each piece\'s way along them', ['intent', 'kit', 'schedule', 'stands'], ['routes', 'ways', 'routeFindings'],
     ({ intent, kit, schedule, stands }) => { const r = routesOf({ intent, kit }); return { routes: r.routes, ways: waysOf({ intent, kit, schedule, stands, routes: r.routes }), routeFindings: r.findings }; }),
-  step('frame', 'the home view, each close\'s view, the pushes in and back, and what the views do to the labels', ['intent', 'kit', 'schedule', 'stands', 'callouts'], ['framings', 'pushes', 'moments', 'frameFindings'],
-    ({ intent, kit, schedule, stands, callouts }) => { const f = frameOf({ intent, kit, schedule, stands, callouts }); return { framings: f.framings, pushes: f.pushes, moments: f.moments, frameFindings: f.findings }; }),
+  step('frame', 'the home view, each close\'s view, the pushes in and back, what the views do to the labels — and the still stretches the plan leaves, the camera\'s moves counted', ['intent', 'kit', 'schedule', 'stands', 'callouts'], ['framings', 'pushes', 'moments', 'frameFindings', 'plannedRests', 'stillFindings', 'activity'],
+    ({ intent, kit, schedule, stands, callouts }) => {
+      const f = frameOf({ intent, kit, schedule, stands, callouts }), still = stillsOf({ schedule, pushes: f.pushes, framings: f.framings, safe: kit.safe, ends: intent.ends });
+      return { framings: f.framings, pushes: f.pushes, moments: f.moments, frameFindings: f.findings, plannedRests: still.plannedRests, stillFindings: still.findings, activity: still.activity };
+    }),
   step('emphasise', 'springs by role, hero size, key word holds, the change beat, spots, each route\'s stroke', ['intent', 'kit', 'schedule', 'routes', 'framings'], ['emphasis', 'routes'],
     ({ intent, kit, schedule, routes, framings }) => { const e = emphasisOf({ intent, kit, schedule, routes, framings }); return { emphasis: e.emphasis, routes: e.routes }; }),
-  step('check', 'round 1\'s five spatial critics over the plan at each resting state, and the planners\' own laws', ['intent', 'kit', 'schedule', 'stands', 'callouts', 'routes', 'ways', 'framings', 'pushes', 'moments', 'emphasis'], ['checkFindings'],
-    (s) => ({ checkFindings: checkPlan(planOf(s), s.kit, s.schedule, sizesOf(s.intent), s.intent.ends) })),
-  step('decide', 'a finding with a mechanical fix is taken once and the plan placed again; the rest is reported', ['pass', 'callouts', 'stands', 'checkFindings', 'placeFindings', 'routeFindings', 'frameFindings', 'schedule', 'decisions', 'fixes'], ['pass', 'fixes', 'decisions', 'decision'],
+  step('check', 'round 1\'s five spatial critics over the plan at each resting state, and the planners\' own laws', ['intent', 'kit', 'schedule', 'stands', 'callouts', 'routes', 'ways', 'framings', 'pushes', 'moments', 'emphasis', 'plannedRests', 'activity'], ['checkFindings'],
+    (s) => ({ checkFindings: checkPlan(planOf(s), s.kit, s.activity, sizesOf(s.intent), s.intent.ends) })),
+  step('decide', 'a finding with a mechanical fix is taken once and the plan placed again; the rest is reported', ['pass', 'callouts', 'stands', 'checkFindings', 'placeFindings', 'routeFindings', 'frameFindings', 'stillFindings', 'schedule', 'decisions', 'fixes'], ['pass', 'fixes', 'decisions', 'decision'],
     (s) => decideFixes(s)),
-  step('collect', 'the plan: every part, its findings listed, the decisions, and the check\'s own input', ['intent', 'kit', 'schedule', 'stands', 'callouts', 'routes', 'ways', 'framings', 'pushes', 'moments', 'emphasis', 'checkFindings', 'placeFindings', 'routeFindings', 'frameFindings', 'decisions'], ['plan'],
+  step('collect', 'the plan: every part, its findings listed, the decisions, and the check\'s own input', ['intent', 'kit', 'schedule', 'stands', 'callouts', 'routes', 'ways', 'framings', 'pushes', 'moments', 'emphasis', 'plannedRests', 'checkFindings', 'placeFindings', 'routeFindings', 'frameFindings', 'stillFindings', 'decisions'], ['plan'],
     (s) => {
-      const findings = listFindings([...s.schedule.findings, ...s.placeFindings, ...s.routeFindings, ...s.frameFindings, ...s.checkFindings.map(({ at, fixable, stand, ...f }) => f)], s.intent.accept);
+      const findings = listFindings([...s.schedule.findings, ...s.stillFindings, ...s.placeFindings, ...s.routeFindings, ...s.frameFindings, ...s.checkFindings.map(({ at, fixable, stand, ...f }) => f)], s.intent.accept);
       const { safe, ...plan } = planOf(s);
       return { plan: { ...plan, safe, findings, decisions: s.decisions } };
     }),

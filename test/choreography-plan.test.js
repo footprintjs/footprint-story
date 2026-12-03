@@ -34,7 +34,8 @@ test('P1 the worked film: the plan the design shows, one note, one pass, no warn
   assert.match(plan.routes[1].why, /^one bend, an elbow 200 px out of "b\.out", rounded \(radius 40, 4 stretches\): detour 1\.05 \(at most 1\.25\); nearer ways fail: passes device "crate"$/);
   assert.deepEqual(plan.framings, { home: { z: 1.1, tx: -91, ty: -70 }, 'close-c': { z: 2.06, tx: -1454.67, ty: -515.8 } });
   assert.deepEqual(plan.pushes.map((p) => [p.framing, p.at, p.inSeconds, p.until, p.backEnd]), [['close-c', 10.4, 1.89, 13.6, 15.49]]);
-  assert.deepEqual(plan.plannedRests.map((r) => r.why), ['reading "to: Quay" (0.97 s)', 'after reply travels to c, to the film\'s end (0.72 s)']);
+  // the old label is read while the camera pushes in (a camera move is motion): only the end is a still stretch
+  assert.deepEqual(plan.plannedRests.map((r) => r.why), ['after reply travels to c, to the film\'s end (0.72 s)']);
   assert.deepEqual(plan.checkInput.plan.moments, [{ at: 10.4, until: 15.49, why: 'the change at the yard' }]);
   assert.deepEqual(plan.checkInput.plan.keywords, [{ id: 'berth', text: 'BERTH 4' }]);
   assert.deepEqual(Object.keys(plan.checkInput.plan), ['movers', 'reactions', 'plannedRests', 'routes', 'keywords', 'moments', 'film']);
@@ -113,9 +114,9 @@ test('P10 a change whose "struck" phrase ends before the old label has read: a w
 });
 
 test('P11–P12 still stretches: a long one is a note; a reading hold is a planned rest that carries its own most', () => {
-  const s = planSchedule(rowIntent({ n: 3, beats: [{ go: 'hero', to: 's1', at: [6.2, 7.2] }, { go: 'hero', to: 's2', at: [10, 11] }] }), rowKit({ n: 3 }));
+  const s = planFrame(rowIntent({ n: 3, beats: [{ go: 'hero', to: 's1', at: [6.2, 7.2] }, { go: 'hero', to: 's2', at: [10, 11] }] }), rowKit({ n: 3 }));
   assert.match(said(s.findings, s.findings.find((f) => f.who?.startsWith('still at'))?.who)[0], /^the plan leaves the screen still 2\.\d+ s from 7\.\d+ s \(after hero travels to s1, before hero travels to s2\): the rests critic warns unless the kit moves something there/);
-  const r = planSchedule(rowIntent({ labels: [{ id: 'n', of: 's0', text: 'one two three four' }], beats: [{ go: 'hero', to: 's1', at: [6.2, 7] }, { show: 'n', at: 8 }, { go: 'hero', to: 's0', at: [9.6, 10.6] }] }), rowKit({ measured: { n: [200, 20] } }));
+  const r = planFrame(rowIntent({ labels: [{ id: 'n', of: 's0', text: 'one two three four' }], beats: [{ go: 'hero', to: 's1', at: [6.2, 7] }, { show: 'n', at: 8 }, { go: 'hero', to: 's0', at: [9.6, 10.6] }] }), rowKit({ measured: { n: [200, 20] } }));
   const hold = r.plannedRests.find((x) => x.why.startsWith('reading'));
   assert.ok(hold && hold.most >= 1.2 - 1e-9 && hold.most <= CHOREOGRAPHY.plannedRestMost.value, JSON.stringify(r.plannedRests));
 });

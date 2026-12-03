@@ -4,7 +4,7 @@
  *
  *   restingTimes(activity, ends)     a moment inside each still stretch the schedule leaves (its middle), in order
  *   stillFrame(plan, kit, t)         the drawn record's frame of the plan at t (sampler.js · choreographyAt), every mark a box
- *   checkPlan(plan, kit, schedule)   → findings: [{planner: 'check', critic, who, level, message, fix, at, fixable}]
+ *   checkPlan(plan, kit, activity, sizes, ends) → findings: [{planner: 'check', critic, who, level, message, fix, at, fixable}]
  *
  * Each resting state is judged as a record of its own (one frame: everything rests), so rest-beside sees every piece at
  * rest and no motion is read between two states. The critics are round 1's own objects (labels-clear, rest-beside,
@@ -55,8 +55,8 @@ export function stillFrame(plan, kit, t) {
   return { t, view: { z: v.z, tx: v.tx, ty: v.ty }, marks };
 }
 
-export function checkPlan(plan, kit, schedule, sizes, ends, count = undefined) {
-  const findings = [], times = restingTimes(schedule.activity, ends), most = CHOREOGRAPHY.mostStates.value, seen = new Set();
+export function checkPlan(plan, kit, activity, sizes, ends, count = undefined) {
+  const findings = [], times = restingTimes(activity, ends), most = CHOREOGRAPHY.mostStates.value, seen = new Set();
   const planRead = readPlan(plan.checkInput.plan), framings = readFramings(plan.checkInput.framings);
   for (const t of times.slice(0, most)) {
     const drawn = readDrawn([stillFrame(plan, kit, t)]), input = asRead({ drawn, plan: planRead, framings, glossary: null, lines: null });

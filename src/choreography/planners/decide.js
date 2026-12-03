@@ -13,7 +13,7 @@
 const placeOf = (c) => (c ? { side: c.side, step: c.step, plate: c.plate } : null);
 
 export function decideFixes(s) {
-  const warns = [...s.schedule.findings, ...s.placeFindings, ...s.routeFindings, ...s.frameFindings, ...s.checkFindings].filter((f) => f.level === 'warn');
+  const warns = [...s.schedule.findings, ...(s.stillFindings ?? []), ...s.placeFindings, ...s.routeFindings, ...s.frameFindings, ...s.checkFindings].filter((f) => f.level === 'warn');
   const fixable = s.checkFindings.filter((f) => f.fixable && f.level === 'warn');
   const unfixable = warns.filter((f) => !f.fixable).map((f) => ({ planner: f.planner, critic: f.critic, who: f.who, message: f.message }));
   if (s.pass === 1) {
