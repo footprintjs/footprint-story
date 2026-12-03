@@ -19,12 +19,14 @@ import { CHOREOGRAPHY } from '../numbers.js';
 import { frameZoom } from '../../layout/frame.js';
 import { CAMERA_PACE, paceNeeds } from '../../timing/cameraPace.js';
 import { toFrame } from '../boxes.js';
-import { fitView, roomOf, union } from './views.js';
+import { fitView, roomOf, union, between } from './views.js';
 import { finding } from './findings.js';
 import { quoted, up, down, px } from '../words.js';
 
 const r2 = (v) => Number(v.toFixed(2));
 const t2 = (t) => t.toFixed(2);
+/** The views on a push's way the label check reads (ours: a plate drifts smoothly, so 24 steps see any drift past a pixel on a push of ×4). */
+const PUSH_STEPS = 24;
 const ceil2 = (v) => Math.ceil(v * 100 - 1e-9) / 100;
 const during = (a0, a1, b0, b1) => a0 < (b1 ?? Infinity) - 1e-9 && b0 < (a1 ?? Infinity) - 1e-9;
 
@@ -74,9 +76,12 @@ export function frameOf({ intent, kit, schedule, stands, callouts }) {
     moments.push({ at: c.at, until: Number(backEnd.toFixed(4)), why });
     lastBack = backEnd;
     // what the close does to the labels shown while the camera is away
+    // along the push as well as at its end: a view between home and the close can carry a plate out that both ends hold
+    // (PUSH_STEPS views on the way, a fixed count: the check's cost does not grow with the push's length)
+    const path = [view, ...Array.from({ length: PUSH_STEPS + 1 }, (_, k) => between(home, view, k / PUSH_STEPS, safe))];
     for (const x of callouts.filter((l) => during(l.enters, l.gone, c.at, backEnd))) {
-      const f = toFrame(x.plate, view);
-      if (f[0] < safe[0] - 1e-6 || f[1] < safe[1] - 1e-6 || f[2] > safe[2] + 1e-6 || f[3] > safe[3] + 1e-6) findings.push(finding('frame', x.id, 'warn', `label ${quoted(x.id)} lies outside the safe area under ${quoted(name)} (${t2(c.at)}–${t2(backEnd)} s)`, 'hide it before the close, or frame wider'));
+      const out = path.find((v) => { const f = toFrame(x.plate, v); return f[0] < safe[0] - 1e-6 || f[1] < safe[1] - 1e-6 || f[2] > safe[2] + 1e-6 || f[3] > safe[3] + 1e-6; });
+      if (out) findings.push(finding('frame', x.id, 'warn', `label ${quoted(x.id)} lies outside the safe area ${out === view ? 'under' : 'on the way to'} ${quoted(name)} (${t2(c.at)}–${t2(backEnd)} s)`, 'hide it before the close, or frame wider'));
     }
   }
   // labels live in the world: under every view they are shown in, their text keeps a readable height

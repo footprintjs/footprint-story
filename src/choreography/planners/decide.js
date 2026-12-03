@@ -22,7 +22,7 @@ export function decideFixes(s) {
     for (const f of fixable) {
       const callout = s.callouts.find((c) => c.id === f.who && (f.at === null || (c.enters <= f.at + 1e-9 && (c.gone === null || f.at < c.gone))));
       if (callout && !after.some(([k]) => k === `${callout.id}@${callout.enters}`)) { after.push([`${callout.id}@${callout.enters}`, callout.place]); taken.push({ who: f.who, finding: f.message, fix: 'its next place', pass: 1, cleared: null, tried: placeOf(callout) }); continue; }
-      if (f.stand) { avoid.push(f.stand); taken.push({ who: f.who, finding: f.message, fix: 'its next side', pass: 1, cleared: null, tried: null }); continue; }
+      if (f.stand) { const was = s.stands.find((x) => x.piece === f.stand.piece && x.stop === f.stand.stop); avoid.push(f.stand); taken.push({ who: f.who, finding: f.message, fix: 'its next side', pass: 1, cleared: null, tried: was ? { box: was.box } : null }); continue; }
       const stand = s.stands.find((x) => x.piece === f.who && x.from <= f.at + 1e-9 && (x.until === null || f.at < x.until));
       if (stand) { avoid.push({ piece: stand.piece, stop: stand.stop, boxes: [stand.box], what: 'its place in pass 1' }); taken.push({ who: f.who, finding: f.message, fix: 'its next side', pass: 1, cleared: null, tried: { box: stand.box } }); }
     }

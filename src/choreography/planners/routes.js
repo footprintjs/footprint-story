@@ -26,7 +26,9 @@ const r4 = (p) => [Number(p[0].toFixed(4)), Number(p[1].toFixed(4))];
 export function routesOf({ intent, kit, count = undefined }) {
   const things = new Map(kit.things.map((t) => [t.id, t])), width = kit.routeWidth, findings = [], routes = [], work = workBound(count);
   const C = CHOREOGRAPHY, clearance = C.routeClear.value + width / 2;
-  const obstacles = boxIndex(kit.things.filter((t) => t.role === 'device' || t.role === 'stop'), (t) => [t.box[0] - clearance, t.box[1] - clearance, t.box[2] + clearance, t.box[3] + clearance], count);
+  // indexed by their boxes; a stretch asks for what meets its own box grown by the clearance (a level stretch's box has no
+  // height, and the index finds only boxes that share some area with the query)
+  const obstacles = boxIndex(kit.things.filter((t) => t.role === 'device' || t.role === 'stop'), (t) => t.box, count);
   // the room routes are laid in: the kit's things, grown by the furthest an elbow and its bend reach from a port
   const reach = C.portStub.value + C.bendSteps.value * C.bendStep.value + C.bendRadius.value + CHOREOGRAPHY.portReach.value;
   const all = kit.things.map((t) => t.box), room = [Math.min(...all.map((b) => b[0])) - reach, Math.min(...all.map((b) => b[1])) - reach, Math.max(...all.map((b) => b[2])) + reach, Math.max(...all.map((b) => b[3])) + reach];
@@ -60,7 +62,7 @@ export function routesOf({ intent, kit, count = undefined }) {
       let under = null, crossed = null;
       for (let i = 1; i < points.length && !under; i += 1) {
         const a = points[i - 1], b = points[i];
-        for (const t of obstacles.meeting([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])])) {
+        for (const t of obstacles.meeting([Math.min(a[0], b[0]) - clearance, Math.min(a[1], b[1]) - clearance, Math.max(a[0], b[0]) + clearance, Math.max(a[1], b[1]) + clearance])) {
           work.tick();
           if (t.id === r.from.stop || t.id === r.to.stop) continue;
           if (segmentBox(a, b, t.box) < clearance - 1e-9) { under = t; break; }

@@ -24,6 +24,7 @@ import { minJerk } from '../../timing/minJerk.js';
 import { spring } from '../../motion/spring.js';
 import { refuse, shown, isRecord, finite } from '../read.js';
 import { alphaAt, TEXT } from './time.js';
+import { between as viewBetween } from './views.js';
 
 const centreOf = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 const shift = (b, dx, dy) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
@@ -79,9 +80,7 @@ function pieceAt(plan, piece, t) {
 
 /** The view at t: home, or a push in, held, or back (see the module's header). */
 function viewAt(plan, t) {
-  const home = plan.framings.home, safe = plan.safe, sc = [(safe[0] + safe[2]) / 2, (safe[1] + safe[3]) / 2];
-  const at = (v) => [(sc[0] - v.tx) / v.z, (sc[1] - v.ty) / v.z];
-  const between = (a, b, s) => { const z = a.z * (b.z / a.z) ** s, [ca, cb] = [at(a), at(b)], c = [ca[0] + (cb[0] - ca[0]) * s, ca[1] + (cb[1] - ca[1]) * s]; return { z, tx: sc[0] - c[0] * z, ty: sc[1] - c[1] * z }; };
+  const home = plan.framings.home, between = (a, b, s) => viewBetween(a, b, s, plan.safe);
   for (const p of plan.pushes) {
     if (t < p.at || t >= p.backEnd) continue;
     const close = plan.framings[p.framing], inView = (x) => between(home, close, minJerk((x - p.at) / p.inSeconds));

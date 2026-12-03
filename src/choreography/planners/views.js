@@ -6,6 +6,8 @@
  *                                printed and stepped down a hundredth while a box is outside (round 1's home-frame fix)
  *   roomOf(view, safe)           the safe area in the world under a view: where the planners place what home must hold
  *   union(boxes)                 the box round them all
+ *   between(a, b, s, safe)       the view s of the way from a to b (0 ≤ s ≤ 1): the zoom by equal ratios, the world point at
+ *                                the safe area's centre in a line — the one law a push is drawn and judged by
  */
 import { toWorld, toFrame } from '../boxes.js';
 
@@ -25,3 +27,10 @@ export function fitView(boxes, safe, most) {
 }
 
 export const roomOf = (view, safe) => toWorld(safe, view);
+
+/** The view s of the way from view a to view b (see the module's header). */
+export function between(a, b, s, safe) {
+  const sc = [(safe[0] + safe[2]) / 2, (safe[1] + safe[3]) / 2], at = (v) => [(sc[0] - v.tx) / v.z, (sc[1] - v.ty) / v.z];
+  const z = a.z * (b.z / a.z) ** s, [ca, cb] = [at(a), at(b)], c = [ca[0] + (cb[0] - ca[0]) * s, ca[1] + (cb[1] - ca[1]) * s];
+  return { z, tx: sc[0] - c[0] * z, ty: sc[1] - c[1] * z };
+}
