@@ -1,7 +1,7 @@
 {
   "name": "footprint-story",
-  "version": "0.42.1",
-  "description": "Shared JavaScript narration, shown/spoken text, captions, motion, human movement, framing, choreography critics, line-breaking and drawing-grid primitives for StoryDeck and StoryReel, with a separate Node voice-cache entry.",
+  "version": "0.43.0",
+  "description": "Shared JavaScript narration, shown/spoken text, captions, motion, human movement, framing, choreography critics, script checks, line-breaking and drawing-grid primitives for StoryDeck and StoryReel, with a separate Node voice-cache entry.",
   "type": "module",
   "license": "MIT",
   "author": "Sanjay Krishna Anbalagan",

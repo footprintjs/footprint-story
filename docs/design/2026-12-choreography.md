@@ -1,7 +1,8 @@
 # Choreography — a director for pieces that travel, as one chart
 
 Status: design, 2026-12-02. Round 1 built in 0.42.0 (`footprint-story/choreography`, `footprint-story/choreographyflow`;
-the readings it took are in `src/choreography/README.md`). It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
+the readings it took are in `src/choreography/README.md`). Round 2 built in 0.43.0, in the same door (its readings, case
+table and the two changes it made to this page — the door, and the glossary's `not` list — are in that README's "Round 2"). It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
 chart) and the critic shape of `docs/design/2026-11-human-motion.md`. Round 1's case table is at the end of section 6.
 
 ## Why
@@ -57,7 +58,7 @@ Read from `origin/main` of footprint-story (0.41.0) and footprint-storyreel (0.5
 | 7. Hero size | nothing | a critic on the hero's least drawn width at 1080p |
 | 8. A stop that changes the piece | nothing (the trial's own kit) | a `change` beat: old label out, struck, new label in, each readable for its reading time |
 | 9. Motion measured | sr `review.mjs` · `still` (5 s), `hook` (3 s), `stale`; fs `motion/pace.js` (lesson / promo holds) | a list of planned rests and a limit on each (trial: about 1 s); no still stretch in the opening seconds |
-| 10. Script checks | sr `anchors` (a keyed phrase said twice); fs `storyboard/words.js` · `saysName` | the same phrase again within a few seconds; one name per thing across the script (a glossary) |
+| 10. Script checks | sr `anchors` (a keyed phrase said twice); fs `storyboard/words.js` · `saysName` | the same phrase again within a few seconds; one name per thing across the script (a glossary) — built in round 2 (0.43.0) |
 
 **The three findings that matter most for what NOT to build.**
 - The spotlight, the pulse and the key word exist in StoryReel 0.52.0. The trial built them by hand because its
@@ -264,11 +265,18 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
 - Message: `still 1.07 s at 101.2 s, not a planned rest (unplanned: at most 0.5 s; planned: 1.0 s) · fix: shorten the hold before it by 0.6 s, or
   start the fade sooner`.
 
-**R10. Script checks** (critics `said-again`, `one-name`; fs `storyboard` level, before any voice is spent).
-- `said-again`: the same phrase of 3 or more words again within 8 s. `"in the same place" again at 34.0 s (said at
-  31.2 s) · fix: reword one`.
-- `one-name`: a glossary `{thing: [names]}`; a name for a thing outside its list, in the narration or on screen.
-  `the counter is called "the till" at 12.0 s; its names are "counter" · fix: say "counter", or add the name`.
+**R10. Script checks** (critics `said-again`, `one-name`; fs `choreography` door, at the script, before any voice is spent).
+- `said-again`: the same run of 3 or more words (as the voice says them) again within 8 s of its last saying's end.
+  `"in the same place" again at 34.0 s (said at 31.2 s) · fix: reword one`. Before a voice exists, words are timed at
+  3 words a second and the message says "about".
+- `one-name`: a glossary `{thing: [names]}` or `{thing: {names: [names], not: [names]}}`; a thing called by a name on its
+  `not` list, a name two things share, a thing never named — in the narration (on screen waits for a drawn record that
+  carries words: a note says so).
+  `"counter" is called "till" at 12.0 s; its names are "counter" · fix: say "counter", or add "till" to its names (and take
+  it off its not-list)`.
+- *Changed in round 2 (0.43.0):* the glossary gained `not`. From names alone no check can tell that "till" was meant for
+  the counter — that takes knowing the word, and the library knows no words; `not` is the smallest shape that makes this
+  example honest. The thing is quoted as the glossary names it (`"counter"`), not "the counter".
 
 ## 5. Rounds
 
@@ -289,10 +297,17 @@ from either round, and act before voice is spent, where a fault is cheapest; the
   a control test that each critic finds the trial's fault rebuilt as plain data (never the trial's code or frames).
 - Left out: planners, any drawing, anything StoryReel-specific.
 
-**Round 2 — script checks (fs, `footprint-story/storyboard`).**
-- API: `saidAgain(lines, {window, least})`, `oneName(lines, glossary)`; both findings with fixes.
-- Tests: unit; a property test that a script with no repeated 3-word run gives nothing.
-- Left out: synonyms (a name is the exact words written), other languages' stemming.
+**Round 2 — script checks (fs, `footprint-story/choreography`; built in 0.43.0).**
+- API: `saidAgain(lines, {window, least, rules?})`, `oneName(lines, glossary, {rules?})`; both findings with fixes, in
+  `checkChoreography`'s shape. A line is the narration step's `{id, text}` with `at?`, `words?` (the voice's timed words) and
+  `slots?`. `checkChoreography({…, glossary?, lines?})` runs both after the drawn critics.
+- *Changed in round 2:* the door. This page said `footprint-story/storyboard`; the storyboard door reaches only its own
+  folder by rule and holds no times, while the number table (`CHOREOGRAPHY`, where decision 6's settings live), the finding
+  shape, the listing rule and `checkChoreography`'s glossary are all in `choreography`. The glossary gained `not` (R10).
+- Tests: a case table row by row; a property test that a script with no repeated 3-word run gives nothing, and one against
+  a quadratic oracle; a counted-cost test at 200,000 words.
+- Left out: synonyms (a name is the exact words written), other languages' stemming, names on screen (the drawn record
+  carries no words yet).
 
 **Round 3 — the drawn record (sr, `footprint-storyreel/drawn`).**
 - **First deliverable: a proof, before any wiring.** A test that the recorded box equals the painted extent, found by

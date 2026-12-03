@@ -28,6 +28,8 @@ const slotsIn = (pieces) => pieces.filter((p) => p.kind === 'slot').map((p) => [
  */
 function checkRules(rules, slots, after, text) {
   const refuse = (what) => { throw new Error(`spokenMap: the rules "${rules.name}" ${what}; a rule may change only what the text between slots says`); };
+  // first, that it gave back pieces at all: a strategy that returns anything else is named, not left to fail inside a map
+  if (!Array.isArray(after) || after.some((p) => !p || typeof p !== 'object' || typeof p.shown !== 'string' || typeof p.spoken !== 'string')) refuse('gave back something other than a list of pieces {shown, spoken, kind}');
   if (after.map((p) => p.shown).join('') !== text) refuse('changed the text as shown');
   if (after.some((p) => !KINDS.has(p.kind))) refuse(`made a piece of no known kind (${[...KINDS].join(', ')})`);
   if (after.some((p) => p.kind === 'text' && p.shown !== p.spoken)) refuse('left a text piece saying something else (that is a rule piece)');

@@ -22,3 +22,42 @@ export const boxText = (b) => `[${b.map((v) => Math.round(v)).join(', ')}]`;
 export const quoted = (id) => JSON.stringify(id);
 /** Names said together: "hero", or "a" and "b", or "a", "b" and "c". */
 export const together = (ids) => (ids.length === 1 ? quoted(ids[0]) : `${ids.slice(0, -1).map(quoted).join(', ')} and ${quoted(ids.at(-1))}`);
+/** A letter, a digit or a combining mark: what a quote keeps at its ends (a mark belongs to the letter before it). */
+const WORDLY = /[\p{L}\p{N}\p{M}]/u;
+/** The most a quote holds: 12 words and 120 letters (code points). */
+export const QUOTE = Object.freeze({ words: 12, letters: 120 });
+
+/**
+ * Words said, as a script check quotes them: `words[from..to)` (each `{raw}`, as the voice says it — a number in words),
+ * cut FIRST to at most 12 words and 120 letters, then the punctuation at either end dropped by a scan from each end —
+ * so a word of 10,000 combining marks costs 121 steps, never a regex that backtracks over a caller's words. Combining
+ * marks are kept ("café" written with a combining accent keeps its accent). Past the cut, "…" says so.
+ */
+export function phrase(words, from = 0, to = words.length) {
+  const points = [];
+  for (let k = from; k < Math.min(to, from + QUOTE.words) && points.length <= QUOTE.letters; k += 1) {
+    if (k > from) points.push(' ');
+    for (const ch of words[k].raw) { points.push(ch); if (points.length > QUOTE.letters) break; }
+  }
+  const cut = to - from > QUOTE.words || points.length > QUOTE.letters;
+  if (points.length > QUOTE.letters) points.length = QUOTE.letters;
+  let a = 0, b = points.length;
+  while (a < b && !WORDLY.test(points[a])) a += 1;
+  while (b > a && !WORDLY.test(points[b - 1])) b -= 1;
+  const s = points.slice(a, b).join('');
+  return cut ? `${s} …` : s;
+}
+/**
+ * Names said together, a few at most: up to `most` of them, each cut at 40 letters, then how many more — `"a", "b" and 4
+ * more` — so a glossary of long names or many things still gives a message a person reads (and within 400 letters).
+ */
+export function someOf(ids, most = 3) {
+  const shownIds = ids.slice(0, most).map((id) => cutTo(id, 40));
+  return ids.length > most ? `${shownIds.map(quoted).join(', ')} and ${ids.length - most} more` : together(shownIds);
+}
+/** A caller's words cut to `most` letters (code points: a surrogate pair is never split), "…" when cut; linear, reads at most most + 1 of them. */
+export function cutTo(text, most) {
+  const points = [];
+  for (const ch of text) { points.push(ch); if (points.length > most) break; }
+  return points.length > most ? `${points.slice(0, most).join('')}…` : text;
+}

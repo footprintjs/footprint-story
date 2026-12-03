@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { normSpeech } from '../spoken/normSpeech.js';
+import { wordsOf, matchKey } from '../spoken/words.js';
 
 // The take recipe's version: bump it when a take's match, cut or alignment changes what its clip is — every session
 // then gets a new id. 2: lines matched word by word (matchKey); the exact lead and tail; a short word kept.
@@ -14,11 +14,9 @@ const RECIPE = 2;
 const sha1 = (data) => createHash('sha1').update(data).digest('hex');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** A line's words, as the aligner splits them (on white space). */
-export const wordsOf = (text) => text.trim().split(/\s+/);
-
-/** How a line finds its take: its words, each as normSpeech compares it, those with none dropped, one space between. */
-export const matchKey = (text) => wordsOf(text).map(normSpeech).filter(Boolean).join(' ');
+// A line's words and its match key are the one rule of src/spoken/words.js (the script checks split a line by it too);
+// handed on from here, where the voice door's files and tests have always found them.
+export { wordsOf, matchKey };
 
 /**
  * Where a path really is: every symlink resolved, in the file system's own case (realpathSync.native — the plain

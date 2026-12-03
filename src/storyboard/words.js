@@ -1,4 +1,6 @@
 /** The words a shape keeps as limits, and the labels of its parts. */
+// The scripts written without spaces between words (a name runs straight on into the next word): one pattern, shared with the script checks.
+import { UNSPACED } from '../spoken/unspaced.js';
 
 /** The most characters each kind of text may be, so what a model writes fits what a film or a deck can show. */
 export const MOST = Object.freeze({ title: 90, subtitle: 120, headline: 120, notes: 1000, name: 40, line: 70, callout: 140, call: 24, point: 90, analogy: 58, label: 40, icon: 40, id: 40, source: 80 });
@@ -18,8 +20,6 @@ export function readLabels(fields, input, lang, defaults) {
   }));
 }
 
-/** The scripts written without spaces between words, where a name runs straight on into the next word. */
-const UNSPACED = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmr}\p{scx=Mymr}]/u;
 
 /** Whether a text says a name: as a whole word, in any case, so "API" is not found in "rapid"; in a script with no spaces, anywhere. */
 export function saysName(text, name) {

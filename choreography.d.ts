@@ -1,4 +1,5 @@
-// footprint-story/choreography — the choreography critics over a film's drawn record, as plain data (round 1).
+// footprint-story/choreography — the choreography critics over a film's drawn record, as plain data (round 1), and the
+// script checks over its lines, before any voice is recorded (round 2).
 
 /** A number of the choreography table: its value, its unit, where it comes from ('trial setting' for the trial's), and what it bounds. */
 export interface ChoreographyNumber<T = number> { readonly value: T; readonly unit: string; readonly basis: string; readonly about: string }
@@ -11,6 +12,9 @@ export declare const CHOREOGRAPHY: {
   readonly frame: ChoreographyNumber<readonly [number, number]>; readonly safe: ChoreographyNumber<DrawnBox>; readonly at1080: ChoreographyNumber;
   readonly seen: ChoreographyNumber; readonly bendTurn: ChoreographyNumber; readonly cornerTurn: ChoreographyNumber; readonly bendGap: ChoreographyNumber; readonly wiggleTurn: ChoreographyNumber; readonly weaveMost: ChoreographyNumber; readonly foldMost: ChoreographyNumber; readonly mostPairs: ChoreographyNumber; readonly plugReach: ChoreographyNumber; readonly mostFindings: ChoreographyNumber; readonly filmRate: ChoreographyNumber;
   readonly mostFrames: ChoreographyNumber; readonly mostMarks: ChoreographyNumber; readonly mostAllMarks: ChoreographyNumber;
+  /** R10 (round 2): 8 s and 3 words, decision 6's settings; the estimate's 3 words a second; the script's bounds. */
+  readonly saidAgainWindow: ChoreographyNumber; readonly saidAgainLeast: ChoreographyNumber; readonly speakingRate: ChoreographyNumber;
+  readonly mostLines: ChoreographyNumber; readonly mostLetters: ChoreographyNumber; readonly mostWords: ChoreographyNumber;
 };
 
 export type DrawnRole = 'hero' | 'piece' | 'stop' | 'badge' | 'device' | 'route' | 'part' | 'label' | 'keyword' | 'legend' | 'ground';
@@ -56,13 +60,40 @@ export interface ChoreographyPlan {
   /** The safe area, narrowed inside StoryReel's [40, 40, 1560, 700]. */
   readonly safe?: DrawnBox;
 }
+/** A voice's timed word: as it said it, in seconds from the line's start (a clip's `words`, as footprint-story/voice · clipFor gives them). */
+export interface ScriptWord { readonly text: string; readonly start: number; readonly end: number }
+/**
+ * One line of a film's script, in the order said: the narration step's `{id, text}` ('' says nothing) with what a script
+ * check needs to time it. Its words are compared as the voice says them (numbers in words, case and punctuation aside).
+ */
+export interface ScriptLine {
+  /** Its name, once in a script; findings name the line by it, else as `lines[i]`. */
+  readonly id?: string;
+  /** The line as written, at most 10,000 letters. */
+  readonly text: string;
+  /** Its start on the film, seconds; left out, it starts where the line before it ends (0 for the first). */
+  readonly at?: number;
+  /** The voice's timed words; left out, each word as spoken is given 1/3 s (CHOREOGRAPHY.speakingRate) and messages say "about". */
+  readonly words?: readonly ScriptWord[];
+  /** The line's slots, [[shown, spoken], …], as footprint-story · spokenMap takes them. */
+  readonly slots?: readonly (readonly [string, string])[];
+}
+/** A thing's names: `[name, …]`, or `{names, not}` — `not` the words it must not be called (one-name reports them said). */
+export type GlossaryEntry = readonly string[] | { readonly names: readonly string[]; readonly not?: readonly string[] };
+/** Each thing the film talks about and its names: the only knowledge the one-name check has (it guesses no synonym). */
+export interface Glossary { readonly [thing: string]: GlossaryEntry }
+/** The rules a voice says lines by: footprint-story · autoRules(…). */
+export interface ScriptRules { readonly name: string; apply(pieces: readonly object[]): readonly object[] }
+
 export interface ChoreographyInput {
   readonly drawn: readonly DrawnFrame[];
   readonly plan?: ChoreographyPlan | null;
   /** Named camera views; the home-frame critic reads `home`. */
   readonly framings?: { readonly [name: string]: DrawnView } | null;
-  /** {thing: [names]}: read and kept; round 2's one-name critic judges it. */
-  readonly glossary?: { readonly [thing: string]: readonly string[] } | null;
+  /** Each thing's names: judged by the one-name critic over `lines` (names on screen wait for a drawn record with words: a note says so). */
+  readonly glossary?: Glossary | null;
+  /** The script's lines, judged by said-again (8 s, 3 words) and one-name, by the library's default rules. */
+  readonly lines?: readonly ScriptLine[] | null;
 }
 
 /** One thing a critic judged: who, the number, and what else it read on the way. */
@@ -79,7 +110,7 @@ export interface ChoreographyCheck {
 /** Every critic over the drawn record, in order: their findings in words with the fix, and the critics that did not run. */
 export function checkChoreography(input: ChoreographyInput): ChoreographyCheck;
 
-export type ChoreographyCriticName = 'quiet-stage' | 'labels-clear' | 'rest-beside' | 'route-shape' | 'owner-alpha' | 'stray-after-hide' | 'home-frame' | 'hero-size' | 'keyword-hold' | 'rests';
+export type ChoreographyCriticName = 'quiet-stage' | 'labels-clear' | 'rest-beside' | 'route-shape' | 'owner-alpha' | 'stray-after-hide' | 'home-frame' | 'hero-size' | 'keyword-hold' | 'rests' | 'said-again' | 'one-name';
 /**
  * A critic: `measure` gives one entry per thing judged (null: nothing to judge, so `not run` with `idleFor(input)`, its
  * `idle` words unless its reasons differ by input); `finding` words one entry — a warning, or a note for something it
@@ -112,3 +143,24 @@ export declare const heroSize: ChoreographyCritic<'hero-size'>;
 export declare const keywordHold: ChoreographyCritic<'keyword-hold'>;
 /** R9: a planned rest lasts at most 1.0 s, any other stillness at most 0.5 s, and the opening 6 s hold none. */
 export declare const rests: ChoreographyCritic<'rests'>;
+
+/** One script check's result, in checkChoreography's shape for its one critic. */
+export interface ScriptCheck<N extends 'said-again' | 'one-name'> {
+  readonly findings: readonly ChoreographyFinding[];
+  /** Empty, or the critic and the true reason it judged nothing ("not run: no line says anything: every line is silent"). */
+  readonly notRun: readonly { readonly critic: N; readonly message: string }[];
+  readonly measures: { readonly [critic in N]: readonly ChoreographyMeasure[] | null };
+}
+/**
+ * R10 · said-again: the same run of `least` or more words (3 unless given, 2 to 32) spoken again within `window` seconds
+ * (8 unless given, at most 600) of its last saying's end — compared as the voice says them, across sentence and line
+ * ends, a longer repeat reported once: `"in the same place" again at 34.0 s (said at 31.2 s)` · fix `reword one`.
+ * Times are the voice's (`words`), else estimated at 3 words a second and said "about". Refuses bad input naming the line and the field.
+ */
+export function saidAgain(lines: readonly ScriptLine[], options?: { readonly window?: number; readonly least?: number; readonly rules?: ScriptRules } | null): ScriptCheck<'said-again'>;
+/**
+ * R10 · one-name: from the glossary alone — a thing called by a name on its not-list (`"counter" is called "till" at
+ * 12.0 s; its names are "counter"`), a name two things share, a not-name that is another thing's name (a note), a thing
+ * never named (a note). `lines` null: the glossary alone is judged and a note says the narration was not.
+ */
+export function oneName(lines: readonly ScriptLine[] | null, glossary: Glossary, options?: { readonly rules?: ScriptRules } | null): ScriptCheck<'one-name'>;

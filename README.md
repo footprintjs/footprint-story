@@ -42,7 +42,7 @@ Fifteen doors, nothing else. A door loads only when you import it, so a page tha
 | `footprint-story/human` | how people move and draw: minimum jerk, Fitts's law, the two-thirds power law, sigma-lognormal strokes, a seeded tremor; the paths they run on; light physics (a throw, a fall, a bounce, a hanging chain, a spring settle); named models that plan a move from an intent, wrappers that reshape it, critics that say what still looks wrong, and hand-drawn strokes (a drawing's order, each stroke's pace and width, hatching, a boil) | anywhere — browser or Node; no dependencies |
 | `footprint-story/geometry` | angles between points and the twist about a line, angles that wrap round, quaternions, slerp and squad (Shoemake), spherical places and great circles, a camera's look and its lean | anywhere — browser or Node; no dependencies |
 | `footprint-story/humanflow` | the intent decider built as a footprintjs chart, one stage per step, so a run's record says why each move got its model and its duration | wherever `footprintjs` runs; needs `footprintjs`, the caller's |
-| `footprint-story/choreography` | who moves, where, when, and what stays still meanwhile: ten critics over a film's drawn record (quiet stage, labels clear, rests beside stops, routes, parts that follow their owner, the home frame, hero size, key-word holds, rests), each finding in words with its fix | anywhere — browser or Node; no dependencies |
+| `footprint-story/choreography` | who moves, where, when, and what stays still meanwhile: ten critics over a film's drawn record (quiet stage, labels clear, rests beside stops, routes, parts that follow their owner, the home frame, hero size, key-word holds, rests), and two over its script (a phrase said again, one name per thing), each finding in words with its fix | anywhere — browser or Node; no dependencies |
 | `footprint-story/choreographyflow` | the choreography check built as a footprintjs chart, one stage per critic, so a check leaves the record a director's notes used to be | wherever `footprintjs` runs; needs `footprintjs`, the caller's |
 | `footprint-story/body` | a body as data: a rig of parts (the usual person from a height), a pose and where it puts each part, the centre of mass, joint limits and the facing mirror, two-bone IK in closed form, FABRIK for a longer chain, footsteps from a path (the gait from the leg) | anywhere — browser or Node; no dependencies |
 | `footprint-story` (also) | `oneLine`, `errorText`: a row of a tool's reply stays one line whatever a project's files hold | anywhere |
@@ -651,7 +651,13 @@ Ten critics (`quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlph
 `not run` from every critic — never a pass — and what a critic could not judge said as a note, at most 100 findings a
 critic with the exact count of the rest. Plain data in, plain data out: StoryReel records a kit's drawing and words
 the findings at their time. `footprint-story/choreographyflow` · `runChoreographyCheck` runs the same check as a
-footprintjs chart, so a check leaves a record. More in [src/choreography/README.md](src/choreography/README.md) and the
+footprintjs chart, so a check leaves a record.
+
+Two more read a film's **script**, so a wording fault is caught before any voice is recorded (0.43.0): `saidAgain(lines)`
+— the same run of 3 or more words said again within 8 s (`"in the same place" again at 34.0 s (said at 31.2 s) · fix:
+reword one`), compared as the voice says them, timed by the voice or, before one exists, by a brisk estimate — and
+`oneName(lines, glossary)` — a thing called by a name on its glossary's `not` list, a name two things share, a thing never
+named. `checkChoreography` runs both when handed `lines`. More in [src/choreography/README.md](src/choreography/README.md) and the
 design, [docs/design/2026-12-choreography.md](docs/design/2026-12-choreography.md).
 
 ## API
@@ -663,7 +669,7 @@ design, [docs/design/2026-12-choreography.md](docs/design/2026-12-choreography.m
 | `checkSlots(text, slots, { name, field })`, `findSlot` | refuse a slot list that cannot be right; where a slot stands whole |
 | `shownWords(map, words)` | timed spoken words, shown as written |
 | `spokenOffset(map, at, { end })`, `unsaidDigits(map)` | a shown offset in the spoken text; the digits left to read |
-| `numberWords(n)`, `normSpeech(text)` | a number in words; how two spellings are compared |
+| `numberWords(n)`, `normSpeech(text)`, `wordsOf(text)` | a number in words; how two spellings are compared; a line's words as a voice's aligner splits them |
 | `sentences`, `saidSentences`, `sentenceStarts` | split as a voice script splits; where each sentence starts |
 | `captionCues(steps)`, `captionChunks(tracks, opts)`, `captionAt` | cues by sentence; chunks by word; the word being said |
 | `captionFile(cues, kind, opts)`, `readCaptions`, `stamp`, `FILE_CHUNKS` | the one writer, its reader, its clock |
@@ -706,7 +712,7 @@ design, [docs/design/2026-12-choreography.md](docs/design/2026-12-choreography.m
 | `/human` `BODY_DOS`, `USUAL_BODY_MODELS`, `MOST_BODIES`, `HANDS`, `POINT_REACH`, `LEAN_FROM`, `MOST_WHOLE_TURNS`, `bodyAround`, `wrapBody`, `REACH_RANGE_MOST`, `JOINT_LIMIT_MOST`, `BALANCE_MOST`, `KNEE_SOFT`, `FOOT_LIFT`, `ARM_SWING`, `WALK_LEAN`, `TOE_PITCH`, `STRATEGY_RULES`, `BACK_PACE`, `FOOT_SLIDE_MOST` | a body's moves: the `limb` family (`ik-reach`, `ik-point`) and the `walk` family (`footsteps`, 0.41.0) on a rig handed in as `bodies`, the hand by the human laws and the joints by IK, wrapped through the driver, the corrective step (§11.3), `reach-range`, `joint-limit`, `balance` and `foot-slide` with tried fixes: [src/human/body/README.md](src/human/body/README.md) |
 | `/mapflow` `mapFlow`, `runMapFlow` | the map's steps as a footprintjs chart, and a run of it with the reads kept (needs footprintjs, the caller's): [src/mapflow/README.md](src/mapflow/README.md) |
 | `/humanflow` `humanFlow`, `runHumanFlow` | the intent decider's steps as a footprintjs chart, and a run of it with the reads kept (needs footprintjs, the caller's): [src/humanflow/README.md](src/humanflow/README.md) |
-| `/choreography` `checkChoreography`, `readDrawn`, `CHOREOGRAPHY`, `DRAWN_ROLES`, `DRAWN_KINDS`, `quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`, `heroSize`, `keywordHold`, `rests` | the choreography critics over a drawn record, each finding in words with its fix; the record read and refused naming the frame and the field; every number with its basis: [src/choreography/README.md](src/choreography/README.md) |
+| `/choreography` `checkChoreography`, `readDrawn`, `CHOREOGRAPHY`, `DRAWN_ROLES`, `DRAWN_KINDS`, `quietStage`, `labelsClear`, `restBeside`, `routeShape`, `ownerAlpha`, `strayAfterHide`, `homeFrame`, `heroSize`, `keywordHold`, `rests`, `saidAgain`, `oneName` | the choreography critics over a drawn record, each finding in words with its fix; the record read and refused naming the frame and the field; every number with its basis; the script checks (0.43.0) over a film's lines before any voice is recorded: [src/choreography/README.md](src/choreography/README.md) |
 | `/choreographyflow` `runChoreographyCheck` | the check as a footprintjs chart, the drawn record kept as a summary and its digest (needs footprintjs, the caller's): [src/choreographyflow/README.md](src/choreographyflow/README.md) |
 | `/body` `readRig`, `humanRig`, `restPose`, `placeParts`, `centreOf`, `windowAngle`, `clampPose`, `mirrorPose`, `twoBone`, `fabrik`, `planSteps`, `gaitOf`, `PACE_FROUDE`, `WALK_RUN_FROUDE`, `STANCE_SHARE`, `DOUBLE_SHARE`, `MOST_STEPS`, `MOST_PARTS`, `MOST_CHAIN`, `MOST_LENGTH`, `REACH_TOLERANCE` | a body as data: a rig read and refused in words, the usual person (Winter's tables), forward kinematics, the centre of mass, the window rule and the one clamp, the facing mirror, two-bone IK by Kahan's angles, FABRIK for a chain of 2 to 16, footsteps from a path with the gait numbers and contact phases (0.41.0): [src/body/README.md](src/body/README.md) |
 

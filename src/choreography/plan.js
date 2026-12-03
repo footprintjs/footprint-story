@@ -1,5 +1,5 @@
 /**
- * The plan, the framings and the glossary a check is handed beside the drawn record — what the critics cannot see in
+ * The plan and the framings a check is handed beside the drawn record — what the critics cannot see in
  * drawing: who was meant to move, what may react, which rests were meant, the routes' ways, the named moments.
  *
  *   readPlan({ movers, reactions, groups, plannedRests, routes, keywords, moments, film, safe })   every key optional
@@ -14,21 +14,21 @@
  *     film       'overview' | 'drill-down'       the camera's grammar (R6); left out, an overview
  *     safe       [x0, y0, x1, y1]                the safe area, narrowed by the kit (inside StoryReel's)
  *   readFramings({ home: {z, tx, ty}, … })        named camera views, reused by value
- *   readGlossary({ thing: [name, …] })            read and kept; round 2's one-name critic judges it
+ *   (the glossary is read by glossary.js · readGlossary: round 2's one-name critic judges it)
  *
  * WHY each key is read whole and refused in words: a plan the check half read would make it judge something nobody
  * asked for. The shapes are the design's (§2 and §4) where it names them; `keywords` and `moments` are named here
  * (README.md · Readings).
  */
 import { CHOREOGRAPHY } from './numbers.js';
-import { refuse, shown, isRecord, onlyKeys, stored, readRecord, readList, readName, readWords, readNumber, readBox, readPoint, deepFreeze } from './read.js';
+import { refuse, shown, isRecord, onlyKeys, stored, readRecord, readList, readName, readWords, readNumber, readBox, readPoint } from './read.js';
 import { readView } from './drawn.js';
 import { readTurns } from '../motion/turns.js';
 
 export const PLAN_KEYS = Object.freeze(['movers', 'reactions', 'groups', 'plannedRests', 'routes', 'keywords', 'moments', 'film', 'safe']);
 export const FILMS = Object.freeze(['overview', 'drill-down']);
 /** The most entries a plan's list holds, and the most points a route's way holds. Ours: bounds. */
-const MOST = 1024, MOST_POINTS = 256, MOST_FRAMINGS = 64, MOST_NAMES = 64;
+const MOST = 1024, MOST_POINTS = 256, MOST_FRAMINGS = 64;
 
 const seconds = (v, what) => readNumber(v, what, { lo: 0 });
 const list = (v, what, each) => Object.freeze(readList(v, what, MOST).map((x, i) => Object.freeze(each(x, `${what}[${i}]`))));
@@ -98,17 +98,4 @@ export function readFramings(framings) {
   const names = Object.keys(framings);
   if (names.length > MOST_FRAMINGS) refuse(`framings hold at most ${MOST_FRAMINGS} views — not ${names.length}`);
   return Object.freeze(Object.fromEntries(names.map((name) => [readName(name, 'a framing\'s name'), readView(stored(framings, name, `framings.${name}`), `framings.${name}`)])));
-}
-
-/** The glossary, read: {thing: [name, …]} — frozen; none given, null. Judged by round 2's one-name critic, not here. */
-export function readGlossary(glossary) {
-  if (glossary === undefined || glossary === null) return null;
-  if (!isRecord(glossary)) refuse(`the glossary is {thing: [name, …]}: each thing's names — not ${shown(glossary)}`);
-  const things = Object.keys(glossary);
-  if (things.length > MOST) refuse(`the glossary holds at most ${MOST} things — not ${things.length}`);
-  return deepFreeze(Object.fromEntries(things.map((thing) => {
-    const names = readList(stored(glossary, thing, `glossary.${thing}`), `glossary.${thing}`, MOST_NAMES).map((n, i) => readWords(n, `glossary.${thing}[${i}]`));
-    if (!names.length) refuse(`glossary.${thing} names the thing at least once`);
-    return [readName(thing, 'a glossary thing'), names];
-  })));
 }
