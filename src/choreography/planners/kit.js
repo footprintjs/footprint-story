@@ -38,11 +38,20 @@ export function facing(box, [x, y]) {
   return d.reduce((a, b) => (b[1] < a[1] - 1e-9 ? b : a))[0];
 }
 
+const MOST = () => CHOREOGRAPHY.worldMost.value;
 function readSize(v, what) {
   const p = readPoint(v, what);
-  if (!(p[0] > 0 && p[1] > 0)) refuse(`${what} is [w, h], both above 0 — not ${shown(v)}`);
+  if (!(p[0] > 0 && p[1] > 0 && p[0] <= MOST() && p[1] <= MOST())) refuse(`${what} is [w, h], both above 0 and at most ${MOST()} (CHOREOGRAPHY.worldMost) — not ${shown(v)}`);
   return p;
 }
+/** A world box or point within CHOREOGRAPHY.worldMost of 0: a kit drawn further out is refused, naming it. */
+function within(v, what, read) {
+  const got = read(v, what);
+  if (got.some((x) => Math.abs(x) > MOST())) refuse(`${what} lies within ${MOST()} world px of 0 (CHOREOGRAPHY.worldMost) — not ${shown(v)}`);
+  return got;
+}
+/** How far a point lies from a box (0 inside or on it). */
+const offBox = (b, [x, y]) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
 
 export function readKit(kit) {
   if (!isRecord(kit)) refuse(`a kit is {${KIT_KEYS.join(', ')}}: what it draws still, its pieces and its measured texts, in world px — not ${shown(kit)}`);
@@ -63,12 +72,13 @@ export function readKit(kit) {
     onlyKeys(v, ['role', 'box', 'owner', 'ports'], what);
     const role = stored(v, 'role', `${what}.role`), owner = stored(v, 'owner', `${what}.owner`), ports = stored(v, 'ports', `${what}.ports`);
     if (!THING_ROLES.includes(role)) refuse(`${what}.role is one of ${THING_ROLES.join(', ')} — not ${shown(role)}`);
-    const box = readBox(stored(v, 'box', `${what}.box`), `${what}.box`);
+    const box = within(stored(v, 'box', `${what}.box`), `${what}.box`, readBox);
     if (owner !== undefined) readName(owner, `${what}.owner`);
     if (owner === id) refuse(`${what}.owner: "${id}" cannot be its own owner`);
     if (ports !== undefined && role !== 'stop') refuse(`${what}.ports: only a stop has ports — "${id}" is a ${role}`);
     const read = ports === undefined ? [] : entriesOf(ports, `${what}.ports`, KIT_MOST.ports).map(([name, p]) => {
-      const at = readPoint(p, `${what}.ports.${name}`);
+      const at = within(p, `${what}.ports.${name}`, readPoint);
+      if (offBox(box, at) > CHOREOGRAPHY.portReach.value) refuse(`${what}.ports.${name} lies ${Math.round(offBox(box, at))} px from its stop's box: a port is on its face, at most ${CHOREOGRAPHY.portReach.value} px off (CHOREOGRAPHY.portReach)`);
       return { name, at, faces: facing(box, at) };
     });
     return { id, role, box, owner: owner ?? null, ports: read };

@@ -7,7 +7,8 @@
  *   finding → "\"LANDS\" held 0.62 s (needs 1.00: the reading law, at least 1 s)" · fix "hold it to 13.80 s"
  *
  * A showing is a run of frames the mark is seen in. "Whole" is how the mark looks at its fullest in that showing: its
- * alpha within one 8-bit level of the showing's highest, and its box within 0.2 px of its widest and tallest — so a
+ * alpha within one 8-bit level of the showing's highest, and its box — in the world, the frame box over the camera's zoom
+ * (0.44.0), so a camera move is no growing — within 0.2 px of its widest and tallest — so a
  * word that fades or grows in is counted from when it has arrived, and one that fades out from when it starts to go.
  * Its words are the plan's (`keywords: [{id, text}]`, counted between spaces); a key word the plan does not spell is
  * held to the least, 1 s, and named by its mark. A hold read from samples is short only when it is short by more than the
@@ -32,14 +33,16 @@ export const keywordHold = defineCritic({
     if (!ids.size) return null;
     const out = [], level = CHOREOGRAPHY.seen.value, still = CHOREOGRAPHY.moving.value;
     for (const id of ids) {
-      const at = frames.map((f) => { const m = indexOf(f).byId.get(id); return m && seen(m) ? m : null; });
+      // each showing's size is read in the world (the frame box ÷ the camera's zoom), so a camera move is not read as the
+      // word growing or leaving (0.44.0: a word shown while the camera pushes was read as never whole)
+      const at = frames.map((f) => { const m = indexOf(f).byId.get(id); return m && seen(m) ? { alpha: m.alpha, w: (m.box[2] - m.box[0]) / f.view.z, h: (m.box[3] - m.box[1]) / f.view.z } : null; });
       for (let k = 0; k < frames.length;) {
         if (!at[k]) { k += 1; continue; }
         let end = k;
         while (end + 1 < frames.length && at[end + 1]) end += 1;
         const run = at.slice(k, end + 1), top = Math.max(...run.map((m) => m.alpha));
-        const wide = Math.max(...run.map((m) => m.box[2] - m.box[0])), tall = Math.max(...run.map((m) => m.box[3] - m.box[1]));
-        const whole = run.map((m, i) => (m.alpha >= top - level && m.box[2] - m.box[0] >= wide - still && m.box[3] - m.box[1] >= tall - still ? k + i : -1)).filter((i) => i >= 0);
+        const wide = Math.max(...run.map((m) => m.w)), tall = Math.max(...run.map((m) => m.h));
+        const whole = run.map((m, i) => (m.alpha >= top - level && m.w >= wide - still && m.h >= tall - still ? k + i : -1)).filter((i) => i >= 0);
         const text = texts.get(id) ?? null, words = text === null ? null : text.trim().split(/\s+/).length;
         const need = Math.max(CHOREOGRAPHY.readingLeast.value, words === null ? 0 : words * CHOREOGRAPHY.readingPerWord.value);
         const from = frames[whole[0]].t, to = frames[whole.at(-1)].t;

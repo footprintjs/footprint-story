@@ -27,7 +27,10 @@ export function routesOf({ intent, kit, count = undefined }) {
   const things = new Map(kit.things.map((t) => [t.id, t])), width = kit.routeWidth, findings = [], routes = [], work = workBound(count);
   const C = CHOREOGRAPHY, clearance = C.routeClear.value + width / 2;
   const obstacles = boxIndex(kit.things.filter((t) => t.role === 'device' || t.role === 'stop'), (t) => [t.box[0] - clearance, t.box[1] - clearance, t.box[2] + clearance, t.box[3] + clearance], count);
-  const laid = grid(200);
+  // the room routes are laid in: the kit's things, grown by the furthest an elbow and its bend reach from a port
+  const reach = C.portStub.value + C.bendSteps.value * C.bendStep.value + C.bendRadius.value + CHOREOGRAPHY.portReach.value;
+  const all = kit.things.map((t) => t.box), room = [Math.min(...all.map((b) => b[0])) - reach, Math.min(...all.map((b) => b[1])) - reach, Math.max(...all.map((b) => b[2])) + reach, Math.max(...all.map((b) => b[3])) + reach];
+  const laid = grid(200, room, () => work.tick());
   let halted = null;
   for (const [n, r] of intent.routes.entries()) {
     const fromPort = things.get(r.from.stop).ports.find((p) => p.name === r.from.port), toPort = things.get(r.to.stop).ports.find((p) => p.name === r.to.port);
@@ -43,6 +46,7 @@ export function routesOf({ intent, kit, count = undefined }) {
     candidates.push({ family: 'a square corner', kind: 'square', corner: [Q[0], P[1]] }, { family: 'a square corner', kind: 'square', corner: [P[0], Q[1]] });
     const judged = [];
     for (const c of candidates) {
+      if (work.spent()) break;   // past the bound mid-route: what was judged is all it has (the note says so)
       let points = c.points, radius = null, stretches = 0;
       if (c.corner) {
         const round = rounded(P, c.corner, Q, C.bendRadius.value, C.bendArc.value);
@@ -67,6 +71,8 @@ export function routesOf({ intent, kit, count = undefined }) {
       if (crossed) fails.push(`crosses route ${quoted(crossed)}`);
       judged.push({ ...c, points, radius, stretches, detour, fails });
     }
+    if (!judged.length) judged.push({ family: 'straight', points: [P, Q], radius: null, stretches: 0, detour: 1, fails: ['not judged: the work bound was reached'] });
+    if (work.spent()) halted ??= { n: n + 1 };
     const passing = judged.filter((c) => !c.fails.length);
     const pick = passing.length ? passing.reduce((a, b) => (b.detour < a.detour - 1e-9 ? b : a)) : judged.reduce((a, b) => (b.fails.length < a.fails.length || (b.fails.length === a.fails.length && b.detour < a.detour - 1e-9) ? b : a));
     const before = judged.filter((c) => c !== pick && c.fails.length && judged.indexOf(c) < judged.indexOf(pick));

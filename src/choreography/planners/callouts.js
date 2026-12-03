@@ -57,10 +57,13 @@ export function calloutsOf({ intent, kit, schedule, stands, corridors, room, aft
     const keyword = s.kind === 'keyword', def = keyword ? keywords.get(s.id) : labels.get(s.id), of = keyword ? def.on : def.of;
     const span = { from: s.enters, to: s.gone };
     const stand = pieces.has(of) ? standAt(of, s.enters) : null, subject = stand ? stand.box : things.get(of).box;
+    // what is on the screen with it: every candidate looked at is counted (work.js), so many labels, stands and ways
+    // together end the planner with a note, never an hour of comparisons
+    const at = (list, test) => list.filter((x) => { work.tick(); return test(x); });
     const blockers = [
-      ...callouts.filter((c) => during(span, { from: c.enters, to: c.gone })).map((c) => ({ box: c.plate, what: `label ${quoted(c.id)}` })),
-      ...stands.filter((st) => during(span, { from: st.from, to: st.until })).map((st) => ({ box: st.box, what: `${quoted(st.piece)} standing at ${quoted(st.stop)}` })),
-      ...corridors.filter((c) => during(span, c)).map((c) => ({ box: c.box, what: c.what }))];
+      ...at(callouts, (c) => during(span, { from: c.enters, to: c.gone })).map((c) => ({ box: c.plate, what: `label ${quoted(c.id)}` })),
+      ...at(stands, (st) => during(span, { from: st.from, to: st.until })).map((st) => ({ box: st.box, what: `${quoted(st.piece)} standing at ${quoted(st.stop)}` })),
+      ...at(corridors, (c) => during(span, c)).map((c) => ({ box: c.box, what: c.what }))];
     const order = keyword ? KEYWORD_ORDER : LABEL_ORDER, places = [];
     for (let k = 0; k <= CHOREOGRAPHY.calloutSteps.value; k += 1) for (const side of order) places.push({ side, step: k, d: CHOREOGRAPHY.calloutGap.value + k * CHOREOGRAPHY.calloutStep.value });
     const skip = after.get(`${s.id}@${s.enters}`) ?? -1;

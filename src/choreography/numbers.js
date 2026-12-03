@@ -86,6 +86,8 @@ export const CHOREOGRAPHY = Object.freeze({
   closeShare: n(0.8, 'share', 'ours: a close fills most of the safe area', 'a close frames its subject and what shows with it at this share of the safe area'),
   closeMost: n(2.5, 'zoom', 'ours: StoryReel refuses past ×4; the trial\'s closes were about ×2', 'the most zoom a close takes'),
   textLeast: n(16, 'px at 1080p', 'ours: a caption\'s least height on a phone held at arm\'s length', 'a label\'s text is at least this tall on the screen'),
+  worldMost: n(100000, 'world px', 'ours: a bound — sixty frames across at zoom 1; a kit drawn further out is a different picture, and the planners\' indexes stay bounded', 'every coordinate and size a kit hands the planner is within this of 0'),
+  portReach: n(64, 'world px', 'ours: a port is on its stop\'s face, a plug\'s width or so in front of it — never far off', 'a port lies at most this far from its stop\'s box'),
   mostStates: n(256, 'states', 'ours: a bound — the still record judged by the plan\'s own check', 'the most resting states the plan\'s check samples; past it a note'),
 });
 

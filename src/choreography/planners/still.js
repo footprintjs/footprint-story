@@ -28,6 +28,7 @@ import { choreographyAt } from './sampler.js';
 import { corridorsOf } from './ways.js';
 import { meets } from './geometry.js';
 import { quoted } from '../words.js';
+import { workBound } from '../work.js';
 
 export const STILL_CRITICS = Object.freeze([labelsClear, restBeside, routeShape, homeFrame, heroSize]);
 const sig = (...parts) => `fnv1a32:${fnv1a(JSON.stringify(parts)).toString(16).padStart(8, '0')}`;
@@ -46,7 +47,7 @@ export function stillFrame(plan, kit, t) {
   for (const r of plan.routes) {
     const pts = r.points.map((p) => pointToFrame(p, v)), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     marks.push({ id: r.id, owner: null, role: 'route', box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], alpha: 1, kind: 'path', sig: sig('route', r.id) });
-    for (const [k, p] of [pts[0], pts.at(-1)].entries()) marks.push({ id: `${r.id}#plug${k}`, owner: r.id, role: 'part', box: [p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3], alpha: 1, kind: 'path', sig: sig('plug') });
+    for (const [k, p] of [r.points[0], r.points.at(-1)].entries()) marks.push({ id: `${r.id}#plug${k}`, owner: r.id, role: 'part', box: toFrame([p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3], v), alpha: 1, kind: 'path', sig: sig('plug') });
   }
   for (const th of kit.things) marks.push({ id: th.id, owner: th.owner, role: th.role, box: toFrame(th.box, v), alpha: 1, kind: 'path', sig: sig(th.id) });
   for (const p of s.pieces) marks.push({ id: p.id, owner: null, role: p.role, box: toFrame(p.box, v), alpha: p.alpha, kind: 'path', sig: sig(p.id) });
@@ -54,7 +55,7 @@ export function stillFrame(plan, kit, t) {
   return { t, view: { z: v.z, tx: v.tx, ty: v.ty }, marks };
 }
 
-export function checkPlan(plan, kit, schedule, sizes, ends) {
+export function checkPlan(plan, kit, schedule, sizes, ends, count = undefined) {
   const findings = [], times = restingTimes(schedule.activity, ends), most = CHOREOGRAPHY.mostStates.value, seen = new Set();
   const planRead = readPlan(plan.checkInput.plan), framings = readFramings(plan.checkInput.framings);
   for (const t of times.slice(0, most)) {
@@ -71,14 +72,21 @@ export function checkPlan(plan, kit, schedule, sizes, ends) {
   // the planners' own laws: nothing placed over a way while its piece rides on it; no ride faster than travelTop
   const corridors = corridorsOf(plan.movers.flatMap((m) => m.ways.map((w) => ({ ...w, from: m.leaves, to: m.still }))), sizes);
   const during = (a0, a1, b0, b1) => a0 < (b1 ?? Infinity) - 1e-9 && b0 < (a1 ?? Infinity) - 1e-9;
-  for (const c of plan.callouts) {
-    const hit = corridors.find((k) => k.piece !== c.owner && during(c.enters, c.gone, k.from, k.to) && meets(k.box, c.plate));
+  // each plate and stand against each way's stretch is counted (work.js): past the bound the rest are not judged — said
+  const work = workBound(count);
+  const meetsWay = (k, box, from, to, piece) => { work.tick(); return k.piece !== piece && during(from, to, k.from, k.to) && meets(k.box, box); };
+  let halted = null;
+  for (const [n, c] of plan.callouts.entries()) {
+    if (work.spent()) { halted = `${n} of ${plan.callouts.length} plates`; break; }
+    const hit = corridors.find((k) => meetsWay(k, c.plate, c.enters, c.gone, c.owner));
     if (hit) findings.push({ planner: 'check', critic: 'way', who: c.id, level: 'warn', message: `${c.role === 'keyword' ? 'key word' : 'label'} ${quoted(c.id)} lies on ${hit.what} (${t2(hit.from)}–${t2(hit.to)} s)`, fix: 'its next place', at: hit.from, fixable: true });
   }
-  for (const s of plan.stands) {
-    const hit = corridors.find((k) => k.piece !== s.piece && during(s.from, s.until, k.from, k.to) && meets(k.box, s.box));
+  for (const [n, s] of plan.stands.entries()) {
+    if (halted || work.spent()) { halted ??= `every plate, ${n} of ${plan.stands.length} stands`; break; }
+    const hit = corridors.find((k) => meetsWay(k, s.box, s.from, s.until, s.piece));
     if (hit) findings.push({ planner: 'check', critic: 'way', who: s.piece, level: 'warn', message: `${quoted(s.piece)} stands at ${quoted(s.stop)} on ${hit.what} (${t2(hit.from)}–${t2(hit.to)} s)`, fix: 'its next side', at: s.from, fixable: true, stand: { piece: s.piece, stop: s.stop, boxes: corridors.filter((k) => k.piece === hit.piece && during(s.from, s.until, k.from, k.to)).map((k) => k.box), what: hit.what } });
   }
+  if (halted) findings.push({ planner: 'check', critic: 'way', who: null, level: 'note', message: `the way check stopped after ${work.used} comparisons (CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${halted} judged; the rest not judged — not passed`, fix: 'plan fewer labels and pieces at once', at: null, fixable: false });
   for (const m of plan.movers) {
     const speed = Math.max(...m.ways.map((w) => w.length)) / (m.arrives - m.leaves);
     if (speed > CHOREOGRAPHY.travelTop.value + 1e-9) findings.push({ planner: 'check', critic: 'speed', who: m.id, level: 'warn', message: `${quoted(m.id)} rides ${Math.round(speed)} px a second on average to ${quoted(m.to)} (at most ${CHOREOGRAPHY.travelTop.value})`, fix: 'name a longer phrase, or a nearer stop', at: m.leaves, fixable: false });

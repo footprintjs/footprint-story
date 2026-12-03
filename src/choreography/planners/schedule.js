@@ -23,19 +23,26 @@ import { CHOREOGRAPHY } from '../numbers.js';
 import { WHOLE, EXIT, settleOf, readingNeed } from './time.js';
 import { quoted, together, after, span, need as needText } from '../words.js';
 import { finding } from './findings.js';
+import { ENTER_SEEN, flightSeen } from './seen.js';
+import { homeOf } from './frame.js';
 
 const EPS = 1e-9;
 const t2 = (t) => t.toFixed(2);
 const phraseText = (at) => (at.end > at.start ? `${t2(at.start)}–${t2(at.end)} s` : `${t2(at.start)} s`);
 
-/** A queue of events by time, then by the order they were made. */
+/** A queue of events by time, then by the order they were made: a binary heap, so a film of many beats stays n log n. */
 function queue() {
-  const items = [];
+  const a = [];
   let seq = 0;
+  const less = (x, y) => (Math.abs(x.time - y.time) > EPS ? x.time < y.time : x.seq < y.seq);
   return {
-    push(e) { e.seq = seq++; let i = items.length; while (i > 0 && (items[i - 1].time > e.time + EPS || (Math.abs(items[i - 1].time - e.time) <= EPS && items[i - 1].seq > e.seq))) i -= 1; items.splice(i, 0, e); },
-    shift: () => items.shift(),
-    get size() { return items.length; },
+    push(e) { e.seq = seq++; a.push(e); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (!less(a[i], a[p])) break; [a[i], a[p]] = [a[p], a[i]]; i = p; } },
+    shift() {
+      const top = a[0], last = a.pop();
+      if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && less(a[l], a[m])) m = l; if (r < a.length && less(a[r], a[m])) m = r; if (m === i) break; [a[i], a[m]] = [a[m], a[i]]; i = m; } }
+      return top;
+    },
+    get size() { return a.length; },
   };
 }
 
@@ -47,21 +54,24 @@ export function scheduleOf(intent, kit) {
   const movers = [], showings = [], changes = [], closes = [], findings = [], flights = [], activity = [], open = new Map();
   let changesEnd = 0, lastFlight = null, lastChange = null;
   const locks = new Map();   // piece → its open change: a go of it waits until the change is done
-  const q = queue();
+  const q = queue(), homeZ = homeOf(intent, kit).home.z;
   const say = (planner, who, level, message, fix) => findings.push(finding(planner, who, level, message, fix));
 
   /** The earliest start at or after `t` for a change lasting `dur` that overlaps no flight, and the flight that pushed it. */
+  // flights come one after another (one mover at a time), so they are in order of both leaves and settles: the first
+  // that could overlap is found by halving, and only the ones that do are walked
   function clear(t, dur) {
-    let by = null;
-    for (const f of flights) if (t < f.settles - EPS && t + dur > f.leaves + EPS) { t = f.settles; by = f; }
+    let by = null, lo = 0, hi = flights.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (flights[mid].settles <= t + EPS) lo = mid + 1; else hi = mid; }
+    for (let i = lo; i < flights.length; i += 1) { const f = flights[i]; if (t + dur <= f.leaves + EPS) break; if (t < f.settles - EPS) { t = f.settles; by = f; } }
     return { start: t, by };
   }
   /** A change placed: it starts clear of every flight; past its phrase a warning names the flight it waited for. */
-  function place(time, latest, dur, who, what, beat) {
+  function place(time, latest, dur, who, what, beat, seen = dur) {
     const { start, by } = clear(time, dur);
     if (start > latest + EPS && by) say('schedule', who, 'warn', `${quoted(who)} cannot ${what} while its phrase is said: ${together(by.pieces)} ${by.pieces.length > 1 ? 'travel' : 'travels'} until ${after(by.settles)} s (its phrase ${phraseText({ start: time, end: latest })}, beats[${beat}])`, `name a later phrase, or move beats[${by.beat}] earlier`);
     changesEnd = Math.max(changesEnd, start + dur);
-    activity.push({ from: start, to: start + dur, what: `${who} ${what}s` });
+    activity.push({ from: start, to: start + seen, what: `${who} ${what}s` });   // what a record sees change (seen.js)
     if (start + dur >= (lastChange?.to ?? -1)) lastChange = { who, to: start + dur };
     return start;
   }
@@ -112,13 +122,14 @@ export function scheduleOf(intent, kit) {
       const flight = { pieces: b.pieces, leaves, still, settles, beat: b.index };
       flights.push(flight);
       lastFlight = flight;
-      activity.push({ from: leaves, to: still, what: `${id} travels to ${b.to}` });
+      const [seenFrom, seenTo] = flightSeen(mover, homeZ, dist);
+      activity.push({ from: seenFrom, to: seenTo, what: `${id} travels to ${b.to}` });
       continue;
     }
     if (e.kind === 'show' || e.kind === 'keyword') {
       const isPiece = pieces.has(e.id), isKeyword = e.kind === 'keyword';
       if (open.has(e.id)) { say('schedule', e.id, 'note', `${quoted(e.id)} is shown again at ${t2(e.time)} s while it is still shown (beats[${b.index}]): the second show is left out`, `hide it first, or leave beats[${b.index}] out`); continue; }
-      const enters = place(e.time, e.latest, WHOLE, e.id, 'enter', b.index);
+      const enters = place(e.time, e.latest, WHOLE, e.id, 'enter', b.index, ENTER_SEEN);
       const s = { kind: isKeyword ? 'keyword' : isPiece ? 'piece' : 'label', id: e.id, beat: b.index, enters, whole: enters + WHOLE, leaves: null, gone: null, stop: e.stop ?? null,
         text: isKeyword ? keywords.get(e.id).text : isPiece ? null : labels.get(e.id).text, why: `enters at ${t2(enters)} s${enters > e.time + EPS ? ` (asked ${t2(e.time)} s: it waits for the settle)` : ''}` };
       showings.push(s); open.set(e.id, s);
@@ -135,7 +146,7 @@ export function scheduleOf(intent, kit) {
       continue;
     }
     if (e.kind === 'spot-in' || e.kind === 'spot-out') {
-      if (e.kind === 'spot-in') { const enters = place(e.time, e.latest, WHOLE, `spot on ${b.thing}`, 'enter', b.index); showings.push(e.spot = { kind: 'spot', id: `spot:${b.index}`, on: b.thing, beat: b.index, enters, whole: enters + WHOLE, leaves: null, gone: null, why: `the veil eases in at ${t2(enters)} s` }); open.set(`spot:${b.index}`, e.spot); }
+      if (e.kind === 'spot-in') { const enters = place(e.time, e.latest, WHOLE, `spot on ${b.thing}`, 'enter', b.index, ENTER_SEEN); showings.push(e.spot = { kind: 'spot', id: `spot:${b.index}`, on: b.thing, beat: b.index, enters, whole: enters + WHOLE, leaves: null, gone: null, why: `the veil eases in at ${t2(enters)} s` }); open.set(`spot:${b.index}`, e.spot); }
       else { const s = open.get(`spot:${b.index}`), leaves = place(Math.max(e.time, s.whole), e.latest, EXIT, `spot on ${b.thing}`, 'leave', b.index); s.leaves = leaves; s.gone = leaves + EXIT; open.delete(s.id); s.why += `, out at ${t2(leaves)} s`; }
       continue;
     }
@@ -144,7 +155,7 @@ export function scheduleOf(intent, kit) {
     if (e.kind === 'out') {
       const lock = { waiting: [] };
       locks.set(piece, lock);
-      const out = place(e.time, e.latest, WHOLE, b.from, 'enter', b.index), old = { kind: 'label', id: b.from, beat: b.index, enters: out, whole: out + WHOLE, leaves: null, gone: null, text: labels.get(b.from).text, change: true, why: `the old label, out at ${t2(out)} s` };
+      const out = place(e.time, e.latest, WHOLE, b.from, 'enter', b.index, ENTER_SEEN), old = { kind: 'label', id: b.from, beat: b.index, enters: out, whole: out + WHOLE, leaves: null, gone: null, text: labels.get(b.from).text, change: true, why: `the old label, out at ${t2(out)} s` };
       showings.push(old); open.set(b.from, old);
       const c = { piece, stop: b.stop, beat: b.index, out, struck: null, in: null, from: b.from, to: b.to, lock };
       changes.push(c);
@@ -161,7 +172,7 @@ export function scheduleOf(intent, kit) {
       continue;
     }
     if (e.kind === 'in') {
-      const c = e.change, inn = place(e.time, e.latest, WHOLE, b.to, 'enter', b.index), text = labels.get(b.to).text, need = readingNeed(text);
+      const c = e.change, inn = place(e.time, e.latest, WHOLE, b.to, 'enter', b.index, ENTER_SEEN), text = labels.get(b.to).text, need = readingNeed(text);
       const fresh = { kind: 'label', id: b.to, beat: b.index, enters: inn, whole: inn + WHOLE, leaves: null, gone: null, text, change: true, why: `the new label, in at ${t2(inn)} s` };
       showings.push(fresh);
       c.in = inn;
@@ -195,10 +206,10 @@ function stillStretches(activity, showings, ends, say) {
       continue;
     }
     if (len <= CHOREOGRAPHY.unplannedRest.value + EPS) continue;
-    const read = showings.filter((s) => s.text && Math.abs(s.whole - g.from) <= 1e-6), need = Math.max(0, ...read.map((s) => readingNeed(s.text)));
+    const read = showings.filter((s) => s.text && s.enters !== null && Math.abs(s.enters + ENTER_SEEN - g.from) <= 1e-6), need = Math.max(0, ...read.map((s) => readingNeed(s.text)));
     const around = `${g.prev ? `after ${g.prev.what}` : 'from the start'}${g.next ? `, before ${g.next.what}` : ', to the film\'s end'}`;
-    if (read.length && len <= Math.max(CHOREOGRAPHY.plannedRest.value, need) + EPS) {
-      out.push({ at: mid, why: `reading ${read.map((s) => quoted(s.text)).join(' and ')} (${span(len)} s)`, ...(need > CHOREOGRAPHY.plannedRest.value + EPS ? { most: Number(need.toFixed(4)) } : {}) });
+    if (read.length && len <= Math.max(CHOREOGRAPHY.plannedRest.value, need) + 0.05) {
+      out.push({ at: mid, why: `reading ${read.map((s) => quoted(s.text)).join(' and ')} (${span(len)} s)`, ...(Math.max(need, len) > CHOREOGRAPHY.plannedRest.value + EPS ? { most: Math.ceil(Math.max(need, len) * 100 - 1e-9) / 100 } : {}) });
     } else if (len <= CHOREOGRAPHY.plannedRest.value + EPS) out.push({ at: mid, why: `${around} (${span(len)} s)` });
     else say('schedule', `still at ${t2(g.from)} s`, 'note', `the plan leaves the screen still ${span(len)} s from ${t2(g.from)} s (${around}): the rests critic warns unless the kit moves something there`, 'add a beat there, or shorten the pause');
   }

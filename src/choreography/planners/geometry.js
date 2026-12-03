@@ -10,12 +10,16 @@
  *   rounded(p, corner, q, radius, arc)      the way p → corner → q with its corner rounded: radius cut to fit 45 % of the
  *                                           shorter leg, drawn as max(4, ⌈turn ÷ arc⌉) stretches; null when it does not turn
  *   angleBetween(u, v)                      the angle between two directions, in degrees
- *   grid(cell)                              a grid of stretches: add(a, b, item), near(a, b) → items whose cells it crosses
+ *   grid(cell, room, tick)                  a grid of stretches inside `room`: add(a, b, item), near(a, b) → items in the cells
+ *                                           it crosses — each stretch clipped to the room and walked cell by cell, every cell
+ *                                           a `tick` (the planner's work bound)
  *
  * WHY its own file and not round 1's ways.js: those measure a drawn way (bends by turning, folds, crossings counted); a
  * planner builds ways and tests candidates — the same plane, asked other questions. A box index (../index.js) finds
  * boxes; the grid finds stretches added one route at a time, so routing many routes stays near linear.
  */
+import { slabClip } from '../../plane/slab.js';
+
 const EPS = 1e-9;
 export const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export function lengthOf(points) { let s = 0; for (let i = 1; i < points.length; i += 1) s += dist(points[i - 1], points[i]); return s; }
@@ -72,20 +76,33 @@ export function rounded(p, corner, q, radius, arc) {
   return { points, turn: turn * 180 / Math.PI, radius: r, stretches: n };
 }
 
-export function grid(cell = 200) {
+/**
+ * WHY a walk and not points along the stretch: a stretch's cells are found by a grid-line walk (Amanatides & Woo), one
+ * step a cell it really crosses, after the stretch is clipped to the room the planner works in — so a stretch ten
+ * thousand cells long costs only the cells inside the room, and each is counted against the planner's work bound
+ * (`tick`): a caller's far-off point cannot make the index do unbounded work. Stretches outside the room have no cells
+ * (nothing the planner places lies there). A stretch through a cell's corner touches both cells beside it.
+ */
+export function grid(cell, room, tick) {
   const cells = new Map();
-  // the cells a stretch passes: points along it every half cell, each with its eight neighbours (so a stretch that cuts a
-  // cell's corner is found) — linear in its length, never the area of its box
-  const keysOf = (a, b) => {
-    const out = new Set(), steps = Math.max(1, Math.ceil(dist(a, b) / (cell / 2)));
-    for (let k = 0; k <= steps; k += 1) {
-      const x = Math.floor((a[0] + (b[0] - a[0]) * k / steps) / cell), y = Math.floor((a[1] + (b[1] - a[1]) * k / steps) / cell);
-      for (let i = -1; i <= 1; i += 1) for (let j = -1; j <= 1; j += 1) out.add(`${x + i},${y + j}`);
+  const cellsOf = (a, b) => {
+    const out = [], clip = slabClip(a[0], a[1], b[0], b[1], room[0] - 1, room[1] - 1, room[2] + 1, room[3] + 1);
+    if (!clip && !(a[0] === b[0] && a[1] === b[1])) return out;
+    const [t0, t1] = clip ?? [0, 0], p = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], q = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+    let x = Math.floor(p[0] / cell), y = Math.floor(p[1] / cell);
+    const xe = Math.floor(q[0] / cell), ye = Math.floor(q[1] / cell), dx = q[0] - p[0], dy = q[1] - p[1], sx = Math.sign(dx), sy = Math.sign(dy);
+    const tdx = sx ? Math.abs(cell / dx) : Infinity, tdy = sy ? Math.abs(cell / dy) : Infinity;
+    let tmx = sx ? ((sx > 0 ? (x + 1) * cell : x * cell) - p[0]) / dx : Infinity, tmy = sy ? ((sy > 0 ? (y + 1) * cell : y * cell) - p[1]) / dy : Infinity;
+    for (;;) {
+      tick(); out.push(`${x},${y}`);
+      if (x === xe && y === ye) return out;
+      if (Math.abs(tmx - tmy) <= 1e-12) { tick(); out.push(`${x + sx},${y}`, `${x},${y + sy}`); x += sx; y += sy; tmx += tdx; tmy += tdy; }
+      else if (tmx < tmy) { x += sx; tmx += tdx; } else { y += sy; tmy += tdy; }
+      if ((sx > 0 && x > xe) || (sx < 0 && x < xe) || (sy > 0 && y > ye) || (sy < 0 && y < ye)) return out;
     }
-    return out;
   };
   return {
-    add(a, b, item) { for (const k of keysOf(a, b)) (cells.get(k) ?? cells.set(k, []).get(k)).push({ a, b, item }); },
-    near(a, b) { const out = new Set(); for (const k of keysOf(a, b)) for (const e of cells.get(k) ?? []) out.add(e); return [...out]; },
+    add(a, b, item) { for (const k of cellsOf(a, b)) (cells.get(k) ?? cells.set(k, []).get(k)).push({ a, b, item }); },
+    near(a, b) { const out = new Set(); for (const k of cellsOf(a, b)) for (const e of cells.get(k) ?? []) { tick(); out.add(e); } return [...out]; },
   };
 }

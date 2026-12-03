@@ -50,25 +50,30 @@ export function timelines(intent, schedule) {
   return stays;
 }
 
+/** Whether two boxes share some area (index.js's rule). */
+const overlapsBox = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0;
 const overlaps = (a, b) => a.from < (b.until ?? Infinity) - 1e-9 && b.from < (a.until ?? Infinity) - 1e-9;
 
 export function standsOf({ intent, kit, schedule, room, avoid = [] }) {
   const things = new Map(kit.things.map((t) => [t.id, t])), sizes = new Map(intent.pieces.map((p) => [p.id, p.size]));
   const gap = CHOREOGRAPHY.standGap.value, keepShare = 1 - CHOREOGRAPHY.restShows.value, findings = [], stands = [];
-  const fixed = kit.things.filter((t) => t.role !== 'badge');
+  // what never moves is indexed once (../index.js); per stay only the stands that overlap it in time are added — so a kit
+  // of thousands of things costs n log n once, not per stay
+  const badgesAll = kit.things.filter((t) => t.role === 'badge');
+  const fixedIndex = boxIndex(kit.things.filter((t) => t.role !== 'badge').map((t) => ({ id: t.id, box: t.box, what: `${t.role} ${quoted(t.id)}` })), (x) => x.box);
+  const badgeIndex = boxIndex(badgesAll.map((t) => ({ id: t.id, owner: t.owner, box: t.box, what: `badge ${quoted(t.id)}` })), (x) => x.box);
   for (const stay of timelines(intent, schedule).sort((a, b) => a.from - b.from)) {
     const stop = things.get(stay.stop), [w, h] = sizes.get(stay.piece), b = stop.box;
     const port = stay.leavesBy ?? stay.arrivedBy, at = port ? stop.ports.find((x) => x.name === port.port) : null;
     const side = at ? SIDE[at.faces] : 'down', p = at ? at.at : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     const box = side === 'right' ? [b[2] + gap, p[1] - h / 2, b[2] + gap + w, p[1] + h / 2] : side === 'left' ? [b[0] - gap - w, p[1] - h / 2, b[0] - gap, p[1] + h / 2]
       : side === 'down' ? [p[0] - w / 2, b[3] + gap, p[0] + w / 2, b[3] + gap + h] : [p[0] - w / 2, b[1] - gap - h, p[0] + w / 2, b[1] - gap];
-    const badges = kit.things.filter((t) => t.role === 'badge'), own = badges.filter((t) => t.owner === stop.id);
+    const own = badgesAll.filter((t) => t.owner === stop.id);
     const keep = own.map((t) => ({ box: t.box, most: keepShare * boxArea(t.box) }));
-    const blockers = [...fixed.map((t) => ({ box: t.id === stop.id ? [b[0] - gap + 1e-6, b[1] - gap + 1e-6, b[2] + gap - 1e-6, b[3] + gap - 1e-6] : t.box, what: `${t.role} ${quoted(t.id)}` })),
-      ...badges.filter((t) => t.owner !== stop.id).map((t) => ({ box: t.box, what: `badge ${quoted(t.id)}` })),
+    const moving = [{ box: [b[0] - gap + 1e-6, b[1] - gap + 1e-6, b[2] + gap - 1e-6, b[3] + gap - 1e-6], what: `stop ${quoted(stop.id)}` },
       ...stands.filter((s) => s.piece !== stay.piece && overlaps(s, stay)).map((s) => ({ box: s.box, what: `${quoted(s.piece)} standing there` })),
       ...avoid.filter((a) => a.piece === stay.piece && a.stop === stay.stop).flatMap((a) => a.boxes.map((x) => ({ box: x, what: a.what })))];
-    const index = boxIndex(blockers, (x) => x.box);
+    const index = { meeting: (q) => [...fixedIndex.meeting(q).filter((x) => x.id !== stop.id), ...badgeIndex.meeting(q).filter((x) => x.owner !== stop.id), ...moving.filter((x) => meets(x.box, q) || overlapsBox(x.box, q))] };
     const keepOk = keep.every((k) => { const o = Math.max(0, Math.min(box[2], k.box[2]) - Math.max(box[0], k.box[0])) * Math.max(0, Math.min(box[3], k.box[3]) - Math.max(box[1], k.box[1])); return o <= k.most + 1e-9; });
     const inRoom = box[0] >= room[0] - 1e-9 && box[1] >= room[1] - 1e-9 && box[2] <= room[2] + 1e-9 && box[3] <= room[3] + 1e-9;
     const hit = index.meeting(box).find((x) => meets(x.box, box));
