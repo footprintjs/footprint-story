@@ -24,8 +24,27 @@
 - **`checkChoreography` judges the glossary now**: it takes `lines` beside the drawn record and runs both script critics
   after the ten drawn ones (`said-again`, `one-name` in `findings`, `notRun` and `measures`; the chart
   `runChoreographyCheck` gains the two stages and keeps the lines in its record). Names on screen are a note — the drawn
-  record carries no words yet — never a pass. **Changed for callers:** `notRun` and `measures` list two more critics (not
-  run, with their reasons, when no lines or glossary are given), and the input refusal names `lines` among the keys.
+  record carries no words yet — never a pass. **Changed for callers** of 0.42's `checkChoreography`:
+  1. `notRun` and `measures` list two more critics (not run, with their reasons, when no lines or glossary are given), and
+     the input refusal names `lines` among the keys;
+  2. a glossary that 0.42 kept is now refused when a name cannot be said or matched: a name with no spoken word (`'☕'`, or
+     punctuation only such as `'—'`), a name over 32 words as spoken, a name on its own thing's names and not-list; and a
+     thing's name is checked (1 to 128 letters, none hidden) before its names;
+  3. a glossary with no lines now gives findings: a name two things share is a warning, and two notes, `names in the
+     narration are not judged: no lines were given (lines)` and `names on screen are not judged: the drawn record carries
+     no words yet (a later round) — not passed`; an empty glossary `{}` is `not run: the glossary names no thing`;
+  4. the chart's recorded `sharedState.glossary` changes shape, from `{cup: ['cup']}` to `{cup: {names: ['cup'], not: []}}`
+     (the one shape the read glossary has, whichever was written).
+- **Fixed in review, before release**: the window is measured from the END of the whole earlier saying, grown first (a
+  30-word sentence said twice back to back was passed: the first cut gated on its first 3 words); a run starting inside a
+  reported later saying is part of that finding (reported partly, never missed); a quote is cut first and trimmed by a
+  scan, built only for findings kept, and keeps combining marks (200 words of 10,000 marks took over two minutes; a
+  decomposed "café" lost its accent); the spoken map's pause rule finds a word's closing `.?!` run by a scan, not a regex
+  that backtracked over a run of marks (same result); a voice's word end more than 0.02 s past the next word's start
+  (`CHOREOGRAPHY.wordOverlap`) or past the next line's `at` is refused, and a line with no `at` starts one estimated word
+  after the last word before it began, so one stretched end neither hides nor makes a repeat; a strategy given as `rules`
+  that gives back something other than pieces is refused naming the rules (`spokenMap` checks it now); refusals quote a
+  caller's long name short.
 - **Two changes to the design**, written into it: the door is `choreography`, not `storyboard` (the storyboard door
   reaches only its own folder and holds no times; the number table, the finding shape and the glossary input are here);
   and the glossary takes `{thing: {names, not}}` beside `{thing: [names]}` — from names alone no check can tell that

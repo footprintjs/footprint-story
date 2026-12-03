@@ -304,3 +304,102 @@ test('results are frozen plain data, the input is not edited', () => {
   assert.equal(JSON.stringify(lines), before);
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.findings) && Object.isFrozen(r.measures['said-again']));
 });
+
+// ── review round (0.43.0): the window on the grown saying's END; quotes linear and kept marks; word ends held; small items
+
+/** Thirty different words, a sentence of ten seconds at the estimate's 3 words a second. */
+const S30 = 'amber river stone quiet lamp north cedar bell paper field cloud iron maple tide ember glass moss wheel harbor linen copper meadow pebble lantern willow garnet thistle orchard fern basket';
+const head30 = '"amber river stone quiet lamp north cedar bell paper field cloud iron …"';
+
+test('S15 · a long sentence said twice back to back is said again: the window runs from the END of the whole earlier saying', () => {
+  // back to back: the first saying ends at 10.0 s, the second starts there
+  assert.deepEqual(warnings(saidAgain([{ text: S30 }, { text: S30 }])), [`${head30} again at about 10.0 s (said at about 0.0 s: times estimated, no voice yet) · fix: reword one`]);
+  // 1, 2 or 5 s of silence between (the second line's own start), and 2 s at 0 and 12
+  for (const pause of [1, 2, 5]) assert.equal(warnings(saidAgain([{ text: S30, at: 0 }, { text: S30, at: 10 + pause }])).length, 1, `${pause} s between`);
+  assert.deepEqual(warnings(saidAgain([{ text: S30, at: 0 }, { text: S30, at: 12 }])).map((m) => m.split(' (')[0]), [`${head30} again at about 12.0 s`]);
+  // a filler line of 6 words (2 s) between, said back to back
+  assert.equal(warnings(saidAgain([{ text: S30 }, { text: 'and then we wait a while' }, { text: S30 }])).length, 1);
+  // the whole run is reported once, with the gap from its last word
+  const m = saidAgain([{ text: S30, at: 0 }, { text: S30, at: 12 }]).measures['said-again'].find((e) => e.basis.kind === 'repeat');
+  assert.deepEqual([m.basis.words, +m.value.toFixed(6), m.basis.earlier, m.basis.later], [30, 2, [0, 29], [30, 59]]);
+});
+
+test('S16 · the window\'s edge on a grown saying: a 9-word sentence ends at 3.0 s, said again from 11.0 s (8.0 s) is said again; from 11.5 s it is not', () => {
+  const nine = 'we walk along the quiet river to the mill';
+  assert.deepEqual(warnings(saidAgain([{ text: nine, at: 0 }, { text: nine, at: 11 }])).map((m) => m.split(' (')[0]), ['"we walk along the quiet river to the mill" again at about 11.0 s']);
+  assert.deepEqual(saidAgain([{ text: nine, at: 0 }, { text: nine, at: 11.5 }]).findings, []);
+});
+
+test('S17 · overlapping repeats: in "b a b a b" (least 2) "b a" is said again at word 2, and the "a b" from word 3 is part of that finding — reported partly, never missed', () => {
+  const r = saidAgain([{ text: 'b a b a b' }], { least: 2 });
+  assert.deepEqual(warnings(r), ['"b a" again at about 0.7 s (said at about 0.0 s: times estimated, no voice yet) · fix: reword one']);
+  assert.deepEqual(r.measures['said-again'].filter((m) => m.basis.kind === 'repeat').map((m) => [m.basis.earlier, m.basis.later]), [[[0, 1], [2, 3]]]);
+});
+
+test('S18 · a quote is cut first and trimmed by a scan: 200 words of 10,000 combining marks each are judged, and a quote reads at most 121 letters of a word', async () => {
+  const { phrase } = await import('../src/choreography/words.js');
+  // a word that counts the letters read from it (a quote must not read the whole word)
+  let read = 0;
+  const counting = { [Symbol.iterator]: function* () { for (let k = 0; k < 10000; k += 1) { read += 1; yield k ? '́' : 'a'; } } };
+  const quote = phrase([{ raw: counting }, { raw: 'b' }]);
+  assert.ok(read <= 121, `${read} letters read of a 10,000-letter word`);
+  assert.equal([...quote].length, 122);   // 120 letters, a space, the "…"
+  // the reviewer's probe: 2,000,000 letters, inside mostLetters — judged, 65 sayings again, each quote 120 letters
+  const r = saidAgain(Array.from({ length: 200 }, () => ({ text: `a${'́'.repeat(9999)}` })));
+  assert.equal(r.findings.length, 65);
+  assert.ok(r.findings.every((f) => [...f.message.split('"')[1]].length === 122));
+  // combining marks are kept at a quote's end: "café" written with a combining accent keeps it
+  assert.equal(phrase([{ raw: '(café,' }]), 'café');
+  assert.deepEqual(warnings(saidAgain([{ text: 'we met at the café' }, { text: 'back at the café.' }])).map((m) => m.split(' again')[0]), ['"at the café"']);
+});
+
+test('S19 · what a finding quotes is built only for the findings kept: capped calls make() 100 times a level, however many it counts', async () => {
+  const { capped } = await import('../src/choreography/critics/critic.js');
+  let made = 0;
+  const list = capped();
+  for (let k = 0; k < 5000; k += 1) list.add('warn', () => { made += 1; return { who: 'x', value: k, basis: {} }; });
+  assert.equal(made, CHOREOGRAPHY.mostFindings.value);
+  assert.deepEqual(list.entries().at(-1), { who: null, value: 4900, basis: { unlisted: 4900, level: 'warn' } });
+});
+
+test('S20 · a voice\'s word ends are held to the next word: a far end neither hides a repeat nor makes one', () => {
+  // hide: a 5000 s word on a line with an `at`; the next line, with none, starts one brisk word after that word began
+  const hide = saidAgain([{ text: 'in the same place', at: 0 }, { text: 'hello', at: 1.5, words: [{ text: 'hello', start: 0, end: 5000 }] }, { text: 'in the same place' }]);
+  assert.deepEqual(warnings(hide), ['"in the same place" again at about 1.8 s (said at about 0.0 s: times estimated, no voice yet) · fix: reword one']);
+  // fake: a word whose end runs past the next word's start is refused, naming the line and the word
+  const fill = Array.from({ length: 50 }, (_, k) => 'abcdefghij'[k % 10] + 'abcdefghij'[Math.floor(k / 10)] + 'x');
+  const spoken = ['a', 'b', 'c', ...fill, 'a', 'b', 'c'], words = spoken.map((text, k) => ({ text, start: k, end: k + 0.5 }));
+  words[2] = { ...words[2], end: 1000 };
+  assert.throws(() => saidAgain([{ text: spoken.join(' '), words }]), { message: 'choreography: lines[0].words[2].end is at most the next word\'s start (3 s) plus 0.02 s — not 1000: a voice says its words in turn' });
+  // an aligner's edge — 0.02 s past the next start — is taken
+  assert.doesNotThrow(() => saidAgain([{ text: 'a b', words: [{ text: 'a', start: 0, end: 1.02 }, { text: 'b', start: 1, end: 2 }] }]));
+  // a line's voice that runs past the next line's `at` is refused
+  assert.throws(() => saidAgain([{ text: 'a b', at: 0, words: voiced('a b', { per: 1 }) }, { text: 'c', at: 1.5 }]), { message: 'choreography: lines[0].words[1].end runs to 2 s, past lines[1]\'s start (1.5 s) by more than 0.02 s: a line\'s voice ends before the next line starts' });
+  assert.equal(CHOREOGRAPHY.wordOverlap.value, 0.02);
+});
+
+test('N13 · an empty glossary names no thing: not run, alone and in checkChoreography — never a pass', () => {
+  assert.deepEqual(oneName([{ text: 'hello' }], {}).notRun, [{ critic: 'one-name', message: 'not run: the glossary names no thing (glossary: {thing: [name, …]})' }]);
+  const drawn = film({ from: 0, to: 0.1 }, () => [mark('hero', 'hero', [0, 0, 220, 100])]);
+  assert.deepEqual(checkChoreography({ drawn, glossary: {}, lines: [{ text: 'hello' }] }).notRun.find((n) => n.critic === 'one-name'), { critic: 'one-name', message: 'not run: the glossary names no thing (glossary: {thing: [name, …]})' });
+});
+
+test('small · a caller\'s rules that give back junk, or throw, are refused naming the rules and what they must give back', () => {
+  assert.throws(() => saidAgain([{ text: 'x' }], { rules: { name: 'junk', apply: () => 5 } }), { message: 'choreography: lines[0]: spokenMap: the rules "junk" gave back something other than a list of pieces {shown, spoken, kind}; a rule may change only what the text between slots says' });
+  assert.throws(() => saidAgain([{ text: 'x' }], { rules: { name: 'loud', apply: () => { throw new TypeError('no'); } } }), { message: 'choreography: lines[0]: the rules "loud" failed (no): rules.apply(pieces) gives back the pieces, a list of {shown, spoken, kind}' });
+});
+
+test('small · a refusal quotes a caller\'s long name short, as the findings do', () => {
+  const long = `${'b'.repeat(200)} c`;
+  assert.throws(() => oneName([{ text: 'x' }], { cup: { names: [long], not: [long] } }), (e) => e.message === `choreography: glossary.cup: "${'b'.repeat(40)}…" is one of its names and on its not-list — it is one or the other`);
+  assert.throws(() => saidAgain([{ id: 'x'.repeat(100), text: 'a' }, { id: 'x'.repeat(100), text: 'b' }]), (e) => e.message === `choreography: lines[1].id is "${'x'.repeat(40)}…" again: one line a name`);
+});
+
+test('small · past the work bound the search stops between two words and says where — never a silent stop', async () => {
+  const { repeats } = await import('../src/choreography/repeats.js');
+  const words = 'a b c d a b c d e a b c d e f a b c d'.split(' ').map((norm, k) => ({ norm, start: k, end: k + 0.5 }));
+  const all = repeats(words, { least: 2, window: 100 });
+  assert.equal(all.stopped, null);
+  const cut = repeats(words, { least: 2, window: 100, most: 0 });
+  assert.ok(cut.stopped && cut.stopped.at > 0 && cut.found.length < all.found.length, JSON.stringify(cut.stopped));
+});

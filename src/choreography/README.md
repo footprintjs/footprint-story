@@ -247,8 +247,12 @@ Where the design leaves a choice, the reading that reports more.
   voice's words must spell the line as spoken, letter for letter, or they are refused as another text's (the line was
   edited after it was voiced). With no voice, the estimate: word k of a line from `at` is `[at + k/3, at + (k + 1)/3)` s —
   `CHOREOGRAPHY.speakingRate`, 3 words a second (180 a minute), chosen brisk so sayings sit as close as a brisk voice puts
-  them; a slower estimate would report fewer. A line with no `at` starts where the one before it ends (no pause assumed:
-  a pause only moves sayings apart). The window is measured the same way in both: from the earlier saying's **last word's
+  them; a slower estimate would report fewer. A line with no `at` starts one estimated word (1/3 s) after the last word of
+  the line before it BEGAN — voiced or not — never at the largest end it was handed, so one stretched end moves nothing
+  after it (no pause assumed: a pause only moves sayings apart). A voice's word ends are held to the next word: an end more
+  than `CHOREOGRAPHY.wordOverlap` (0.02 s, one 20 ms frame of a wav2vec2-style aligner) past the next word's start, or past
+  the next line's `at`, is refused naming the line and the word; the last word of a line followed back to back is taken
+  to end where the next line starts, at the latest. The window is measured the same way in both: from the earlier saying's **last word's
   end** to the later saying's **first word's start** — the time a listener has had since hearing it, which is shorter than
   start to start (so it reports more). The message gives both starts; when either line was timed by the estimate it says
   "about" and "times estimated, no voice yet". Mixed scripts (some lines voiced) are timed line by line.
@@ -260,11 +264,25 @@ Where the design leaves a choice, the reading that reports more.
   aligner has it.
 - **Across sentence and line ends.** A run may cross both: a listener hears one stream ("…by the / window" and later "by the
   window" is "by the window" said again). Time, not punctuation, decides.
-- **A longer repeat once.** A run found at its first 3 words is grown while both sayings go on alike, and reported once,
-  whole (quoted up to 12 words, then "…"). The later saying's words are not looked at again as the start of another; a
-  phrase said three times is two findings (the second against the first, the third against the second). A saying that
+- **The rule, in one sentence** (`repeats.js`; the property test's oracle is written from this sentence alone): *at word
+  j, take the most recent earlier saying of j's first `least` words that ended before j began; grow the pair word by word
+  while the two go on alike and the earlier still ends before j; the run is said again when j starts at most `window`
+  seconds after the END of that grown earlier saying.* Growing comes before the gate: a 30-word sentence said twice back
+  to back ends its first saying 10 s after it began, and the listener heard it end a moment ago (fixed in review: the
+  first cut gated on the first 3 words and passed it).
+- **A longer repeat once; overlaps.** A run is reported once, whole (quoted up to 12 words, then "…"). A later saying
+  reported covers its words: a run that starts inside it is part of that finding — reported partly, never missed outright.
+  So a phrase said three times is two findings (the second against the first, the third against the second), and in
+  "b a b a b" (`least` 2) "b a" is said again at word 2 and the "a b" from word 3 is reported inside it. A saying that
   starts inside the earlier one is the same breath, not a saying again ("one two one two one" has no 3-word run said
-  again; "one two three one two three" has one).
+  again; "one two three one two three" has one). "The most recent earlier saying" is the one compared, not every earlier
+  one: an older saying can only end later than the most recent one when the earlier sayings overlap each other (a phrase
+  repeating inside a longer one), and comparing every earlier saying would make the search quadratic.
+- **Quotes.** A quote is cut first — at most 12 words and 120 letters (code points) of the caller's words — then its
+  punctuation at either end is dropped by a scan from each end, so a word of 10,000 combining marks costs 121 steps, and
+  no regex that backtracks runs over a caller's words (the spoken map's pause rule had one, `/[.?!]+$/`, quadratic on a run
+  of marks: it is a scan now, same result). Combining marks are kept ("café" with a combining accent keeps it). A quote
+  is built only for a finding that is kept.
 - **Function words count.** "It is a … it is a" is reported. There is no list of function words to pad or skip: such a
   list is one language's and a guess about what matters, which the design leaves out (no synonyms, no stemming). The
   setting is the dial — `least: 4` stops three-word runs of small words. Said here so a reader knows why "of the …" can be
@@ -281,7 +299,9 @@ Where the design leaves a choice, the reading that reports more.
   warning and not a pass. A name on its own thing's names and not-list is refused. The thing is quoted as named in the
   glossary (`"counter"`, not the design's "the counter": a thing named "Ana" would read "the Ana"). The longest name
   wins where two could start at one word ("front counter" before "counter"); a shared name said names each thing that
-  owns it.
+  owns it. Matching is leftmost-longest, so a not-name that starts inside an allowed name is not seen ("red big till", the
+  name "red big" and the not-name "big till": the name takes "red big", and "big till" is never read). An empty glossary
+  names nothing to judge: `not run: the glossary names no thing`.
 - **`checkChoreography` judges the glossary now**, against `lines` when given (by the library's default rules; call
   `oneName` with `rules` for a voice made with others). With a glossary and no lines, the glossary itself is judged and a
   note says the narration was not. **Names on screen are not judged**: the drawn record carries no words (a mark's `note`
@@ -323,6 +343,13 @@ Each row is one test in `test/choreography-script.test.js`. Times "about" are th
 | N10 | one-name | a line without spaces | notes | `… so a name inside it is not found` |
 | N11 | one-name | no glossary | not run | `not run: there is no glossary (glossary: {thing: [name, …]})` |
 | N12 | checkChoreography | lines and a glossary beside a drawn record | both critics judge; screen note | `names on screen are not judged: the drawn record carries no words yet (a later round) — not passed` |
+| N13 | one-name | `{}`, alone and in checkChoreography | not run | `not run: the glossary names no thing (glossary: {thing: [name, …]})` |
+| S15 | said-again | a 30-word sentence twice: back to back; 1, 2, 5 s apart; at 0 and 12 s; a filler line between | warn, once, whole | `"amber river … iron …" again at about 10.0 s (said at about 0.0 s: …)` |
+| S16 | said-again | a 9-word sentence ending at 3.0 s, again at 11.0 s (8.0 s), at 11.5 s | warn; pass | `"we walk along the quiet river to the mill" again at about 11.0 s` |
+| S17 | said-again | "b a b a b", least 2 | warn once; "a b" inside it | `"b a" again at about 0.7 s` |
+| S18 | said-again | 200 words of 10,000 combining marks; a word that counts its letters read; "café" decomposed | 65 warnings; ≤ 121 letters read; mark kept | `"at the café" again …` |
+| S19 | (listing) | 5,000 entries offered to `capped` | 100 built, 4,900 counted | — |
+| S20 | said-again | a 5000 s word end (hide); a word end at 1000 s (fake); 0.02 s overlap; a voice past the next line's `at` | warn; refused; taken; refused | `lines[0].words[2].end is at most the next word's start (3 s) plus 0.02 s — not 1000` |
 
 Beside the table: every refusal (the line and the field: `lines[1].at is at or after lines[0]'s start (5.0 s) — not 4`;
 `lines[0].words spell "other words" and the line as spoken is "two words": …`; the glossary's thing and name); the rules a
@@ -332,6 +359,15 @@ said-again warns exactly when a quadratic oracle finds a run said again in the w
 once per not-name said, at its time. Counted cost (`test/choreography-script-cost.test.js`).
 
 ### Bounds (round 2)
+
+Growing on an alignment is remembered (`repeats.js`), so each word of an alignment is grown over at most once; growing on
+many alignments together is counted against `CHOREOGRAPHY.mostPairs` (1,000,000) and past it the critic stops between two
+words with a note (`said-again stopped after N comparisons …: the words before 12.3 s judged; the words from 12.3 s on not
+judged — not passed`). The name index is the glossary's own size: at its bound (1,024 things × 64 names of 32 words,
+about 380 letters each) it builds in about 1.1 s on the machine this was written on (the reviewer measured 3.4 s on
+theirs; with full not-lists, twice that). That is linear in the glossary's letters, built once per check and before any
+critic runs; it is left above the "about a second" of the work bound because a glossary that large is a dictionary, not
+a film's, and refusing it would need a second bound on letters with no film that needs it.
 
 At most 20,000 lines, 2,000,000 letters and 200,000 words as spoken (and as many timed words) in a script
 (`CHOREOGRAPHY.mostLines`, `mostLetters`, `mostWords`); a line at most 10,000 letters; a glossary at most 1,024 things of 64
