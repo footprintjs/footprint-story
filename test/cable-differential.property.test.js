@@ -33,6 +33,8 @@ import { CABLE, LABEL_PLACES, arrowHead, bentWire, curveWay, exitBox, exitOutlin
 import { onStops, seenAt, seenTerms } from '../motion.js';
 
 const RUNS = Number(process.env.FC_RUNS) || 2000;
+/** The pinned sample a coverage count is taken on: its own seed and size, so FC_RUNS never moves it. */
+const COVERAGE = 2000, SEED = 20261202;
 /** A number as a canvas or a page draws it: -0 and 0 are one place. */
 const flat = (v) => (typeof v === 'number' ? v + 0 : Array.isArray(v) ? v.map(flat) : v);
 const px = fc.double({ min: -2000, max: 4000, noNaN: true });
@@ -158,28 +160,37 @@ function deckBetween(html, found, shapes) {
   });
 }
 
-test('lanesOf and straightRun: StoryDeck\'s straight wires between pieces — outlines and boxes, lanes both ways, refusals', () => {
-  // pieces spread along a row (now and then pressed together, to meet the refusals), each an outline or a box
-  const piece = fc.record({ dx: fc.double({ min: -150, max: 150, noNaN: true }), dy: fc.double({ min: -400, max: 400, noNaN: true }), rx: fc.double({ min: 4, max: 250, noNaN: true }), ry: fc.double({ min: 4, max: 250, noNaN: true }), n: fc.constantFrom(4, 6, 26), box: fc.boolean() });
+// pieces spread along a row (now and then pressed together, to meet the refusals), each an outline or a box
+const piece = fc.record({ dx: fc.double({ min: -150, max: 150, noNaN: true }), dy: fc.double({ min: -400, max: 400, noNaN: true }), rx: fc.double({ min: 4, max: 250, noNaN: true }), ry: fc.double({ min: 4, max: 250, noNaN: true }), n: fc.constantFrom(4, 6, 26), box: fc.boolean() });
+const row = [fc.array(piece, { minLength: 2, maxLength: 5 }), fc.array(fc.tuple(fc.nat(4), fc.nat(3), fc.constantFrom('', ' 0', ' 24', ' -40')), { maxLength: 8 }), fc.boolean()];
+/** One row of pieces and its wires, by the door and by StoryDeck's copy: the same wires or the same refusal. Gives how many were drawn. */
+function sameStraightWires(pieces, wires, together) {
   const names = ['a', 'b', 'c', 'zz', 'a.b'];
-  let drawn = 0;
-  fc.assert(fc.property(fc.array(piece, { minLength: 2, maxLength: 5 }), fc.array(fc.tuple(fc.nat(4), fc.nat(3), fc.constantFrom('', ' 0', ' 24', ' -40')), { maxLength: 8 }), fc.boolean(), (pieces, wires, together) => {
-    const shapes = new Map(), boxes = {};
-    pieces.forEach((p, i) => {
-      const cx = (together ? 200 : 700) * i + p.dx, cy = p.dy, o = Array.from({ length: p.n }, (_, k) => [cx + p.rx * Math.cos((2 * Math.PI * k) / p.n), cy + p.ry * Math.sin((2 * Math.PI * k) / p.n)]);
-      const xs = o.map((q) => q[0]), ys = o.map((q) => q[1]);
-      const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-      boxes[names[i]] = box;
-      if (!p.box) shapes.set(names[i], { outline: o, middle: [box.x + box.w / 2, box.y + box.h / 2] });
-    });
-    const html = { names: names.slice(0, pieces.length), boxes, alone: names.slice(0, pieces.length) };
-    const found = wires.map(([x, y, bend]) => ({ m: [null, `${names[x % pieces.length]} to ${names[(x + 1 + (y % (pieces.length - 1))) % pieces.length]}${bend}`] }));
-    const run = (f) => { try { return { value: f() }; } catch (e) { return { error: e.message }; } };
-    const got = run(() => deckBetween(html, found, shapes));
-    assert.deepEqual(got, run(() => transforms0.wiresBetween(html, found, { shapes, floor: null, solids: [], routes: null }).between));
-    drawn += got.value ? got.value.filter(Boolean).length : 0;
-  }), { numRuns: RUNS });
-  assert.ok(drawn > RUNS / 2, `straight wires were drawn and compared (${drawn})`);
+  const shapes = new Map(), boxes = {};
+  pieces.forEach((p, i) => {
+    const cx = (together ? 200 : 700) * i + p.dx, cy = p.dy, o = Array.from({ length: p.n }, (_, k) => [cx + p.rx * Math.cos((2 * Math.PI * k) / p.n), cy + p.ry * Math.sin((2 * Math.PI * k) / p.n)]);
+    const xs = o.map((q) => q[0]), ys = o.map((q) => q[1]);
+    const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    boxes[names[i]] = box;
+    if (!p.box) shapes.set(names[i], { outline: o, middle: [box.x + box.w / 2, box.y + box.h / 2] });
+  });
+  const html = { names: names.slice(0, pieces.length), boxes, alone: names.slice(0, pieces.length) };
+  const found = wires.map(([x, y, bend]) => ({ m: [null, `${names[x % pieces.length]} to ${names[(x + 1 + (y % (pieces.length - 1))) % pieces.length]}${bend}`] }));
+  const run = (f) => { try { return { value: f() }; } catch (e) { return { error: e.message }; } };
+  const got = run(() => deckBetween(html, found, shapes));
+  assert.deepEqual(got, run(() => transforms0.wiresBetween(html, found, { shapes, floor: null, solids: [], routes: null }).between));
+  return got.value ? got.value.filter(Boolean).length : 0;
+}
+
+test('lanesOf and straightRun: StoryDeck\'s straight wires between pieces — outlines and boxes, lanes both ways, refusals', () => {
+  fc.assert(fc.property(...row, (pieces, wires, together) => { sameStraightWires(pieces, wires, together); }), { numRuns: RUNS });
+});
+
+// Pinned (seed and size): how many wires the generator's rows draw is a fact about the generator, so it is counted on
+// one fixed sample — the same count every run. The property above stays unseeded.
+test('straight wires are drawn and compared, not only refused (a pinned sample)', () => {
+  const drawn = fc.sample(fc.tuple(...row), { numRuns: COVERAGE, seed: SEED }).reduce((n, [pieces, wires, together]) => n + sameStraightWires(pieces, wires, together), 0);
+  assert.ok(drawn > COVERAGE / 2, `straight wires were drawn and compared (${drawn} on ${COVERAGE} rows)`);
 });
 
 // StoryReel's straight wires and labels (kits/isometric/cables.mjs · layCables, on a map of wires with no way along the
@@ -241,18 +252,28 @@ function deckLabels(map) {
   }
 }
 
+/** One map's wires by StoryReel 0.34.0 with StoryDeck's labels and by the doors: the same wires and labels, or both
+ *  refuse. Gives how many wires were laid and compared. */
+function sameReelWires(map) {
+  const copy = () => ({ ...map, wires: map.wires.map((w) => ({ ...w })) });
+  let was;
+  try { const m = copy(); cables1.layCables(m); deckLabels(m); was = m.wires.map((w) => ({ points: w.cable.points, length: w.cable.length, mid: w.cable.way.at(0.37), labelAt: w.labelAt ?? null, labelHalf: w.labelHalf ?? null })); } catch (e) { was = { error: /too close|share a middle/.test(e.message) }; }
+  let got;
+  try { got = reelCables(copy()); } catch (e) { got = { error: /close|middle/.test(e.message) }; }
+  assert.deepEqual(flat(Array.isArray(got) ? got.map(({ middle, ...rest }) => rest) : got), flat(was));
+  return Array.isArray(got) ? got.length : 0;
+}
+
 test('lanesOf, straightRun, bentWire, curveWay, labelPlace: StoryReel\'s straight wires and their labels, at a film\'s tile sizes', () => {
-  let compared = 0;
-  fc.assert(fc.property(reelMap, (map) => {
-    const copy = () => ({ ...map, wires: map.wires.map((w) => ({ ...w })) });
-    let was;
-    try { const m = copy(); cables1.layCables(m); deckLabels(m); was = m.wires.map((w) => ({ points: w.cable.points, length: w.cable.length, mid: w.cable.way.at(0.37), labelAt: w.labelAt ?? null, labelHalf: w.labelHalf ?? null })); } catch (e) { was = { error: /too close|share a middle/.test(e.message) }; }
-    let got;
-    try { got = reelCables(copy()); } catch (e) { got = { error: /close|middle/.test(e.message) }; }
-    assert.deepEqual(flat(Array.isArray(got) ? got.map(({ middle, ...rest }) => rest) : got), flat(was));
-    compared += Array.isArray(got) ? got.length : 0;
-  }), { numRuns: RUNS });
-  assert.ok(compared > RUNS / 4, `wires were laid and compared (${compared})`);
+  fc.assert(fc.property(reelMap, (map) => { sameReelWires(map); }), { numRuns: RUNS });
+});
+
+// Pinned (seed and size): how many wires the generated maps lay is a fact about the generator, counted on one fixed
+// sample — the same count every run. A fifth of the property's size (each map is laid and labelled twice, the slowest
+// case here), the same bar: more than one wire laid for every four maps. The property above stays unseeded.
+test('StoryReel\'s wires are laid and compared, not only refused (a pinned sample)', () => {
+  const maps = COVERAGE / 5, compared = fc.sample(reelMap, { numRuns: maps, seed: SEED }).reduce((n, map) => n + sameReelWires(map), 0);
+  assert.ok(compared > maps / 4, `wires were laid and compared (${compared} on ${maps} maps)`);
 });
 
 test('onStops and seenAt: StoryReel\'s, for any stops and ramps; seenTerms carry StoryDeck\'s CSS rule (seenOf)', () => {

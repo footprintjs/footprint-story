@@ -275,15 +275,23 @@ const ringed = fc.tuple(fc.array(ringAt, { minLength: 1, maxLength: 3 }), fc.arr
 });
 const view = fc.constantFrom(120, [120, 120 / Math.sqrt(3)], [100, 30], [100, 80]);
 
+// Every picture `ringed` makes has a ring by construction: its first ring is kept whole (its three boxes are apart), and
+// a ring stays a ring whatever else is in the picture. So each picture is asked to have one, not a count of them.
+test('every ring the generator places is a ring in every view, its three boxes apart (all 1,280 places and views)', () => {
+  for (let c = -3; c <= 4; c += 1) for (let r = -3; r <= 4; r += 1) for (let z = 0; z <= 4; z += 1) for (const tile of [120, [120, 120 / Math.sqrt(3)], [100, 30], [100, 80]]) {
+    const ring = [{ at: [c, r + 2, z], size: [3, 1, 1] }, { at: [c, r, z + 1], size: [1, 3, 1] }, { at: [c + 1, r, z], size: [1, 2, 3] }];
+    assert.ok(ring.every((t, i) => ring.every((o, j) => i === j || apart(o, t))), `apart at ${[c, r, z]}`);
+    assert.ok(hasRing(ring, isometric({ tile })), `a ring at ${[c, r, z]}, tile ${tile}`);
+  }
+});
+
 test('property: pictures with rings in them: a thing is drawn before one it covers only inside one ring, never across', () => {
-  let rings = 0;
   fc.assert(fc.property(ringed, view, (things, tile) => {
     const grid = isometric({ tile }), out = grid.backToFront(things);
     assert.equal(new Set(out).size, things.length);
-    if (hasRing(things, grid)) rings += 1;
+    assert.ok(hasRing(things, grid), 'the picture has a ring');
     onlyRingsAreCut(things, out, grid);
   }), { numRuns: 1500 });
-  assert.ok(rings > 1000, `only ${rings} of 1500 pictures had a ring`);
 });
 
 test('two flat things at different heights and a tall one can cover each other in a ring: the oracle sees it, and the code cuts it', () => {
@@ -298,16 +306,21 @@ test('two flat things at different heights and a tall one can cover each other i
 });
 
 test('property: boxes of any length, from any height: every thing once, and when the picture has a right order, no thing before one it covers', () => {
-  let ringed = 0, ordered = 0;
   fc.assert(fc.property(scene, view, (things, tile) => {
     const grid = isometric({ tile }), out = grid.backToFront(things);
     assert.equal(out.length, things.length);
     assert.equal(new Set(out).size, things.length);
-    if (hasRing(things, grid)) { ringed += 1; return; }
-    ordered += 1;
+    if (hasRing(things, grid)) return;
     noneBeforeWhatItCovers(out, grid);
   }), { numRuns: 2000 });
-  assert.ok(ordered > 1500, `only ${ordered} of 2000 pictures had a right order to check (${ringed} had a ring)`);
+});
+
+// Pinned (seed and size): how many random pictures have a right order to check is a fact about the generator, counted
+// on one fixed sample — the same count every run. Counted on a random sample it could fall short with nothing wrong.
+// The property above stays unseeded.
+test('most random pictures have a right order to check, not a ring (a pinned sample of 2,000)', () => {
+  const pictures = fc.sample(fc.tuple(scene, view), { numRuns: 2000, seed: 20261202 }), ringed = pictures.filter(([things, tile]) => hasRing(things, isometric({ tile }))).length;
+  assert.ok(2000 - ringed > 1500, `only ${2000 - ringed} of 2000 pictures had a right order to check (${ringed} had a ring)`);
 });
 
 test('property: unit cubes on whole tiles come out so no cube is drawn before one it can cover', () => {

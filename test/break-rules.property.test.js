@@ -14,6 +14,8 @@ import { wrapWords, BREAK_RULES } from '../layout.js';
 import { wordsToFit } from '../isometric.js';
 
 const RUNS = Number(process.env.FC_RUNS) || 2000;
+/** The pinned sample a coverage count is taken on: its own seed and size, so FC_RUNS never moves it. */
+const COVERAGE = 2000, SEED = 20261202;
 /** What a call gives, or the words it refuses with. */
 const outcome = (f) => { try { return { value: f() }; } catch (e) { return { error: e.message }; } };
 
@@ -99,18 +101,25 @@ function fillOracle(t, r, o = {}) {
 
 const close = (a, b) => assert.ok(a.fits === b.fits && a.size === b.size && JSON.stringify(a.lines) === JSON.stringify(b.lines), `${JSON.stringify(a)} is not ${JSON.stringify(b)}`);
 
+const plain = fc.oneof(fc.constant({}), fc.record({ size: fc.integer({ min: 16, max: 60 }), least: fc.integer({ min: 1, max: 16 }) }), fc.constant({ measure: (w) => (w === ' ' ? 0.25 : w.length * 0.5) }));
+/** fill against its oracle for one name, room and option; true where fill and even part. */
+function fillAsOracle(t, r, o) {
+  const fill = wordsToFit(t, r, { ...o, break: 'fill' });
+  close(fill, fillOracle(t, r, o));
+  return JSON.stringify(fill) !== JSON.stringify(wordsToFit(t, r, o));
+}
+
 test('wordsToFit {break: \'fill\'}: the oracle\'s lines, size and fits, for every name, room and option', () => {
   // whole sizes, so a size counted down from `size` meets `least` exactly as the oracle's does
-  const plain = fc.oneof(fc.constant({}), fc.record({ size: fc.integer({ min: 16, max: 60 }), least: fc.integer({ min: 1, max: 16 }) }), fc.constant({ measure: (w) => (w === ' ' ? 0.25 : w.length * 0.5) }));
-  let apart = 0, runs = 0;
-  fc.assert(fc.property(name, room, plain, (t, r, o) => {
-    const fill = wordsToFit(t, r, { ...o, break: 'fill' });
-    close(fill, fillOracle(t, r, o));
-    runs += 1;
-    if (JSON.stringify(fill) !== JSON.stringify(wordsToFit(t, r, o))) apart += 1;
-  }), { numRuns: RUNS });
-  // the generator reaches names where the two rules part, so the oracle is asked about fill's own breaks
-  assert.ok(apart > runs / 20, `fill and even parted on ${apart} of ${runs} names`);
+  fc.assert(fc.property(name, room, plain, (t, r, o) => { fillAsOracle(t, r, o); }), { numRuns: RUNS });
+});
+
+// Pinned (seed and size): the generator reaches names where the two rules part, so the oracle is asked about fill's
+// own breaks. How often is a fact about the generator, counted on one fixed sample — the same count every run. The
+// property above stays unseeded.
+test('wordsToFit {break: \'fill\'}: fill and even part on enough generated names to test fill\'s own breaks (a pinned sample)', () => {
+  const apart = fc.sample(fc.tuple(name, room, plain), { numRuns: COVERAGE, seed: SEED }).filter(([t, r, o]) => fillAsOracle(t, r, o)).length;
+  assert.ok(apart > COVERAGE / 20, `fill and even parted on ${apart} of ${COVERAGE} names`);
 });
 
 test('wordsToFit {break: \'fill\'}: a worked name — the first line as full as it goes, where even makes the two alike', () => {
