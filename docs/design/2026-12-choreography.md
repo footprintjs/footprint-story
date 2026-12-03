@@ -2,7 +2,7 @@
 
 Status: design, 2026-12-02. Round 1 built in 0.42.0 (`footprint-story/choreography`, `footprint-story/choreographyflow`;
 the readings it took are in `src/choreography/README.md`). Round 2 built in 0.43.0, in the same door (its readings, case
-table and the two changes it made to this page — the door, and the glossary's `not` list — are in that README's "Round 2"). Round 4's addendum, the intent and the plan, is section 9. It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
+table and the two changes it made to this page — the door, and the glossary's `not` list — are in that README's "Round 2"). Round 4's addendum, the intent and the plan, is section 9; its first half (the planners) is built in 0.44.0, and the readings the build took where it had to differ are in `src/choreography/README.md` · "Readings round 4 took". It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
 chart) and the critic shape of `docs/design/2026-11-human-motion.md`. Round 1's case table is at the end of section 6.
 
 ## Why
@@ -504,30 +504,62 @@ with both tries. Routes, stops, the voice clock and the hero's size have no mech
 Plan additions: `pieces [{id, role, size, spring, shown: [{enters, whole, leaves, gone}]}]`; a mover is `{id, pieces,
 beat, from, to, routes, reverse, ways, length, speed, leaves, arrives, still, settles, spring, why}`.
 
-**Worked film** (numbers worked by hand from these rules; the first test pins the built values):
+**Worked film** (as built in 0.44.0 and pinned by the first test, `test/choreography-plan.test.js` · P1; E of the rulings added the small piece shown at the last stop and its ride back, and the names now leave before the close — a label left out of a close's frame is the frame's warning, D):
 
 ```js
-const kit = { pieces: { hero: {role: 'hero', size: [140, 84]} }, routeWidth: 6, measured: { 'name-a': [70, 30], 'name-b': [62, 30], 'name-c': [60, 30], 'name-d': [64, 30], 'tag-old': [96, 26], 'tag-new': [176, 26], berth: [150, 52] },
-  things: { a: {role: 'stop', box: [120, 300, 240, 420], ports: {out: [240, 360]}}, b: {role: 'stop', box: [540, 300, 660, 420], ports: {in: [540, 360], out: [660, 360]}}, 'badge-b': {role: 'badge', owner: 'b', box: [628, 268, 668, 308]},
-    c: {role: 'stop', box: [960, 380, 1080, 500], ports: {in: [960, 440], out: [1080, 440]}}, d: {role: 'stop', box: [1380, 380, 1500, 500], ports: {in: [1380, 440]}}, crate: {role: 'device', box: [780, 380, 860, 440]} } };
-const intent = { pieces: [{id: 'hero', starts: 'a'}], routes: [{from: 'a', to: 'b'}, {from: 'b', to: 'c'}, {from: 'c', to: 'd'}], ends: 17, reactions: [{of: 'hero', mark: 'badge-b', because: 'it lights as the hero lands'}],
-  labels: [{id: 'name-a', of: 'a', text: 'Mill'}, {id: 'name-b', of: 'b', text: 'Ford'}, {id: 'name-c', of: 'c', text: 'Yard'}, {id: 'name-d', of: 'd', text: 'Quay'}, {id: 'tag-old', of: 'hero', text: 'to: Quay'}, {id: 'tag-new', of: 'hero', text: 'to: Quay, berth 4'}],
-  beats: [{show: ['name-a', 'name-b', 'name-c', 'name-d'], at: [6.0, 7.2]}, {go: 'hero', to: 'b', at: [6.5, 7.9]}, {go: 'hero', to: 'c', at: [8.4, 9.4]},
-    {change: 'hero', stop: 'c', from: 'tag-old', to: 'tag-new', beats: [[10.0, 10.6], [11.4, 11.9], [12.2, 12.6]]}, {close: 'c', at: [10.0, 10.6], until: [13.6, 14.0], why: 'the change at the yard'}, {keyword: 'berth', text: 'BERTH 4', on: 'c', at: [13.0, 13.6]}, {go: 'hero', to: 'd', at: [14.2, 15.6]}] };
-planChoreography(intent, kit) /* → (… marks a why or an entry abridged here) */ === { movers: [{id: 'hero', beat: 'beats[1]', from: 'a', to: 'b', route: 'a→b', leaves: 6.5, arrives: 7.9, still: 8.3875, settles: 8.5375, spring: 'hero', why: 'on its phrase (6.50–7.90 s): 1.40 s (at least 0.60 s); still 8.39 s (hero spring ζ 0.5 at 3 Hz), settled 8.54 s'},
-    {id: 'hero', beat: 'beats[2]', from: 'b', to: 'c', route: 'b→c', leaves: 8.5375, arrives: 9.4, still: 9.8875, settles: 10.0375, spring: 'hero', why: 'waits 0.14 s for its own landing, inside its phrase (8.40–9.40 s); …'}, {id: 'hero', beat: 'beats[6]', from: 'c', to: 'd', route: 'c→d', leaves: 14.2, arrives: 15.6, still: 16.0875, settles: 16.2375, spring: 'hero', why: '…'}],
-  stands: [{piece: 'hero', stop: 'a', box: [246, 318, 386, 402], side: 'right', from: 0, until: 6.5, why: 'right of "a": the side its route leaves by'}, {piece: 'hero', stop: 'b', box: [666, 296, 806, 380], side: 'right', moved: {side: 'up', by: 22}, from: 7.9, until: 8.5375, why: 'right of "b", the side its route leaves by, 22 px up: device "crate" lies under the right side\'s place'},
-    {piece: 'hero', stop: 'c', box: [1086, 398, 1226, 482], side: 'right', from: 9.4, until: 14.2, why: '…'}, {piece: 'hero', stop: 'd', box: [1234, 398, 1374, 482], side: 'left', from: 15.6, until: 17, why: 'left of "d": no route leaves it; the side it arrives by'}],
-  callouts: [{id: 'name-a', of: 'a', text: 'Mill', box: [145, 446, 215, 476], plate: [139, 440, 221, 482], pointer: [[180, 440], [180, 420]], side: 'below', step: 0, enters: 6, whole: 6.3958, leaves: null, clear: true, why: 'below "a": the first side clear'}, /* name-b, -c, -d below their stops the same way: plates [563, 440, 637, 482], [984, 520, 1056, 562], [1402, 520, 1478, 562] */
-    {id: 'tag-old', of: 'hero', text: 'to: Quay', box: [1108, 508, 1204, 534], plate: [1102, 502, 1210, 540], pointer: [[1156, 502], [1156, 482]], side: 'below', step: 0, enters: 10.0375, whole: 10.4333, leaves: 11.4333, clear: true, why: '…'}, /* tag-new: plate [1062, 502, 1250, 540], 12.2 → 13.7958 */ {id: 'berth', of: 'c', text: 'BERTH 4', box: [945, 302, 1095, 354], plate: [939, 296, 1101, 360], pointer: null, side: 'above', step: 0, enters: 13, whole: 13.3958, leaves: null, clear: true, why: 'above "c", a key word\'s first side, clear'}],
-  routes: [{id: 'a→b', from: 'a.out', to: 'b.in', points: [[240, 360], [540, 360]], width: 6, bends: 0, detour: 1, clear: true, why: 'straight: nothing lies between the ports'},
-    {id: 'b→c', from: 'b.out', to: 'c.in', points: [[660, 360], [845.97, 360], [852.69, 360.57], [859.21, 362.26], [865.36, 365.02], [870.96, 368.77], [960, 440]],
-      width: 6, bends: 1, detour: 1.05, clear: true, why: 'one bend 200 px out of "b.out", rounded (radius 40, 4 stretches), then straight into "c.in": the straight way and the 4 nearer bends pass over device "crate"; detour 1.05 (at most 1.25)'}, {id: 'c→d', from: 'c.out', to: 'd.in', points: [[1080, 440], [1380, 440]], width: 6, bends: 0, detour: 1, clear: true, why: '…'}],
-  framings: {home: {z: 1.1, tx: -91, ty: -86.5}, 'close-c': {z: 1.98, tx: -1367.11, ty: -479.42}}, pushes: [{framing: 'close-c', at: 10, until: 13.6, back: 'home', why: 'the named moment "the change at the yard"'}],
-  emphasis: [{kind: 'spring', role: 'hero', zeta: 0.5, hz: 3, settles: 0.4875, why: '…'}, {kind: 'spring', role: 'text', zeta: 1, hz: 3, settles: 0.3958, why: '…'}, {kind: 'hero-size', piece: 'hero', width: 184.8, needs: 170, why: '140 px × home zoom 1.10 × 1.2 at 1080p'},
-    {kind: 'change', piece: 'hero', stop: 'c', out: 10.0375, struck: 11.4333, in: 12.2, reads: [{label: 'tag-old', whole: 10.4333, until: 11.4333, needs: 1}, {label: 'tag-new', whole: 12.5958, until: 13.7958, needs: 1.2}], why: '"struck" waits to 11.43 s, inside its phrase, so "to: Quay" reads 1.00 s; the one named exception to one word a stop'}, {kind: 'keyword', id: 'berth', text: 'BERTH 4', enters: 13, whole: 13.3958, leaves: null, needs: 1, why: 'the reading law: 2 words, at least 1 s; it stays to the end'}],
-  plannedRests: [{at: 10.93, why: 'reading "to: Quay" (1.00 s)'}, {at: 16.54, why: 'the hero at "d", to the film\'s end (0.91 s)'}], decisions: {passes: 1, taken: [], reported: []}, findings: [{planner: 'schedule', who: 'opening', level: 'note', message: 'the plan changes nothing from 0.00 to 6.00 s, inside the opening (no still stretch in the first 6 s): judged only if the kit moves something there', fix: 'start a beat by 0.15 s'}],
-  checkInput: {plan: {movers: [{id: 'hero'}], reactions: [/* as given */], plannedRests: [/* as above */], routes: [/* {id, from, to, points, width} each */], keywords: [{id: 'berth', text: 'BERTH 4'}], moments: [{at: 10, until: 13.6, why: 'the change at the yard'}], film: 'overview'}, framings: {/* as above */}} }
+const kit = {
+  pieces: { hero: { role: 'hero', size: [140, 84] }, reply: { role: 'piece', size: [60, 40] } }, routeWidth: 6,
+  measured: { 'name-a': [70, 30], 'name-b': [62, 30], 'name-c': [60, 30], 'name-d': [64, 30], 'tag-old': [96, 26], 'tag-new': [176, 26], berth: [150, 52] },
+  things: {
+    a: { role: 'stop', box: [120, 300, 240, 420], ports: { out: [240, 360] } }, b: { role: 'stop', box: [540, 300, 660, 420], ports: { in: [540, 360], out: [660, 360] } },
+    'badge-b': { role: 'badge', owner: 'b', box: [628, 268, 668, 308] }, c: { role: 'stop', box: [960, 380, 1080, 500], ports: { in: [960, 440], out: [1080, 440] } },
+    d: { role: 'stop', box: [1380, 380, 1500, 500], ports: { in: [1380, 440] } }, crate: { role: 'device', box: [780, 380, 860, 440] },
+  },
+};
+const intent = {
+  pieces: [{ id: 'hero', starts: 'a' }, { id: 'reply', starts: 'd', hidden: true }],
+  routes: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }], ends: 19.4,
+  reactions: [{ of: 'hero', mark: 'badge-b', because: 'it lights as the hero lands' }],
+  labels: [{ id: 'name-a', of: 'a', text: 'Mill' }, { id: 'name-b', of: 'b', text: 'Ford' }, { id: 'name-c', of: 'c', text: 'Yard' }, { id: 'name-d', of: 'd', text: 'Quay' },
+    { id: 'tag-old', of: 'hero', text: 'to: Quay' }, { id: 'tag-new', of: 'hero', text: 'to: Quay, berth 4' }],
+  beats: [
+    { show: ['name-a', 'name-b', 'name-c', 'name-d'], at: [6.0, 7.2], until: [10.0, 10.4] }, { go: 'hero', to: 'b', at: [6.5, 7.9] }, { go: 'hero', to: 'c', at: [8.4, 9.4] },
+    { change: 'hero', stop: 'c', from: 'tag-old', to: 'tag-new', beats: [[10.0, 10.6], [11.4, 11.9], [12.2, 12.6]] },
+    { close: 'c', at: [10.4, 10.8], until: [13.6, 14.0], why: 'the change at the yard' }, { keyword: 'berth', text: 'BERTH 4', on: 'c', at: [13.0, 13.6] },
+    { go: 'hero', to: 'd', at: [14.2, 15.6] }, { hide: 'hero', at: [16.3, 16.6] }, { show: 'reply', stop: 'd', at: [16.6, 17.0] }, { go: 'reply', to: 'c', at: [17.2, 18.4] },
+  ],
+};
+planChoreography(intent, kit) /* → as built (the first test pins it) */ === { movers: [{id: 'hero', pieces: ['hero'], beat: 1, from: 'a', to: 'b', routes: ['a→b'], reverse: [false], leaves: 6.5, arrives: 7.9, still: 8.3875, settles: 8.5375, travel: 1.4, need: 0.6, spring: 'hero', length: 423.1202, speed: 302.23, ways: [{piece: 'hero', points: [[316, 360], [540, 360], [660, 360], [736, 338]]}], why: 'on its phrase (6.50–7.90 s): 1.4 s (at least 0.60 s, at most 2.50); still 8.39 s (hero spring), settled 8.54 s; rides 423 px, 302 px a second (drawn)'},
+    {id: 'hero', pieces: ['hero'], beat: 2, from: 'b', to: 'c', routes: ['b→c'], reverse: [false], leaves: 8.5375, arrives: 9.4, still: 9.8875, settles: 10.0375, travel: 0.8625, need: 0.6, spring: 'hero', length: 468.9577, speed: 543.72, ways: [{piece: 'hero', points: [[736, 338], [736, 360], [845.9688, 360], [852.6842, 360.5677], [859.209, 362.2549], [865.358, 365.0135], [870.9566, 368.7652], [960, 440], [1080, 440], [1156, 440]]}], why: '…'},
+    {id: 'hero', pieces: ['hero'], beat: 6, from: 'c', to: 'd', routes: ['c→d'], reverse: [false], leaves: 14.2, arrives: 15.6, still: 16.0875, settles: 16.2375, travel: 1.4, need: 0.6, spring: 'hero', length: 148, speed: 105.71, ways: [{piece: 'hero', points: [[1156, 440], [1304, 440]]}], why: '…'},
+    {id: 'reply', pieces: ['reply'], beat: 9, from: 'd', to: 'c', routes: ['c→d'], reverse: [true], leaves: 17.2, arrives: 18.4, still: 18.7833, settles: 18.9333, travel: 1.2, need: 0.6, spring: 'piece', length: 228, speed: 190, ways: [{piece: 'reply', points: [[1344, 440], [1116, 440]]}], why: '…'}],
+  stands: [{piece: 'hero', stop: 'a', box: [246, 318, 386, 402], side: 'right', moved: null, clear: true, why: 'right of "a", the side its route leaves by', from: 0, until: 6.5, port: 'out', arrivedBy: null, leavesBy: 'out'},
+    {piece: 'hero', stop: 'b', box: [666, 296, 806, 380], side: 'right', moved: {side: 'up', by: 22}, clear: true, why: 'right of "b", the side its route leaves by, 22 px up: device "crate" lies under that side's place', from: 7.9, until: 8.5375, port: 'out', arrivedBy: 'in', leavesBy: 'out'},
+    {piece: 'hero', stop: 'c', box: [1086, 398, 1226, 482], side: 'right', moved: null, clear: true, why: 'right of "c", the side its route leaves by', from: 9.4, until: 14.2, port: 'out', arrivedBy: 'in', leavesBy: 'out'},
+    {piece: 'hero', stop: 'd', box: [1234, 398, 1374, 482], side: 'left', moved: null, clear: true, why: 'left of "d", the side its route arrives by', from: 15.6, until: 16.5063, port: 'in', arrivedBy: 'in', leavesBy: null},
+    {piece: 'reply', stop: 'd', box: [1314, 420, 1374, 460], side: 'left', moved: null, clear: true, why: 'left of "d", the side its route leaves by', from: 16.6, until: 17.2, port: 'in', arrivedBy: null, leavesBy: 'in'},
+    {piece: 'reply', stop: 'c', box: [1086, 420, 1146, 460], side: 'right', moved: null, clear: true, why: 'right of "c", the side its route arrives by', from: 18.4, until: null, port: 'out', arrivedBy: 'out', leavesBy: null}],
+  callouts: [{id: 'name-a', of: 'a', role: 'label', text: 'Mill', box: [145, 440, 215, 470], plate: [139, 434, 221, 476], pointer: [[180, 434], [180, 420]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "a": the first place clear'},
+    {id: 'name-b', of: 'b', role: 'label', text: 'Ford', box: [569, 440, 631, 470], plate: [563, 434, 637, 476], pointer: [[600, 434], [600, 420]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "b": the first place clear'},
+    {id: 'name-c', of: 'c', role: 'label', text: 'Yard', box: [990, 520, 1050, 550], plate: [984, 514, 1056, 556], pointer: [[1020, 514], [1020, 500]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "c": the first place clear'},
+    {id: 'name-d', of: 'd', role: 'label', text: 'Quay', box: [1408, 520, 1472, 550], plate: [1402, 514, 1478, 556], pointer: [[1440, 514], [1440, 500]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "d": the first place clear'},
+    {id: 'tag-old', of: 'hero', role: 'label', text: 'to: Quay', box: [1108, 502, 1204, 528], plate: [1102, 496, 1210, 534], pointer: [[1156, 496], [1156, 482]], side: 'below', step: 0, place: 0, enters: 10.0375, whole: 10.45, leaves: 11.8625, gone: 12.0688, struck: 11.45, owner: 'hero', anchor: [1086, 398, 1226, 482], clear: true, why: 'below "hero": the first place clear'},
+    {id: 'tag-new', of: 'hero', role: 'label', text: 'to: Quay, berth 4', box: [1068, 526, 1244, 552], plate: [1062, 520, 1250, 558], pointer: [[1156, 520], [1156, 482]], side: 'below', step: 1, place: 4, enters: 12.2, whole: 12.6125, leaves: 13.8125, gone: 14.0187, struck: null, owner: 'hero', anchor: [1086, 398, 1226, 482], clear: true, why: 'below "hero" at 44 px: the first place clear (4 tried before it)'},
+    {id: 'berth', of: 'c', role: 'keyword', text: 'BERTH 4', box: [945, 308, 1095, 360], plate: [939, 302, 1101, 366], pointer: null, side: 'above', step: 0, place: 0, enters: 13, whole: 13.4125, leaves: null, gone: null, struck: null, owner: null, anchor: null, clear: true, why: 'above "c": the first place clear'}],
+  routes: [{id: 'a→b', from: 'a.out', to: 'b.in', points: [[240, 360], [540, 360]], width: 6, bends: 0, detour: 1, clear: true, family: 'straight', why: 'straight: detour 1.0 (at most 1.25)'},
+    {id: 'b→c', from: 'b.out', to: 'c.in', points: [[660, 360], [845.9688, 360], [852.6842, 360.5677], [859.209, 362.2549], [865.358, 365.0135], [870.9566, 368.7652], [960, 440]], width: 6, bends: 1, detour: 1.0531, clear: true, family: 'an elbow 200 px out of "b.out"', why: 'one bend, an elbow 200 px out of "b.out", rounded (radius 40, 4 stretches): detour 1.05 (at most 1.25); nearer ways fail: passes device "crate"'},
+    {id: 'c→d', from: 'c.out', to: 'd.in', points: [[1080, 440], [1380, 440]], width: 6, bends: 0, detour: 1, clear: true, family: 'straight', why: 'straight: detour 1.0 (at most 1.25)'}],
+  framings: {home: {z: 1.1, tx: -91, ty: -70}, 'close-c':{z: 2.06, tx: -1454.67, ty: -515.8}}, pushes: [{framing: 'close-c', at: 10.4, inSeconds: 1.89, until: 13.6, backSeconds: 1.89, backEnd: 15.49, back: 'home', beat: 4, why: 'the named moment "the change at the yard": in over 1.89 s and back over 1.89 s at the shared camera pace'}],
+  emphasis: [{kind: 'spring', role: 'hero', zeta: 0.5, hz: 3, settles: 0.4875, why: 'the hero's landing: R1 waits this long after each arrival, then the settle gap'},
+    {kind: 'spring', role: 'piece', zeta: 0.8, hz: 3, settles: 0.3833, why: 'the piece's landing: R1 waits this long after each arrival, then the settle gap'},
+    {kind: 'spring', role: 'text', zeta: 1, hz: 3, settles: 0.3958, why: 'every alpha the plan changes eases on it: whole once within one 8-bit level, an exit in half the time'},
+    {kind: 'hero-size', piece: 'hero', width: 184.8, needs: 170, why: '140 px × home zoom 1.1 × 1.2 at 1080p'},
+    {kind: 'keyword', id: 'berth', text: 'BERTH 4', enters: 13, whole: 13.4125, leaves: null, needs: 1, why: 'the reading law: 2 word(s), 1.00 s; it stays to the end'},
+    {kind: 'change', piece: 'hero', stop: 'c', out: 10.0375, struck: 11.45, in: 12.2, done: 14.0187, reads: [{label: 'tag-old', whole: 10.45, until: 11.45, needs: 1}, {label: 'tag-new', whole: 12.6125, until: 13.8125, needs: 1.2}], why: 'the one named exception to one word a stop: "to: Quay" reads 1.0 s whole before it is struck at 11.45 s, "to: Quay, berth 4" 1.2 s before it is taken in'}],
+  plannedRests: [{at: 19.0417, why: 'after reply travels to c, to the film's end (0.72 s)'}], decisions: {passes: 1, taken: [], reported: [], label: 'clean in one pass'},
+  findings: [{planner: 'schedule', critic: null, who: 'opening', level: 'note', message: 'the plan changes nothing from 0.00 to 6.00 s, inside the opening (no still stretch in the first 6 s): judged only if the kit moves something there', fix: 'start a beat by 0.15 s'}],
+  pieces: [{id: 'hero', role: 'hero', size: [140, 84], spring: {zeta: 0.5, hz: 3}, shown: [{enters: null, whole: 0, leaves: 16.3, gone: 16.5063}]}, {id: 'reply', role: 'piece', size: [60, 40], spring: {zeta: 0.8, hz: 3}, shown: [{enters: 16.6, whole: 17.0125, leaves: null, gone: null}]}], safe: [40, 40, 1560, 700],
+  checkInput: { plan: {movers: [{id: 'hero'}, {id: 'reply'}], reactions: /* as given */, plannedRests: /* as above */, routes: /* {id, from, to, points, width} of each route above */, keywords: [{id: 'berth', text: 'BERTH 4'}], moments: [{at: 10.4, until: 15.49, why: 'the change at the yard'}], film: 'overview'}, framings: /* as above */ } }
 ```
 
 **Case table (round 4)**, a test a row:
@@ -545,12 +577,12 @@ planChoreography(intent, kit) /* → (… marks a why or an entry abridged here)
 | P9 | a 4-word key word whose `until` comes 0.8 s after it is whole | leaves at whole + 1.2 s, the reading law |
 | P10 | a change whose "struck" phrase ends before the old label has read | warn `the old label "to: Quay" reads 0.57 s whole (needs 1.00) · fix: move "struck" 0.43 s later` |
 | P11 | 2 s between two beats | note: still 2.00 s; the rests critic warns unless the kit moves something |
-| P12 | a 4-word label read whole while nothing moves (1.2 s) | a note: the reading law and R9's 1.0 s planned rest meet |
+| P12 | a 4-word label read whole while nothing moves (1.2 s) | a planned rest whose `most` is that hold (≥ 1.2 s) — the ruling on `most` replaced the note |
 | P13 | a stand's side clear; a device under it; a badge there left 70 % visible | on the port side; the nearest side with room (the worked "b"); moved until the badge shows 90 % |
 | P14 | no room beside a stop inside the safe area | warn naming the stop and the nearest blocker |
 | P15 | a name below its stop, clear; a device under that place | below, pointer plate top to stop bottom; the next side in the order |
 | P16 | every side blocked at all 20 places | warn `label "name-c" has no clear place within 116 px of "c": below device "d4", above label "name-b", right route "b→c", left the safe area's edge`; placed where it overlaps least |
-| P17 | a plate on a way pass 1 could not see (an elbow) | decide takes its next place; pass 2 clean; `taken` records it |
+| P17 | a stand on another piece's way (stands are placed before any way exists) | decide takes its next side; pass 2 clean; `taken` records it with the place pass 1 tried |
 | P18 | a fix that does not clear on pass 2 | `reported` with both tries; the decision's label names it |
 | P19 | ports facing each other, nothing between; a device on the straight way | straight, 0 bends, detour 1; an elbow that `routeShape` reads as one bend |
 | P20 | no one-bend way clears a device | warn `route "b→c": no way with one bend clears device "crate" (straight, 9 elbows from "b.out", 9 into "c.in", both corners) · fix: move "crate" or a port`; least-bad kept |

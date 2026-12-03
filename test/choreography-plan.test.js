@@ -152,7 +152,7 @@ test('P16 every side blocked at all 20 places: a warning naming each side\'s blo
   assert.deepEqual(said(c.findings, 'n'), ['label "n" has no clear place within 116 px of "s1": below device "big2", above device "big", right device "r", left device "l" · fix: a shorter label, or move what is in the way']);
 });
 
-test('P17–P18 the decide loop: a stand found on another piece\'s way is moved on pass 2, and the record says so', () => {
+test('P17 the decide loop: a stand found on another piece\'s way is moved on pass 2, and the record says so', () => {
   // the helper waits beside s1 on the side it leaves by — right on the way the hero rides through s1; pass 1 places stands
   // before any way is known, the check finds it, decide takes the fix, pass 2 moves it off the way
   const kit = rowKit({ n: 3, pieces: { helper: { role: 'piece', size: [60, 40] } } });
@@ -168,7 +168,7 @@ test('P17–P18 the decide loop: a stand found on another piece\'s way is moved 
   assert.deepEqual(warns(plan.findings), []);
 });
 
-test('P19 a fix that does not clear on pass 2 is reported with both tries (the decide step itself)', async () => {
+test('P18 a fix that does not clear on pass 2 is reported with both tries (the decide step itself)', async () => {
   const { decideFixes } = await import('../src/choreography/planners/decide.js');
   const f = { planner: 'check', critic: 'way', who: 'n', level: 'warn', message: 'label "n" lies on the way of "hero"', fix: 'its next place', at: 1, fixable: true };
   const base = { schedule: { findings: [] }, placeFindings: [], routeFindings: [], frameFindings: [], stands: [] };
@@ -181,7 +181,7 @@ test('P19 a fix that does not clear on pass 2 is reported with both tries (the d
   assert.equal(second.decisions.label, '0 of 1 fix cleared on pass 2; 1 reported');
 });
 
-test('P20 routes: ports facing each other give a straight way; a device on it, an elbow round-1 reads as one bend', () => {
+test('P19 routes: ports facing each other give a straight way; a device on it, an elbow round-1 reads as one bend', () => {
   const plain = planRoutes(rowIntent(), rowKit());
   assert.deepEqual(plain.routes[0].points, [[240, 360], [540, 360]]);
   const bentKit = rowKit({ extra: { dev: { role: 'device', box: [360, 355, 420, 400] } } });
@@ -197,7 +197,7 @@ test('P20 routes: ports facing each other give a straight way; a device on it, a
   assert.deepEqual(r.findings.filter((f) => f.critic === 'route-shape'), []);
 });
 
-test('P21–P22 no one-bend way clears a device, or one must cross an earlier route: a warning, the least-bad kept', () => {
+test('P20–P21 no one-bend way clears a device, or one must cross an earlier route: a warning, the least-bad kept', () => {
   const blocked = planRoutes(rowIntent(), rowKit({ extra: { dev: { role: 'device', box: [250, 100, 530, 700] } } }));
   assert.equal(blocked.routes[0].clear, false);
   assert.match(said(blocked.findings, 's0→s1')[0], /^route "s0→s1": no way with one bend passes \(\d+ kinds tried: passes device "dev"/);
