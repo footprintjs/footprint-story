@@ -20,6 +20,8 @@ import * as rides0 from './control/storydeck-0.29.0-rides.js';
 import { CABLE, cableLead, cableWay, rounded, stopShort } from '../isometric.js';
 
 const RUNS = Number(process.env.FC_RUNS) || 2000;
+/** The pinned sample a coverage count is taken on: its own seed and size, so FC_RUNS never moves it. */
+const COVERAGE = 2000, SEED = 20261202;
 const SHORT = CABLE.head * CABLE.headShort;
 /** A way as data: what a tool draws and rides. */
 const seen = (way) => ({ start: way.start, pieces: way.pieces, length: way.length, at: [0, 0.25, 0.5, 0.75, 1].map((t) => way.at(t)) });
@@ -66,30 +68,42 @@ function leadOracle(points, radius, k, count, b) {
   return { pieces, length: rides0.piecesLength(from[0], pieces) };
 }
 
+/** One lead three ways — the door, StoryDeck's copy and the oracle; true when StoryDeck's count ended at the floor point
+ *  too, where its length is also piecesLength's (checked here). */
+function leadAgrees(c, b, k, count) {
+  const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+  const radius = c.radius ?? 0, ends = [{ seen: true, count }, { seen: true, count }];
+  let theirs;
+  try { theirs = deck.leadOf({ points: c.points, radius, ends }, k, b); } catch { assert.throws(() => cableLead({ points: c.points, radius }, k, count, b)); return false; }
+  const mine = cableLead({ points: c.points, radius }, k, count, b);
+  assert.deepEqual(flat(seen(mine.way)), flat(seen(theirs.way)), 'the way is StoryDeck\'s');
+  const oracle = leadOracle(c.points, radius, k, count, b);
+  assert.deepEqual(flat({ pieces: mine.pieces, length: mine.length }), flat(oracle), 'the lead is the oracle\'s');
+  assert.deepEqual(mine.pieces, theirs.pieces.slice(0, mine.pieces.length), 'a lead StoryDeck\'s count began');
+  const run = k ? c.points : [...c.points].reverse(), floor = run[run.length - count], last = theirs.pieces.at(-1);
+  if (!(mine.pieces.length === theirs.pieces.length && (last.corner ? same(last.corner, floor) : same(last.to, floor)))) return false;
+  assert.equal(flat(mine.length), flat(rides0.piecesLength(theirs.way.start, theirs.pieces)), 'and its length is piecesLength\'s');
+  return true;
+}
+const leadCase = fc.tuple(cable, back, fc.constantFrom(0, 1), fc.constantFrom(2, 3)).filter(([c, , , count]) => c.points.length >= count);
+
 test('cableLead is StoryDeck\'s lead (0.30.0 leadOf, 0.29.0 piecesLength) wherever StoryDeck\'s lead ended at its floor point, and the oracle\'s everywhere', () => {
   // The one difference, named: StoryDeck counted the lead's pieces (2 for a port on the floor's level, 4 with a riser)
   // where cableLead finds the floor point by its place. Where a count ran past the floor point — a riser too short for
   // a run between its two corners (rounded leaves out a run of no length), or a floor point that is no corner —
   // StoryDeck's lead took in a piece of the floor run past it; there cableLead ends at the floor point.
-  const same = (p, q) => p[0] === q[0] && p[1] === q[1];
-  let agreed = 0;
   fc.assert(fc.property(cable, back, fc.constantFrom(0, 1), fc.constantFrom(2, 3), (c, b, k, count) => {
     fc.pre(c.points.length >= count);
-    const radius = c.radius ?? 0, ends = [{ seen: true, count }, { seen: true, count }];
-    let theirs;
-    try { theirs = deck.leadOf({ points: c.points, radius, ends }, k, b); } catch { assert.throws(() => cableLead({ points: c.points, radius }, k, count, b)); return; }
-    const mine = cableLead({ points: c.points, radius }, k, count, b);
-    assert.deepEqual(flat(seen(mine.way)), flat(seen(theirs.way)), 'the way is StoryDeck\'s');
-    const oracle = leadOracle(c.points, radius, k, count, b);
-    assert.deepEqual(flat({ pieces: mine.pieces, length: mine.length }), flat(oracle), 'the lead is the oracle\'s');
-    assert.deepEqual(mine.pieces, theirs.pieces.slice(0, mine.pieces.length), 'a lead StoryDeck\'s count began');
-    const run = k ? c.points : [...c.points].reverse(), floor = run[run.length - count], last = theirs.pieces.at(-1);
-    if (mine.pieces.length === theirs.pieces.length && (last.corner ? same(last.corner, floor) : same(last.to, floor))) {
-      agreed += 1;
-      assert.equal(flat(mine.length), flat(rides0.piecesLength(theirs.way.start, theirs.pieces)), 'and its length is piecesLength\'s');
-    }
+    leadAgrees(c, b, k, count);
   }), { numRuns: RUNS });
-  assert.ok(agreed > RUNS / 4, `most leads end at their floor point in StoryDeck's count too (${agreed} of ${RUNS})`);
+});
+
+// Pinned (seed and size): how often StoryDeck's count ends at the floor point is a fact about the generator, so it is
+// counted on one fixed sample — the same count every run. Counted on a random sample it could fall short with nothing
+// wrong. The property above stays unseeded.
+test('most leads end at their floor point in StoryDeck\'s count too, so piecesLength is compared (a pinned sample)', () => {
+  const agreed = fc.sample(leadCase, { numRuns: COVERAGE, seed: SEED }).filter(([c, b, k, count]) => leadAgrees(c, b, k, count)).length;
+  assert.ok(agreed > COVERAGE / 4, `most leads end at their floor point in StoryDeck's count too (${agreed} of ${COVERAGE})`);
 });
 
 test('a lead ends at its floor point by place, not where the path passes it again', () => {

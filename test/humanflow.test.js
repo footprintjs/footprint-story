@@ -56,25 +56,51 @@ const listArb = fc.tuple(fc.array(fc.oneof(intentArb, bodyIntentArb), { maxLengt
 });
 const ANA = humanRig({ name: 'ana', height: 350 });
 
+// lists that always plan, each with a body move: what the first property only meets by chance, here on every run. Every
+// key is present or absent (never undefined), no wraps, no wave, and ana's first move gives from and walks only ahead.
+const cleanArb = fc.tuple(fc.oneof(
+  fc.record({ do: fc.constant('reach'), from: xy, to: xy }),
+  fc.record({ do: fc.constant('throw'), from: xy, to: xy }),
+  fc.record({ do: fc.constant('fall'), from: xy, floor: fc.constant(900) }),
+  fc.record({ do: fc.constant('settle'), from: xy, to: xy }),
+  fc.record({ do: fc.constant('draw'), path: fc.array(xy, { minLength: 2, maxLength: 4 }) }),
+  fc.record({ do: fc.constant('write'), points: fc.array(xy, { minLength: 2, maxLength: 3 }) })), named)
+  .map(([intent, name]) => ({ ...intent, ...(name ? { name } : {}) }));
+const anaArb = fc.oneof(
+  fc.tuple(xy, fc.constantFrom({}, { hand: 'near' }, { hand: 'far' })).map(([to, hand]) => ({ do: 'reach', body: 'ana', to, ...hand })),
+  xy.map((toward) => ({ do: 'point', body: 'ana', toward })));
+const anaFirstArb = fc.tuple(fc.integer({ min: 300, max: 480 }), fc.oneof(anaArb, fc.integer({ min: 1, max: 400 })))
+  .map(([x, move]) => (typeof move === 'number' ? { do: 'walk', body: 'ana', from: [x, 640], to: [x + move, 640] } : { ...move, from: [x, 640] }));
+const bodiedListArb = fc.tuple(fc.array(cleanArb, { maxLength: 1 }), anaFirstArb, fc.array(fc.oneof(cleanArb, anaArb), { maxLength: 2 }))
+  .map(([before, first, after]) => [...before, first, ...after]);
+
 /** planIntents' result, or its refusal's words. */
 const planned = (intents, settings) => { try { return { result: planIntents(intents, settings) }; } catch (e) { return { words: e.message }; } };
 
+/** One list through the chart and through planIntents: the same result or the same words. Says which it was. */
+async function sameAsPlanIntents(intents, frame) {
+  const settings = { ...(frame ? { frame: [1920, 1080] } : {}), ...(intents.some((x) => x.body) ? { bodies: [ANA] } : {}) }, before = structuredClone(intents), sync = planned(intents, settings);
+  if (sync.words) { await assert.rejects(runHumanFlow(intents, settings), (e) => e.message === sync.words); return { refused: sync.words }; }
+  const { result, snapshot } = await runHumanFlow(intents, settings);
+  assert.deepStrictEqual(result, sync.result);
+  assert.equal(JSON.stringify(intents), JSON.stringify(before), 'the intents are not edited');   // as text: fast-check makes some records with no prototype, which a copy gives one
+  assert.ok(Object.isFrozen(result) && Object.isFrozen(result.choices));
+  // a stage per step: read, the decider and the branch it chose, then each step
+  assert.deepEqual(snapshot.commitLog.map((c) => c.runtimeStageId.replace(/#\d+$/, '')), ['read', 'choose', result.chose, 'wrap', 'sample', 'check', 'findings']);
+  return { result };
+}
+
 test('the chart\'s result equals planIntents\' for random intent lists — or both refuse in the same words', async () => {
-  let ok = 0, bodied = 0;
-  await fc.assert(fc.asyncProperty(listArb, fc.boolean(), async (intents, frame) => {
-    const settings = { ...(frame ? { frame: [1920, 1080] } : {}), ...(intents.some((x) => x.body) ? { bodies: [ANA] } : {}) }, before = structuredClone(intents), sync = planned(intents, settings);
-    if (sync.words) { await assert.rejects(runHumanFlow(intents, settings), (e) => e.message === sync.words); return; }
-    const { result, snapshot } = await runHumanFlow(intents, settings);
-    assert.deepStrictEqual(result, sync.result);
-    if (result.choices.some((c) => c.body)) bodied += 1;
-    assert.equal(JSON.stringify(intents), JSON.stringify(before), 'the intents are not edited');   // as text: fast-check makes some records with no prototype, which a copy gives one
-    assert.ok(Object.isFrozen(result) && Object.isFrozen(result.choices));
-    // a stage per step: read, the decider and the branch it chose, then each step
-    assert.deepEqual(snapshot.commitLog.map((c) => c.runtimeStageId.replace(/#\d+$/, '')), ['read', 'choose', result.chose, 'wrap', 'sample', 'check', 'findings']);
-    ok += 1;
-  }), { numRuns: RUNS });
-  assert.ok(ok > RUNS / 4, `most lists plan (${ok} of ${RUNS})`);
-  assert.ok(bodied > RUNS / 10, `body moves plan through the chart too (${bodied} of ${RUNS})`);
+  await fc.assert(fc.asyncProperty(listArb, fc.boolean(), async (intents, frame) => { await sameAsPlanIntents(intents, frame); }), { numRuns: RUNS });
+});
+
+// No count of lucky outcomes: a count over a random sample can fall short with nothing wrong (6 of 60 did).
+test('lists that plan, each with a body move, plan through the chart the same — on every run, by construction', async () => {
+  await fc.assert(fc.asyncProperty(bodiedListArb, fc.boolean(), async (intents, frame) => {
+    const { refused, result } = await sameAsPlanIntents(intents, frame);
+    assert.equal(refused, undefined, `${JSON.stringify(intents)} plans`);
+    assert.ok(result.choices.some((c) => c.body), 'a body move planned');
+  }), { numRuns: Math.max(10, Math.ceil(RUNS / 6)) });
 });
 
 test('the record keeps what each stage read when it wrote, and the decider\'s choice with its reason', async () => {

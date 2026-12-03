@@ -99,24 +99,35 @@ function fixesIn(text) {
   });
 }
 
-test('every fix a finding offers clears that finding when applied — or the finding says plainly that none works', () => {
+/** Every fix one intent's findings offer, applied: each clears its finding, or the finding says none works. Gives how many were tried. */
+function fixesClear(intent) {
   let tried = 0;
-  fc.assert(fc.property(bodyIntent, (intent) => {
-    const r = planIntents([intent], { bodies });
-    for (const f of r.findings.filter((x) => x.level === 'warn' && ['reach-range', 'joint-limit', 'balance'].includes(x.critic))) {
-      const fixes = fixesIn(f.fix);
-      if (!fixes.length) { assert.match(f.fix, /^no reach from here works: /); continue; }
-      for (const fix of fixes) {
-        const { leaveOut, walk, ...change } = fix, applied = { ...intent, ...change };
-        if (leaveOut) applied.wrap = (intent.wrap ?? []).filter((w) => !leaveOut.includes(w.wrapper));
-        // a walk first: the body walks from where it stood, and the entry moves on from where the walk ends
-        const { from, ...after } = applied, list = walk ? [{ ...walk, from }, after] : [applied], at = list.length - 1;
-        const again = planIntents(list, { bodies });
-        assert.ok(!again.findings.some((x) => x.intent === at && x.critic === f.critic && x.level === 'warn'), `${f.critic}: "${f.fix}" applied as ${JSON.stringify(fix)} to ${JSON.stringify(intent)} still finds ${JSON.stringify(again.findings.filter((x) => x.critic === f.critic))}`);
-        tried += 1;
-      }
+  const r = planIntents([intent], { bodies });
+  for (const f of r.findings.filter((x) => x.level === 'warn' && ['reach-range', 'joint-limit', 'balance'].includes(x.critic))) {
+    const fixes = fixesIn(f.fix);
+    if (!fixes.length) { assert.match(f.fix, /^no reach from here works: /); continue; }
+    for (const fix of fixes) {
+      const { leaveOut, walk, ...change } = fix, applied = { ...intent, ...change };
+      if (leaveOut) applied.wrap = (intent.wrap ?? []).filter((w) => !leaveOut.includes(w.wrapper));
+      // a walk first: the body walks from where it stood, and the entry moves on from where the walk ends
+      const { from, ...after } = applied, list = walk ? [{ ...walk, from }, after] : [applied], at = list.length - 1;
+      const again = planIntents(list, { bodies });
+      assert.ok(!again.findings.some((x) => x.intent === at && x.critic === f.critic && x.level === 'warn'), `${f.critic}: "${f.fix}" applied as ${JSON.stringify(fix)} to ${JSON.stringify(intent)} still finds ${JSON.stringify(again.findings.filter((x) => x.critic === f.critic))}`);
+      tried += 1;
     }
-  }), { numRuns: Math.ceil(RUNS / 10) });
+  }
+  return tried;
+}
+
+test('every fix a finding offers clears that finding when applied — or the finding says plainly that none works', () => {
+  fc.assert(fc.property(bodyIntent, (intent) => { fixesClear(intent); }), { numRuns: Math.ceil(RUNS / 10) });
+});
+
+// Pinned (seed): that the generator reaches findings with a fix to try is a fact about the generator, so it is asked of
+// one fixed sample — the same intents every run (the first that offers a fix is tried). The property above stays unseeded.
+test('fixes are tried: the generator reaches a finding that offers one (a pinned sample)', () => {
+  let tried = 0;
+  for (const intent of fc.sample(bodyIntent, { numRuns: 30, seed: 20261202 })) if ((tried += fixesClear(intent)) > 0) break;
   assert.ok(tried > 0, 'some fixes were tried');
 });
 

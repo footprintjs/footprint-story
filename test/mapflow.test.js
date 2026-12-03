@@ -43,21 +43,29 @@ test('the map flow\'s map equals buildIsoMap\'s, for random maps, styles and bot
   }), { numRuns: RUNS });
 });
 
+/** One deck map through the chart and through buildIsoMap: the same map. Gives its grid, or null for one the deck refuses. */
+async function sameDeckMap(deckMap) {
+  if (!deckMap) return null;
+  let spec;
+  try { spec = { ...deckMap.spec, keep: deckMap.spec.keep() }; buildIsoMap(spec, DECK); } catch { return null; }   // the deck refuses it (deck-map-differential)
+  const { map, snapshot } = await runMapFlow(spec, DECK);
+  assert.deepStrictEqual(map, buildIsoMap(spec, DECK));
+  for (const key of SUMMARISED) assert.equal(snapshot.sharedState[key].digest, paintSummary(map[key]).digest, key);
+  if (map.grid === 'usual') assert.deepEqual(snapshot.commitLog.map((c) => c.runtimeStageId.replace(/#\d+$/, '')).slice(5, 7), ['grid', 'usual']);
+  return map.grid;
+}
+
 test('the map flow\'s map equals buildIsoMap\'s for StoryDeck\'s maps too: obstacles, keep, icons, the usual grid (0.25.0)', async () => {
+  await fc.assert(fc.asyncProperty(deckMapArb, async (deckMap) => { await sameDeckMap(deckMap); }), { numRuns: RUNS });
+});
+
+// Pinned (seed and size): about one deck map in seven is drawn on the usual grid, so a random 60 can hold none (it
+// happens about once in 17,000 runs) with nothing wrong. Which maps reach it is a fact about the generator, so it is
+// asked of one fixed sample — the same maps every run. The property above stays unseeded.
+test('deck maps drawn on the usual grid go through the chart the same, its record says the usual grid (a pinned sample, 0.25.0)', async () => {
   let usual = 0;
-  await fc.assert(fc.asyncProperty(deckMapArb, async (deckMap) => {
-    if (!deckMap) return;
-    let spec;
-    try { spec = { ...deckMap.spec, keep: deckMap.spec.keep() }; buildIsoMap(spec, DECK); } catch { return; }   // the deck refuses it (deck-map-differential)
-    const { map, snapshot } = await runMapFlow(spec, DECK);
-    assert.deepStrictEqual(map, buildIsoMap(spec, DECK));
-    for (const key of SUMMARISED) assert.equal(snapshot.sharedState[key].digest, paintSummary(map[key]).digest, key);
-    if (map.grid === 'usual') {
-      usual += 1;
-      assert.deepEqual(snapshot.commitLog.map((c) => c.runtimeStageId.replace(/#\d+$/, '')).slice(5, 7), ['grid', 'usual']);
-    }
-  }), { numRuns: RUNS });
-  assert.ok(usual > 0, 'some deck maps were drawn on the usual grid');
+  for (const deckMap of fc.sample(deckMapArb, { numRuns: 60, seed: 20261202 })) if ((await sameDeckMap(deckMap)) === 'usual') usual += 1;
+  assert.ok(usual > 0, `some deck maps were drawn on the usual grid (${usual} of 60)`);
 });
 
 test('the grid\'s decision on the record says the usual grid honestly: the tool handed it in, nobody wrote it (0.25.0)', async () => {
