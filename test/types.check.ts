@@ -503,3 +503,22 @@ export const scriptChecks: unknown[] = [saidCheck.findings[0]?.message, saidChec
   checkChoreography({ drawn: drawnFrames, glossary: scriptGlossary, lines: scriptLines }).measures['one-name'], CHOREOGRAPHY.saidAgainWindow.value + CHOREOGRAPHY.speakingRate.value, wordsOf('a b')[1]];
 // @ts-expect-error a glossary entry is names, or {names, not}
 export const badGlossary: Glossary = { counter: { not: ['till'] } };
+
+// 0.44.0: the planners (round 4), each by name, the plan sampled at a moment, the chart; readFeel's {zeta, hz}
+import { planChoreography, PLANNERS, planSchedule, planRests, planCallouts, planRoutes, planFrame, choreographyAt, SPRING_ROLES } from 'footprint-story/choreography';
+import type { ChoreographyIntent, ChoreographyKit, ChoreographyPlanned, ChoreographyMoment, PlanFinding } from 'footprint-story/choreography';
+import { runChoreographyFlow, choreographyFlow } from 'footprint-story/choreographyflow';
+import { readFeel as readFeel44 } from 'footprint-story/motion';
+const planKit: ChoreographyKit = { things: { a: { role: 'stop', box: [0, 0, 100, 100], ports: { out: [100, 50] } }, b: { role: 'stop', box: [400, 0, 500, 100], ports: { in: [400, 50] } } }, pieces: { hero: { role: 'hero', size: [140, 84] } }, measured: { n: [40, 20] } };
+const planIntent: ChoreographyIntent = { pieces: [{ id: 'hero', starts: 'a' }], routes: [{ from: 'a', to: 'b' }], labels: [{ id: 'n', of: 'b', text: 'B' }],
+  beats: [{ go: 'hero', to: 'b', at: [1, 2] }, { show: 'n', at: 3, until: [5, 6] }, { close: 'b', at: 6, until: 8, why: 'the end' }, { change: 'hero', stop: 'b', from: 'n', to: 'n', beats: [1, 2, 3] }], film: 'overview', ends: 10 };
+const planned: ChoreographyPlanned = planChoreography(planIntent, planKit);
+const moment: ChoreographyMoment = choreographyAt(planned, 1.5);
+const planFindings: readonly PlanFinding[] = planned.findings;
+export const planners: unknown[] = [planned.movers[0]?.ways[0]?.points[0], planned.stands[0]?.box, planned.callouts[0]?.pointer, planned.routes[0]?.bends, planned.framings.home.z, planned.pushes[0]?.backEnd,
+  planned.plannedRests[0]?.most, planned.decisions.label, checkChoreography({ drawn: drawnFrames, ...planned.checkInput }).findings, moment.view.z, moment.pieces[0]?.travelling, moment.labels[0]?.struck, moment.change[0]?.phase,
+  planFindings[0]?.planner, planSchedule(planIntent, planKit).movers, planRests(planIntent, planKit).stands, planCallouts(planIntent, planKit).callouts, planRoutes(planIntent, planKit).routes, planFrame(planIntent, planKit).pushes,
+  PLANNERS.route['one-bend'] === planRoutes, SPRING_ROLES.hero.zeta + CHOREOGRAPHY.travelTop.value, readFeel44({ zeta: 0.5, hz: 3 }).k, choreographyFlow()];
+runChoreographyFlow(planIntent, planKit, { recorders: [] }).then(({ plan, snapshot }) => plan.findings.length + Object.keys(snapshot.sharedState).length);
+// @ts-expect-error a go names the stop it goes to
+export const badBeat: ChoreographyIntent['beats'][number] = { go: 'hero', at: 1 };

@@ -49,3 +49,25 @@ data, equal to `checkChoreography`'s) and the run's snapshot. The input is read 
 
 `footprintjs` (14) is a peer dependency, optional. This door reaches footprintjs, its own folder and what the check's
 steps reach — nothing else (`test/doors.test.js`).
+
+## The planners as a chart (0.44.0)
+
+```
+read → schedule → place → route → frame → emphasise → check → decide? (fix ⟲ place | done → collect)
+```
+
+```js
+import { runChoreographyFlow } from 'footprint-story/choreographyflow';
+const { plan, snapshot } = await runChoreographyFlow(intent, kit, { sink, recorders: [controlDepRecorder()] });
+```
+
+`runChoreographyFlow(intent, kit, {sink, recorders})` runs footprint-story/choreography's `PLAN_STEPS`
+(`src/choreography/planners/steps.js`), one stage each, the very functions `planChoreography` runs; `choreographyFlow()` is
+the chart, its input `{planIntent, planKit}` (a run's input keys are read-only, so they are named apart from the state's
+`intent` and `kit`, which the `read` stage writes as read). `decide` is a decider: its label is the decision's reason
+(`clean in one pass`, `2 fixes taken: placed again`, `1 of 1 fix cleared on pass 2`), so the run's control edge carries
+the words; its `fix` branch writes `replanned` and loops back to `place` (a `loopTo`) — at most once, because the step itself
+always ends on its second pass; `done` runs `collect`, which writes `plan`. The plan is equal to `planChoreography`'s for
+the same intent and kit (a seeded property, `test/choreography-plan.property.test.js`), and an intent either refuses is
+refused by both in one set of words. Every stage reads its keys through the scope and writes the keys it names
+(`writeProvenance: 'reads-prefix'`), so "why does this label sit below" walks back from `collect` to `place` to `schedule`.

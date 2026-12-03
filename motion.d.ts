@@ -67,7 +67,7 @@ export interface Move {
   readonly uses: readonly MoveUse[];
   readonly seconds: number;
   readonly ease?: string;
-  readonly spring?: FeelName | Feel | DampedFeel;
+  readonly spring?: FeelName | Feel;
   readonly props: Readonly<Partial<Record<MoveProp, PropSpec>>>;
   readonly mask?: Mask;
   readonly split?: 'word' | 'letter';
@@ -96,7 +96,7 @@ export const EXIT_SHARE: number;
 /** A move by name, or one of your own, checked against the vocabulary and its kind's law; returned frozen. */
 export function readMove(move: string | Move, where?: string): Move;
 /** A move's values at t; `start` when it begins, `seconds` to stretch it, `feel` another curve, `reduced` to jump. */
-export function moveAt(move: string | Move, t: number, options?: { start?: number; seconds?: number; feel?: MoveFeelName | Feel | DampedFeelName | Feel; reduced?: boolean }): MoveValues;
+export function moveAt(move: string | Move, t: number, options?: { start?: number; seconds?: number; feel?: MoveFeelName | FeelName | Feel; reduced?: boolean }): MoveValues;
 /** Each item's delay: index × gap, the gap in seconds or a text reveal's own. */
 export function stagger<T>(items: readonly T[], gap: number | string | Move): { item: T; index: number; delay: number }[];
 /** The moves matching every filter given, in the table's order. */

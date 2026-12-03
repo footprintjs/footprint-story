@@ -21,7 +21,7 @@ export declare const CHOREOGRAPHY: {
   readonly calloutStep: ChoreographyNumber; readonly calloutSteps: ChoreographyNumber; readonly portStub: ChoreographyNumber; readonly bendStep: ChoreographyNumber;
   readonly bendSteps: ChoreographyNumber; readonly bendRadius: ChoreographyNumber; readonly bendArc: ChoreographyNumber; readonly routeClear: ChoreographyNumber;
   readonly portAngle: ChoreographyNumber; readonly homeMost: ChoreographyNumber; readonly closeShare: ChoreographyNumber; readonly closeMost: ChoreographyNumber;
-  readonly textLeast: ChoreographyNumber; readonly mostStates: ChoreographyNumber;
+  readonly textLeast: ChoreographyNumber; readonly worldMost: ChoreographyNumber; readonly portReach: ChoreographyNumber; readonly mostStates: ChoreographyNumber;
 };
 
 export type DrawnRole = 'hero' | 'piece' | 'stop' | 'badge' | 'device' | 'route' | 'part' | 'label' | 'keyword' | 'legend' | 'ground';
