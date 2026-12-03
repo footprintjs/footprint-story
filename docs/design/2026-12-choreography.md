@@ -2,7 +2,7 @@
 
 Status: design, 2026-12-02. Round 1 built in 0.42.0 (`footprint-story/choreography`, `footprint-story/choreographyflow`;
 the readings it took are in `src/choreography/README.md`). Round 2 built in 0.43.0, in the same door (its readings, case
-table and the two changes it made to this page — the door, and the glossary's `not` list — are in that README's "Round 2"). It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
+table and the two changes it made to this page — the door, and the glossary's `not` list — are in that README's "Round 2"). Round 4's addendum, the intent and the plan, is section 9; its first half (the planners) is built in 0.44.0, and the readings the build took where it had to differ are in `src/choreography/README.md` · "Readings round 4 took". It follows `docs/design/2026-11-map-flow.md` (a feature as a footprintjs
 chart) and the critic shape of `docs/design/2026-11-human-motion.md`. Round 1's case table is at the end of section 6.
 
 ## Why
@@ -88,15 +88,16 @@ read intent → schedule → place → route → frame → emphasise → check �
 |---|---|---|---|
 | read intent | what was asked: pieces, stops, routes, beats on phrases, declared reactions, framings; refuses what cannot be read, naming the entry | `intent`, `refused` | fs reads; sr hands the voice clock as seconds |
 | schedule | when each mover leaves and settles; when each word may enter (after the settle gap); which pieces move as one | `movers[]` `{id, from, to, settles, why}` | fs |
-| place | where a resting piece stands beside its stop; where each name's callout plate and pointer go; where a key word rides | `rests[]`, `callouts[]` with the side chosen and the sides refused | fs numbers; the kit hands sizes and boxes |
+| place | where a resting piece stands beside its stop; where each name's callout plate and pointer go; where a key word rides | `stands[]` (*round 4: was `rests[]`*), `callouts[]` with the side chosen and the sides refused | fs numbers; the kit hands sizes and boxes |
 | route | each route's way, port to port, at most one rounded bend; the ride along the drawn way | `routes[]` `{points, bends, detour, why}` | fs numbers; sr draws the stroke |
 | frame | the home framing's zoom and centre so every stop is inside the safe area; which beats may push in, and the pull back | `framings`, `pushes[]` | fs numbers (`frameZoom`); sr's `director` turns them into focus keys |
 | emphasise | spring per role, spotlight share, key word holds, hero scale | `emphasis[]` | fs numbers; sr draws the veil, the plate, the change beat |
 | check | runs every critic over the plan and, after a draw, over the drawn record | `findings[]` | fs critics; sr gathers the drawn record and words the messages |
 | decide | a finding with a mechanical fix (move a label to its next side, delay a word to after the settle) is taken once and re-checked; anything else is reported | `taken[]`, `reported[]`, the decision's label | fs |
 
-**The loop is bounded.** `decide` loops back to `place` at most twice (a `loopTo` with a stated limit). A fix that
-does not clear its finding on the second pass is reported with both tries in the record. WHY: a planner that can move
+**The loop is bounded.** `decide` loops back to `place` once, so `place` runs at most twice (a `loopTo` with a stated
+limit; *round 4 reading*, decision 5's two passes). A fix that does not clear its finding on the second pass is reported
+with both tries in the record. WHY: a planner that can move
 things forever hides the fault it cannot solve.
 
 **The record replaces the director's notes.** The trial's notes listed, by hand, when each beat landed, how long each
@@ -243,8 +244,8 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
   keeps every stop inside` (the whole view: a zoom alone, with home's offsets, would not clear it); `the camera leaves "home" at 52.0 s on no named moment (an overview) · fix: name the moment, or stay`.
 
 **R7. Emphasis** (planner numbers; critics `hero-size`, `keyword-hold`).
-- Springs by role: `{hero: {zeta: 0.5}, device: {zeta: 0.8}, text: {zeta: 1.0}}`, read by `motion/spring.js` as
-  `{zeta, hz}` (new) beside `{k, d}`; settle time from `settleTime`, so R1 knows when a mover has come to rest.
+- Springs by role: `{hero: {zeta: 0.5}, device: {zeta: 0.8}, text: {zeta: 1.0}}`, each at `hz: 3` (*round 4*, section 9),
+  read by `motion/spring.js` as `{zeta, hz}` (new) beside `{k, d}`; settle time from `settleTime`, so R1 knows when a mover has come to rest.
 - Spotlight: StoryReel's `spotlight` with `share: 0.35`. No new effect.
 - `hero-size`: least drawn width 170 px at 1080p. `the hero is 152 px wide at 62.0 s (needs 170) · fix: camera zoom
   0.71 or more there`.
@@ -253,14 +254,15 @@ its basis. Messages are written here in words; StoryReel adds the time and the e
   word + 0.5 s) is dropped (decision 3). `"LANDS" held 0.62 s (needs 1.00) · fix: hold it to 13.8 s`.
 
 **R8. A stop that changes the piece** (a drawn role, sr; timing planner, fs).
-- Intent: `{change: piece, at: stop, from: label, to: label, beats: [phrase, phrase, phrase]}`: out, struck, in.
+- Intent: `{change: piece, stop, from: label, to: label, beats: [phrase, phrase, phrase]}`: out, struck, in (*round 4*:
+  `stop` for `at`, which names a time in every other beat).
 - Rules: the piece rests through the whole beat (R1 holds); each label readable for its reading time; the exception
   to "one word a stop" is named in the record, not silently allowed.
 - Message: `the old label reads 0.9 s whole (needs 1.4) · fix: move "struck" 0.5 s later`.
 
 **R9. Motion measured** (critic `rests`).
 - Inputs: the drawn record's change per sample; the planned rests the plan lists (`plannedRests: [{at, why}]`, named
-  apart from round 4's `rests[]`, where a resting piece stands).
+  apart from round 4's `stands[]`, where a resting piece stands).
 - Numbers: no still stretch in the first 6 s; a planned rest at most 1.0 s; an unplanned rest is a finding at 0.5 s.
 - Message: `still 1.07 s at 101.2 s, not a planned rest (unplanned: at most 0.5 s; planned: 1.0 s) · fix: shorten the hold before it by 0.6 s, or
   start the fade sooner`.
@@ -325,8 +327,8 @@ from either round, and act before voice is spent, where a fault is cheapest; the
 - Left out: StoryDeck's DOM adapter.
 
 **Round 4 — the planners (fs `choreography`, sr wiring).**
-- API: `planChoreography(intent, kit) → {movers, rests, callouts, routes, framings, emphasis, findings}`; strategies by
-  name (`schedule`, `rest`, `callout`, `route: 'one-bend'`, `frame: 'home'`); `runChoreographyFlow` (the whole chart,
+- API: `planChoreography(intent, kit) → {movers, stands, callouts, routes, framings, emphasis, findings, …}` (the whole
+  shape in section 9); strategies by name (`schedule`, `rest`, `callout`, `route: 'one-bend'`, `frame: 'home'`); `runChoreographyFlow` (the whole chart,
   with the bounded `decide` loop); `{zeta, hz}` in `readFeel` and `SPRING_ROLES`.
 - sr: a recipe key `choreography` read by the film; its findings reach `storyreel check`; its framings handed to the
   existing `director` as focus keys.
@@ -411,3 +413,205 @@ Taken as this page recommended, with two edits (1 and 2).
   separate intent family for `human` and needs its own page.
 - A legend whose lit rows are a timeline of additions and removals.
 - Any claim that the trial's numbers are right for other films. They are where to start.
+
+## 9. Round 4: the intent and the plan
+
+Addendum, 2026-12-02, settled before any code. New numbers join `CHOREOGRAPHY` with their basis ("ours": this package's choice, neither measured
+nor the trial's). Times are film-clock seconds: a **phrase** is `[start, end]` (StoryReel's `clock.places`), a **moment** one number; world px are
+the kit's units (frame = world × z + [tx, ty]).
+
+**The intent**, written as a StoryReel entry is (a verb, a thing, a phrase), numbers left out. Required: `pieces [{id, starts: stop}]`, `beats`.
+Optional: `routes [{id?, from, to}]` (`'a'` = stop a's `out` port, `in` at the far end, or `'a.west'`; id `'a→b'`) · `labels [{id, of, text}]` (a
+plate and pointer, of a stop, piece or device) · round 1's `reactions`, `groups` (`'(a b)'`, named in one breath: one mover) · `accept [{critic, who?,
+because}]` (a planner finding kept as a note) · `film` (`'overview'` | `'drill-down'`) · `ends` (else the last planned moment) · `strategies`
+(`{route: 'one-bend', frame: 'home'}`, the only ones). Beats, one verb each, planned in time order whatever their written order: `{go: piece |
+[pieces], to, at, seconds?}` · `{show: label | [labels], at, until?}`, `{hide, at}` · `{keyword: id, text, on: stop | piece, at, until?}` · `{change:
+piece, stop, from, to, beats: [out, struck, in]}` · `{spot: thing, at, until}` (share 0.35) · `{close: thing, at, until, why?}` (`why` names it).
+`at` is when it may happen, anywhere in its phrase; `until` when it lets go (a phrase's start), as in a StoryReel focus key. Unreadable input is
+refused naming entry and field (`beats[3].to names "z": no stop is called that (stops: a, b, c, d)`); what cannot be placed is a finding.
+
+**The kit's side**, plain data; the planner never touches a canvas. StoryReel (the second half) builds it from the kit's layout and measures each
+text on its canvas: `{frame?, safe?, things: {id: {role: 'stop' | 'device' | 'badge' | 'legend', box, owner?, ports?: {name: [x, y]}}}, pieces: {id:
+{role: 'hero' | 'piece', size}}, measured: {id: [w, h]}, routeWidth?}`, world px. A port faces out of the box side it lies on; an owner ring is refused.
+
+**The plan**, frozen plain data, every entry with the `why` the record keeps: `movers [{id, beat, from, to, route, leaves, arrives, still, settles,
+spring}]` · `stands [{piece, stop, box, side, moved?, from, until}]` · `callouts [{id, of, text, box, plate, pointer, side, step, enters, whole,
+leaves, clear}]` · `routes [{id, from, to, points, width, bends, detour, clear}]` · `framings {home, [name]: {z, tx, ty}}`, `pushes [{framing, at,
+until, back}]` · `emphasis [{kind: spring | keyword | change | spot | hero-size, …}]` · `plannedRests [{at, why}]` · `findings` (house shape, plus
+`planner`) · `decisions {passes, taken, reported}` · `checkInput`. **The clash is settled by naming resting places `stands`**: `plannedRests` means
+still moments everywhere, and is the very list in `checkInput` = `{plan: {movers, reactions, groups, plannedRests, routes, keywords, moments, film,
+safe}, framings}`, so `checkChoreography({drawn, ...plan.checkInput})` needs no translation.
+
+**The strategies**, exported as `planSchedule`, `planRests`, `planCallouts`, `planRoutes`, `planFrame` and the table `PLANNERS`. Ours: `travelLeast`
+0.6 s, `travelSpeed` 800 world px/s, `travelMost` 2.5 s, `calloutGap` 20 px, `calloutStep` 24 px × 4, `portStub` 40 px, `bendStep` 40 px × 8,
+`bendRadius` 40 px, `routeClear` 8 px, `portAngle` 60°, `homeMost` 1.5, `closeShare` 0.8, `closeMost` 2.5, springs at 3 Hz; trial: `standGap` 6 px.
+- **`schedule`**: a go leaves at the latest of its phrase's start, the last mover's settle and the end of any change under way; it travels the rest of
+  its phrase, held between `need` (the larger of `travelLeast` and the stops' centre distance ÷ `travelSpeed`, known before any route) and
+  `travelMost`; `still` = arrival + its spring's `settleTime`, `settles` = still + `settle`; a group asked together is one mover. Any other change
+  starts at the latest of its `at` and the settle of a flight it falls in, and lasts the text spring's settle (an exit half). A start pushed past its
+  phrase, or a phrase shorter than `need`, warns; the later time is kept, so R1 holds by construction. Each still stretch it leaves: to 0.5 s
+  nothing, to 1.0 s a planned rest, longer a note (the kit may move something there).
+- **`rest`**: `standGap` beside the stop, centred on the port it leaves by next (else arrived by, else below; a piece passes through a stop port to
+  port). Blocked by a stop, device, the legend, a badge under 90 % or the safe area: round 1's nearest side with room (`nearest.js`), or a warning.
+- **`callout`**: a name tries below, above, right, left (a key word above first, no pointer) at `calloutGap`, then out by `calloutStep` four times.
+  The plate (box + `plateMargin`) keeps off stops, devices, badges, the legend and plates always, a stand or a way while both show; the pointer
+  joins the nearest points. None of the 20 clear: placed where it overlaps least, `clear: false`, a warning naming each side's blocker.
+- **`route: 'one-bend'`**: the straight way; an elbow `portStub + k·bendStep` out of the from-port (k 0–8), then straight; the same before the
+  to-port; the two square corners. A bend is rounded (`bendRadius`, cut to fit) in max(4, ⌈turn ÷ 11.25°⌉) stretches, so round 1 counts one. A way
+  passes with end stretches within `portAngle` of their ports' facing, detour ≤ 1.25, `routeClear` from devices and other stops, no earlier route
+  crossed; least detour wins, ties in that order. None: the least-bad kept, `clear: false`, a warning saying what failed.
+- **`frame: 'home'`**: the zoom about the safe area's centre that holds every stop, stand, callout and key word, down to a hundredth, at most
+  `homeMost`, checked as printed (`keepingView`); stops needing less than the hero floor (`heroWidth ÷ (at1080 × hero width)`) warn. A close frames
+  what shows there (`frameZoom`, share `closeShare`, home's zoom to `closeMost`), in at `at`, home at `until`; an overview's close with no `why` warns.
+- **Springs**: `SPRING_ROLES` hero `{zeta: 0.5, hz: 3}`, piece and device `{0.8, 3}`, text `{1, 3}`; `readFeel({zeta, hz})` = `{k: (2π·hz)², d:
+  2·zeta·2π·hz}`, so `settleTime` serves both (hero 0.4875 s, text 0.3958 s).
+
+**The decide loop.** `check` runs round 1's five spatial critics over the plan's still record (a frame per resting state, under home); the time laws
+and the way rule are the planners' own. Pass 1's `place` knows no route, so plates keep off the straight port-to-port lines. A fix is taken once
+for a plate over a way, stand or plate (its next place, all blockers known); a callout or stand outside the safe area or holding home under the hero
+floor (its next place inward); a stand over a way (its next side). Then pass 2. Taken: `{finding, fix, pass, cleared}`; still there: `reported`
+with both tries. Routes, stops, the voice clock and the hero's size have no mechanical fix: reported at once; the decision's label says which.
+
+**Rulings on review (2026-12-02), taken before the build.** The nine choices above stand. Six additions:
+- **A planned rest carries what it is**: `plannedRests [{at, why, most?}]`. A reading hold's `most` is that text's reading
+  time (the planner sets it; a hand-written one may, up to `CHOREOGRAPHY.plannedRestMost`, 10 s, ours); the round-1 `rests`
+  critic judges a planned rest by its own `most`, else the 1.0 s setting. **A duration read from samples is known only to
+  within one sample interval**, so `rests`, `keyword-hold` and quiet-stage's settle report only an excess larger than the
+  interval around the measured ends (one helper, `slack.js`). Both are "Changed for callers" in 0.44.0 (rows P31, P32).
+- **Pieces enter and leave**: `pieces [{id, starts, hidden?}]`; `{show: piece, stop?, at}` puts it at its stand at that stop
+  (left out: where it last stood), `{hide: piece, at}` takes it away, each a change scheduled like any other, its alpha on
+  the text spring. A go asked of a piece not shown by then (in time order) is **refused**, naming both beats: the order of
+  beats is the author's, known before anything is placed.
+- **A go may ride a chain, either way**: a route is ridden in both directions unless it says `oneWay: true`. `{go, to}`
+  takes the chain of fewest routes from where the piece stands; on a tie the shorter sum of stop-to-stop distances; then
+  the chain whose routes come first in the intent. `need` sums the legs' centre distances; the ride is one minimum-jerk
+  ease over the whole way by arc length, passing each stop port to port without resting, so the phrase is shared across
+  the legs by their length. After routing, the mover's drawn speed (way length ÷ travel) is in its why, and past
+  `travelTop` (1200 world px/s, ours) it warns. P26's refusal holds only when no chain joins the two stops.
+- **`choreographyAt(plan, t)`** samples the plan, pure: `{t, view: {z, tx, ty}, camera: 'home' | name, pieces: [{id, role,
+  box, alpha, travelling}], labels: [{id, of, role: 'label' | 'keyword', owner, text, box, plate, pointer, alpha, struck}],
+  spots: [{on, share, w}], change: [{piece, stop, phase, strike}]}`. A piece rides its way by arc length on the minimum-jerk
+  law over `[leaves, arrives]`, then runs past by `runPast` (6 world px, ours) and back on its role spring until `still`;
+  a push flies in at `at` and back at `until` over the shot door's pace limits (zoom by equal ratios, the centre in a line,
+  minimum-jerk progress), the shared part moved to the leaf `src/timing/cameraPace.js`. Every alpha eases on the text
+  spring (an exit in half the time). The sampler is what a kit draws; the property test draws its record from it.
+- **Labels and plates live in the world** and scale with the camera (a plate measured at home zoom is twice as large on
+  screen in a 2× close); a thing fixed to the screen is a `legend`. `frame` warns when a label shown during a push would be
+  under `textLeast` (16 px tall at 1080p, ours) or outside the safe area under the close (P33).
+- **The room**: `place` keeps every stand and plate inside the safe area under the view that fits the stops (known before
+  anything is placed), so home is that view by construction; P23 now reads "a label that fits only outside the room".
+
+**Review round (2026-12-02, the one fix round).** One law: where a planner decides that something is clear, fits or lasts,
+it asks the critic's own function (route shape, plate margin in frame px, the reading law). Planned rests name what they
+read (`reads`) and the critic computes the limit — `most` is gone; `rests` and quiet-stage's settle take no slack (only
+`keyword-hold` does); the opening's still stretch is 0.5 s (`openingStill`, the trial detector's threshold); the planners keep
+`sampleMargin` (2/15 s) under every limit and read alphas at 60 a second, so the promise holds at 15, 30 and 60; a list in
+a go is a group; what is not on screen cannot be named; anything not placed is `placed: false` and every stop at a bound a
+warning; the intent counts closes (1,024) and changes (8,192). Rows: P31 and P32 replaced; P39 adds 60 a second; the
+review's own rows are in `test/choreography-plan-review.test.js` (B1, B2, S1–S10).
+
+Plan additions: `pieces [{id, role, size, spring, shown: [{enters, whole, leaves, gone}]}]`; a mover is `{id, pieces,
+beat, from, to, routes, reverse, ways, length, speed, leaves, arrives, still, settles, spring, why}`.
+
+**Worked film** (as built in 0.44.0 and pinned by the first test, `test/choreography-plan.test.js` · P1; E of the rulings added the small piece shown at the last stop and its ride back, and the names now leave before the close — a label left out of a close's frame is the frame's warning, D):
+
+```js
+const kit = {
+  pieces: { hero: { role: 'hero', size: [140, 84] }, reply: { role: 'piece', size: [60, 40] } }, routeWidth: 6,
+  measured: { 'name-a': [70, 30], 'name-b': [62, 30], 'name-c': [60, 30], 'name-d': [64, 30], 'tag-old': [96, 26], 'tag-new': [176, 26], berth: [150, 52] },
+  things: {
+    a: { role: 'stop', box: [120, 300, 240, 420], ports: { out: [240, 360] } }, b: { role: 'stop', box: [540, 300, 660, 420], ports: { in: [540, 360], out: [660, 360] } },
+    'badge-b': { role: 'badge', owner: 'b', box: [628, 268, 668, 308] }, c: { role: 'stop', box: [960, 380, 1080, 500], ports: { in: [960, 440], out: [1080, 440] } },
+    d: { role: 'stop', box: [1380, 380, 1500, 500], ports: { in: [1380, 440] } }, crate: { role: 'device', box: [780, 380, 860, 440] },
+  },
+};
+const intent = {
+  pieces: [{ id: 'hero', starts: 'a' }, { id: 'reply', starts: 'd', hidden: true }],
+  routes: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }], ends: 19.4,
+  reactions: [{ of: 'hero', mark: 'badge-b', because: 'it lights as the hero lands' }],
+  labels: [{ id: 'name-a', of: 'a', text: 'Mill' }, { id: 'name-b', of: 'b', text: 'Ford' }, { id: 'name-c', of: 'c', text: 'Yard' }, { id: 'name-d', of: 'd', text: 'Quay' },
+    { id: 'tag-old', of: 'hero', text: 'to: Quay' }, { id: 'tag-new', of: 'hero', text: 'to: Quay, berth 4' }],
+  beats: [
+    { show: ['name-a', 'name-b', 'name-c', 'name-d'], at: [6.0, 7.2], until: [10.0, 10.4] }, { go: 'hero', to: 'b', at: [6.5, 7.9] }, { go: 'hero', to: 'c', at: [8.4, 9.4] },
+    { change: 'hero', stop: 'c', from: 'tag-old', to: 'tag-new', beats: [[10.0, 10.6], [11.4, 11.9], [12.2, 12.6]] },
+    { close: 'c', at: [10.4, 10.8], until: [13.6, 14.0], why: 'the change at the yard' }, { keyword: 'berth', text: 'BERTH 4', on: 'c', at: [13.0, 13.6] },
+    { go: 'hero', to: 'd', at: [14.2, 15.6] }, { hide: 'hero', at: [16.3, 16.6] }, { show: 'reply', stop: 'd', at: [16.6, 17.0] }, { go: 'reply', to: 'c', at: [17.2, 18.4] },
+  ],
+};
+planChoreography(intent, kit) /* → as built (the first test pins it) */ === { movers: [{id: 'hero', pieces: ['hero'], beat: 1, from: 'a', to: 'b', routes: ['a→b'], reverse: [false], leaves: 6.5, arrives: 7.9, still: 8.3875, settles: 8.5375, travel: 1.4, need: 0.6, spring: 'hero', length: 423.1202, speed: 302.23, ways: [{piece: 'hero', points: [[316, 360], [540, 360], [660, 360], [736, 338]]}], why: 'on its phrase (6.50–7.90 s): 1.4 s (at least 0.60 s, at most 2.50); still 8.39 s (hero spring), settled 8.54 s; rides 423 px, 302 px a second (drawn)'},
+    {id: 'hero', pieces: ['hero'], beat: 2, from: 'b', to: 'c', routes: ['b→c'], reverse: [false], leaves: 8.5375, arrives: 9.4, still: 9.8875, settles: 10.0375, travel: 0.8625, need: 0.6, spring: 'hero', length: 468.9577, speed: 543.72, ways: [{piece: 'hero', points: [[736, 338], [736, 360], [845.9688, 360], [852.6842, 360.5677], [859.209, 362.2549], [865.358, 365.0135], [870.9566, 368.7652], [960, 440], [1080, 440], [1156, 440]]}], why: '…'},
+    {id: 'hero', pieces: ['hero'], beat: 6, from: 'c', to: 'd', routes: ['c→d'], reverse: [false], leaves: 14.2, arrives: 15.6, still: 16.0875, settles: 16.2375, travel: 1.4, need: 0.6, spring: 'hero', length: 148, speed: 105.71, ways: [{piece: 'hero', points: [[1156, 440], [1304, 440]]}], why: '…'},
+    {id: 'reply', pieces: ['reply'], beat: 9, from: 'd', to: 'c', routes: ['c→d'], reverse: [true], leaves: 17.2, arrives: 18.4, still: 18.7833, settles: 18.9333, travel: 1.2, need: 0.6, spring: 'piece', length: 228, speed: 190, ways: [{piece: 'reply', points: [[1344, 440], [1116, 440]]}], why: '…'}],
+  stands: [{piece: 'hero', stop: 'a', box: [246, 318, 386, 402], side: 'right', moved: null, clear: true, why: 'right of "a", the side its route leaves by', from: 0, until: 6.5, port: 'out', arrivedBy: null, leavesBy: 'out'},
+    {piece: 'hero', stop: 'b', box: [666, 296, 806, 380], side: 'right', moved: {side: 'up', by: 22}, clear: true, why: 'right of "b", the side its route leaves by, 22 px up: device "crate" lies under that side's place', from: 7.9, until: 8.5375, port: 'out', arrivedBy: 'in', leavesBy: 'out'},
+    {piece: 'hero', stop: 'c', box: [1086, 398, 1226, 482], side: 'right', moved: null, clear: true, why: 'right of "c", the side its route leaves by', from: 9.4, until: 14.2, port: 'out', arrivedBy: 'in', leavesBy: 'out'},
+    {piece: 'hero', stop: 'd', box: [1234, 398, 1374, 482], side: 'left', moved: null, clear: true, why: 'left of "d", the side its route arrives by', from: 15.6, until: 16.5063, port: 'in', arrivedBy: 'in', leavesBy: null},
+    {piece: 'reply', stop: 'd', box: [1314, 420, 1374, 460], side: 'left', moved: null, clear: true, why: 'left of "d", the side its route leaves by', from: 16.6, until: 17.2, port: 'in', arrivedBy: null, leavesBy: 'in'},
+    {piece: 'reply', stop: 'c', box: [1086, 420, 1146, 460], side: 'right', moved: null, clear: true, why: 'right of "c", the side its route arrives by', from: 18.4, until: null, port: 'out', arrivedBy: 'out', leavesBy: null}],
+  callouts: [{id: 'name-a', of: 'a', role: 'label', text: 'Mill', box: [145, 440, 215, 470], plate: [139, 434, 221, 476], pointer: [[180, 434], [180, 420]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "a": the first place clear'},
+    {id: 'name-b', of: 'b', role: 'label', text: 'Ford', box: [569, 440, 631, 470], plate: [563, 434, 637, 476], pointer: [[600, 434], [600, 420]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "b": the first place clear'},
+    {id: 'name-c', of: 'c', role: 'label', text: 'Yard', box: [990, 520, 1050, 550], plate: [984, 514, 1056, 556], pointer: [[1020, 514], [1020, 500]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "c": the first place clear'},
+    {id: 'name-d', of: 'd', role: 'label', text: 'Quay', box: [1408, 520, 1472, 550], plate: [1402, 514, 1478, 556], pointer: [[1440, 514], [1440, 500]], side: 'below', step: 0, place: 0, enters: 6, whole: 6.4125, leaves: 10.0375, gone: 10.2438, struck: null, owner: null, anchor: null, clear: true, why: 'below "d": the first place clear'},
+    {id: 'tag-old', of: 'hero', role: 'label', text: 'to: Quay', box: [1108, 502, 1204, 528], plate: [1102, 496, 1210, 534], pointer: [[1156, 496], [1156, 482]], side: 'below', step: 0, place: 0, enters: 10.0375, whole: 10.45, leaves: 11.8625, gone: 12.0688, struck: 11.45, owner: 'hero', anchor: [1086, 398, 1226, 482], clear: true, why: 'below "hero": the first place clear'},
+    {id: 'tag-new', of: 'hero', role: 'label', text: 'to: Quay, berth 4', box: [1068, 526, 1244, 552], plate: [1062, 520, 1250, 558], pointer: [[1156, 520], [1156, 482]], side: 'below', step: 1, place: 4, enters: 12.2, whole: 12.6125, leaves: 13.8125, gone: 14.0187, struck: null, owner: 'hero', anchor: [1086, 398, 1226, 482], clear: true, why: 'below "hero" at 44 px: the first place clear (4 tried before it)'},
+    {id: 'berth', of: 'c', role: 'keyword', text: 'BERTH 4', box: [945, 308, 1095, 360], plate: [939, 302, 1101, 366], pointer: null, side: 'above', step: 0, place: 0, enters: 13, whole: 13.4125, leaves: null, gone: null, struck: null, owner: null, anchor: null, clear: true, why: 'above "c": the first place clear'}],
+  routes: [{id: 'a→b', from: 'a.out', to: 'b.in', points: [[240, 360], [540, 360]], width: 6, bends: 0, detour: 1, clear: true, family: 'straight', why: 'straight: detour 1.0 (at most 1.25)'},
+    {id: 'b→c', from: 'b.out', to: 'c.in', points: [[660, 360], [845.9688, 360], [852.6842, 360.5677], [859.209, 362.2549], [865.358, 365.0135], [870.9566, 368.7652], [960, 440]], width: 6, bends: 1, detour: 1.0531, clear: true, family: 'an elbow 200 px out of "b.out"', why: 'one bend, an elbow 200 px out of "b.out", rounded (radius 40, 4 stretches): detour 1.05 (at most 1.25); nearer ways fail: passes device "crate"'},
+    {id: 'c→d', from: 'c.out', to: 'd.in', points: [[1080, 440], [1380, 440]], width: 6, bends: 0, detour: 1, clear: true, family: 'straight', why: 'straight: detour 1.0 (at most 1.25)'}],
+  framings: {home: {z: 1.1, tx: -91, ty: -70}, 'close-c':{z: 2.06, tx: -1454.67, ty: -515.8}}, pushes: [{framing: 'close-c', at: 10.4, inSeconds: 1.89, until: 13.6, backSeconds: 1.89, backEnd: 15.49, back: 'home', beat: 4, why: 'the named moment "the change at the yard": in over 1.89 s and back over 1.89 s at the shared camera pace'}],
+  emphasis: [{kind: 'spring', role: 'hero', zeta: 0.5, hz: 3, settles: 0.4875, why: 'the hero's landing: R1 waits this long after each arrival, then the settle gap'},
+    {kind: 'spring', role: 'piece', zeta: 0.8, hz: 3, settles: 0.3833, why: 'the piece's landing: R1 waits this long after each arrival, then the settle gap'},
+    {kind: 'spring', role: 'text', zeta: 1, hz: 3, settles: 0.3958, why: 'every alpha the plan changes eases on it: whole once within one 8-bit level, an exit in half the time'},
+    {kind: 'hero-size', piece: 'hero', width: 184.8, needs: 170, why: '140 px × home zoom 1.1 × 1.2 at 1080p'},
+    {kind: 'keyword', id: 'berth', text: 'BERTH 4', enters: 13, whole: 13.4125, leaves: null, needs: 1, why: 'the reading law: 2 word(s), 1.00 s; it stays to the end'},
+    {kind: 'change', piece: 'hero', stop: 'c', out: 10.0375, struck: 11.45, in: 12.2, done: 14.0187, reads: [{label: 'tag-old', whole: 10.45, until: 11.45, needs: 1}, {label: 'tag-new', whole: 12.6125, until: 13.8125, needs: 1.2}], why: 'the one named exception to one word a stop: "to: Quay" reads 1.0 s whole before it is struck at 11.45 s, "to: Quay, berth 4" 1.2 s before it is taken in'}],
+  plannedRests: [{at: 19.0417, why: 'after reply travels to c, to the film's end (0.72 s)'}], decisions: {passes: 1, taken: [], reported: [], label: 'clean in one pass'},
+  findings: [{planner: 'schedule', critic: null, who: 'opening', level: 'note', message: 'the plan changes nothing from 0.00 to 6.00 s, inside the opening (no still stretch in the first 6 s): judged only if the kit moves something there', fix: 'start a beat by 0.15 s'}],
+  pieces: [{id: 'hero', role: 'hero', size: [140, 84], spring: {zeta: 0.5, hz: 3}, shown: [{enters: null, whole: 0, leaves: 16.3, gone: 16.5063}]}, {id: 'reply', role: 'piece', size: [60, 40], spring: {zeta: 0.8, hz: 3}, shown: [{enters: 16.6, whole: 17.0125, leaves: null, gone: null}]}], safe: [40, 40, 1560, 700],
+  checkInput: { plan: {movers: [{id: 'hero'}, {id: 'reply'}], reactions: /* as given */, plannedRests: /* as above */, routes: /* {id, from, to, points, width} of each route above */, keywords: [{id: 'berth', text: 'BERTH 4'}], moments: [{at: 10.4, until: 15.49, why: 'the change at the yard'}], film: 'overview'}, framings: /* as above */ } }
+```
+
+**Case table (round 4)**, a test a row:
+
+| # | input | the plan, or the finding |
+|---|---|---|
+| P1 | the worked film | the plan above: one note, one pass, no warning |
+| P2 | a go on a 1.1 s phrase; on a 4 s one | leaves at its start and arrives at its end; travels 2.5 s (`travelMost`), the why says it lands early |
+| P3 | a go on a 0.3 s phrase (needs 0.60 s) | warn `"hero" needs 0.60 s to reach "b"; its phrase lasts 0.30 s, so it lands 0.30 s after it ends · fix: name a longer phrase in at` |
+| P4 | two pieces asked at once, ungrouped, the second's phrase ending first; then grouped `'(hero helper)'` | warn `"helper" cannot leave inside its phrase (5.20–6.00 s): "hero" travels until 6.64 s · fix: name them in one breath, '(hero helper)', or a later phrase`; grouped, one mover |
+| P5 | a label or a spot asked during a flight, its phrase running past the settle | enters at the settle; the why names the mover |
+| P6 | as P5, its phrase ending before the settle | warn `"name-b" cannot enter while its phrase is said: "hero" travels until 8.54 s` |
+| P7 | a go asked while a label enters; a go asked inside a change | leaves when the change ends; warn when that passes its phrase |
+| P8 | beats written out of time order | planned in time order; each why names its written index |
+| P9 | a 4-word key word whose `until` comes 0.8 s after it is whole | leaves at whole + 1.2 s, the reading law |
+| P10 | a change whose "struck" phrase ends before the old label has read | warn `the old label "to: Quay" reads 0.57 s whole (needs 1.00) · fix: move "struck" 0.43 s later` |
+| P11 | 2 s between two beats | note: still 2.00 s; the rests critic warns unless the kit moves something |
+| P12 | a 4-word label read whole while nothing moves (1.2 s) | a planned rest whose `most` is that hold (≥ 1.2 s) — the ruling on `most` replaced the note |
+| P13 | a stand's side clear; a device under it; a badge there left 70 % visible | on the port side; the nearest side with room (the worked "b"); moved until the badge shows 90 % |
+| P14 | no room beside a stop inside the safe area | warn naming the stop and the nearest blocker |
+| P15 | a name below its stop, clear; a device under that place | below, pointer plate top to stop bottom; the next side in the order |
+| P16 | every side blocked at all 20 places | warn `label "name-c" has no clear place within 116 px of "c": below device "d4", above label "name-b", right route "b→c", left the safe area's edge`; placed where it overlaps least |
+| P17 | a stand on another piece's way (stands are placed before any way exists) | decide takes its next side; pass 2 clean; `taken` records it with the place pass 1 tried |
+| P18 | a fix that does not clear on pass 2 | `reported` with both tries; the decision's label names it |
+| P19 | ports facing each other, nothing between; a device on the straight way | straight, 0 bends, detour 1; an elbow that `routeShape` reads as one bend |
+| P20 | no one-bend way clears a device | warn `route "b→c": no way with one bend clears device "crate" (straight, 9 elbows from "b.out", 9 into "c.in", both corners) · fix: move "crate" or a port`; least-bad kept |
+| P21 | a way that must cross an earlier route | warn naming that route; least-bad kept |
+| P22 | stops that fit only at zoom 0.52; the hero needs 1.02 | warn `every stop fits the safe area only at home zoom 0.52 or less; the hero needs 1.02 or more to stay 170 px wide at 1080p · fix: draw the hero 2× wider, or a drill-down` |
+| P23 | a label that fits only outside the room | its next place inside; none, P16's warning |
+| P24 | an overview's close with no `why`; a drill-down's | warn `the camera would leave "home" at 52.0 s on no named moment (an overview) · fix: name the moment (why), or stay`, no push; pushed and back |
+| P25 | `readFeel({zeta: 0.5, hz: 3})`; `{zeta: 0}`, `{hz: NaN}` | `{k: 355.3, d: 18.85}`, `settleTime` 0.4875 s; refused |
+| P26 | hostile: a piece starting at an unknown stop; a go no route joins; a beat with two verbs | refused, naming the entry and the field |
+| P27 | hostile: a `NaN` size; a getter; 5,000 beats | refused (a getter never run); refused past 4,096 |
+| P28 | hostile: owners in a ring; `__proto__` and `constructor` as ids | the ring refused; the ids read as data, no prototype touched |
+| P29 | 1,000 stops 400 px apart, 999 routes | planned inside `mostPairs` a planner (counted); P22's warning; past a bound, a note and the rest not placed — not passed |
+| P30 | the worked plan drawn by the test's reference drawer | `checkChoreography` gives no warning; the chart's plan equals the call's |
+| P31 | `rests` on a planned rest `{at, why, reads: 'one two'}` still 1.13 s; the same with no text; a hand-written `most` | pass (the reading law allows 1.41 s); warn (1.0 s); refused — a limit comes from what is read, never from the caller |
+| P32 | a key word read 0.98 s against 1.00 at 30 a second; a still read 1.07 s against 1.0 at 15; the opening's 0.3 s and 0.6 s stills | pass (a hold read short by under an interval); warn (a still read is never longer than the real one: no slack); pass, warn (`openingStill` 0.5 s) |
+| P33 | a label shown during a close that leaves the safe area under it; one under 16 px tall at 1080p | warn `label "name-a" lies outside the safe area under "close-c" (10.4–15.4 s) · fix: hide it before the close, or frame wider`; warn `… is 13 px tall at 1080p under "home" (needs 16)` |
+| P34 | a piece shown at a stop mid-film; one shown during another's flight; a go of a piece before its show | at its stand, entering on the text spring; waits for the settle (warns past its phrase); refused naming both beats |
+| P35 | a go from a to d over a→b→c→d on a short phrase | one mover over three routes, passing b and c; warn `"hero" needs 1.58 s to reach "d" …`; the why gives the drawn speed; past `travelTop` a warning |
+| P36 | the way back c→b over routes declared b→c; a route `oneWay: true` asked backwards | ridden reversed; refused when no chain joins |
+| P37 | two chains of two routes each | the shorter summed distance; equal, the one whose routes come first |
+| P38 | `choreographyAt` at a flight's middle, its run-past, a label's entrance, a push half way | the box on the way by arc length; past the stand by under 6 px; alpha between 0 and 1; a view between home and the close |
+| P39 | the plan sampled at 15, 30 and 60 a second by `choreographyAt`, drawn as plain boxes (seeded films) | every round-1 critic passes, or a plan finding names the same thing |
+**Left out:** StoryReel's wiring (recipe key, findings in `storyreel check`, framings to the `director`, measuring: round 4's second half); the isometric router; camera flights; drawn roles (round 5); two-bend routes; filling a long still stretch.

@@ -27,21 +27,23 @@ export function overshoots(name: string): boolean;
 
 /** A stiffness and a damping. */
 export interface Feel { readonly k: number; readonly d: number }
+/** A feel by damping (0.44.0): a damping ratio (above 0, at most 4) and a natural frequency in Hz (above 0, at most 60); read as {k: (2π·hz)², d: 2·zeta·2π·hz}. */
+export interface DampedFeel { readonly zeta: number; readonly hz: number }
 export type FeelName = 'snappy' | 'default' | 'heavy' | 'playful';
 
 /** The named feels: snappy (buttons), default (cards), heavy (big type, cameras), playful (pops). */
 export const FEELS: Readonly<Record<FeelName, Feel>>;
 export const FEEL_NAMES: readonly FeelName[];
 /** A feel as given (a name or { k, d }) → { k, d }; anything else refuses, naming the feels. */
-export function readFeel(feel?: FeelName | Feel): Feel;
+export function readFeel(feel?: FeelName | Feel | DampedFeel): Feel;
 /** A damped spring from 0 to 1, `t` seconds after it starts (0 before). */
-export function spring(t: number, feel?: FeelName | Feel): number;
+export function spring(t: number, feel?: FeelName | Feel | DampedFeel): number;
 /** How long a feel takes to come within `within` (0.005) of its end and stay there, in seconds. */
-export function settleTime(feel?: FeelName | Feel, options?: { within?: number }): number;
+export function settleTime(feel?: FeelName | Feel | DampedFeel, options?: { within?: number }): number;
 /** A pop: 0 → 1 from `at`, with the feel's overshoot (playful by default). */
-export function pop(t: number, at: number, feel?: FeelName | Feel): number;
+export function pop(t: number, at: number, feel?: FeelName | Feel | DampedFeel): number;
 /** A value with several targets, [[time, value], …] in time order: one spring per change, so it never jumps. */
-export function track(t: number, keys: readonly (readonly [number, number])[], feel?: FeelName | Feel): number;
+export function track(t: number, keys: readonly (readonly [number, number])[], feel?: FeelName | Feel | DampedFeel): number;
 
 // ── moves: named motions ──────────────────────────────────────────────────────────────────────────────────
 

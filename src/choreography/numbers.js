@@ -64,6 +64,45 @@ export const CHOREOGRAPHY = Object.freeze({
   mostFrames: n(216000, 'frames', 'ours: a bound — two hours at 30 samples a second', 'the most frames a drawn record holds'),
   mostMarks: n(4096, 'marks', 'ours: a bound', 'the most marks one frame holds'),
   mostAllMarks: n(4000000, 'marks', 'ours: a bound on the work a check does', 'the most marks a drawn record holds in all'),
+  // round 4 — the planners (design §9). A planned rest's own limit, the sample slack and every planner number.
+  openingStill: n(0.5, 's', `${TRIAL}: the trial's freeze detector read still stretches of half a second or more — what "no still stretch in the opening" was measured by`, 'in the opening, a still stretch this long or longer is one (0.44.0; was the settle gap, 0.15 s)'),
+  sampleMargin: n(2 / 15, 's', 'ours: two sample intervals at 15 a second, the coarsest rate the plan promises — motion too small to see at a stretch\'s ends lengthens what a record reads by up to that', 'the planners keep each still stretch this far under its limit'),
+  homeInset: n(0.5, 'frame px', 'ours: a stop exactly on the safe edge tips over it by a float\'s width after a round trip through a push view; half a pixel no one sees', 'the home framing holds every stop this far inside the safe area'),
+  springSettleMost: n(2, 's', 'ours: a role spring that takes longer than this to settle never reads as landing', 'a role\'s spring settles within this, or the planner refuses it'),
+  standGap: n(6, 'world px', TRIAL, 'a resting piece stands this far clear of its stop'),
+  travelLeast: n(0.6, 's', 'ours: the shortest ride that still reads as travel, not a jump', 'the least time a go takes'),
+  travelSpeed: n(800, 'world px a second', 'ours: half a 1600 px frame in a second at zoom 1', 'a go takes at least the stops\' centre-to-centre distance over this'),
+  travelMost: n(2.5, 's', 'ours: a ride longer than this drags under a long phrase', 'the most time a go takes, however long its phrase'),
+  travelTop: n(1200, 'world px a second', 'ours: 1.5 × travelSpeed — what a 1.25 detour and the docks may add to a ride planned at travelSpeed', 'a drawn ride faster than this, on average, is a finding'),
+  runPast: n(6, 'world px', 'ours: a hair past the stand, back on the piece\'s spring (the landing\'s overshoot)', 'how far a landing piece runs past its stand'),
+  calloutGap: n(20, 'world px', 'ours: a pointer long enough to read as one', 'a plate\'s first place stands this far from its subject'),
+  calloutStep: n(24, 'world px', 'ours: a plate\'s height, nearly', 'each further place stands this much further out'),
+  calloutSteps: n(4, 'steps', 'ours: four steps out (to 116 px) before a label has no clear place', 'how many steps out a plate tries'),
+  portStub: n(40, 'world px', 'ours: a route leaves its port straight for this long before an elbow', 'the nearest elbow to a port'),
+  bendStep: n(40, 'world px', 'ours: as portStub', 'each further elbow stands this much further from its port'),
+  bendSteps: n(8, 'steps', 'ours: elbows out to 360 px', 'how many further elbows a route tries from each port'),
+  bendRadius: n(40, 'world px', 'ours: inside the 20–400 px round 1 reads as one rounded bend', 'a bend is rounded on this radius, cut to fit its legs'),
+  bendArc: n(11.25, 'degrees', 'ours: eight stretches to a square corner — round 1 counts a rounded corner of 4 to 64 stretches as one bend', 'a rounded bend is drawn as one stretch per this much turn, at least 4'),
+  routeClear: n(8, 'world px', 'ours: clear of a device by more than a stroke', 'a route\'s stroke keeps this far from every device and other stop'),
+  portAngle: n(60, 'degrees', 'ours: a stroke that leaves a port within this of its facing reads as leaving it', 'each end stretch of a route lies within this of its port\'s facing'),
+  homeMost: n(1.5, 'zoom', 'ours: an overview\'s home never zooms in further than this', 'the most zoom the home framing takes'),
+  closeShare: n(0.8, 'share', 'ours: a close fills most of the safe area', 'a close frames its subject and what shows with it at this share of the safe area'),
+  closeMost: n(2.5, 'zoom', 'ours: StoryReel refuses past ×4; the trial\'s closes were about ×2', 'the most zoom a close takes'),
+  textLeast: n(16, 'px at 1080p', 'ours: a caption\'s least height on a phone held at arm\'s length', 'a label\'s text is at least this tall on the screen'),
+  worldMost: n(100000, 'world px', 'ours: a bound — sixty frames across at zoom 1; a kit drawn further out is a different picture, and the planners\' indexes stay bounded', 'every coordinate and size a kit hands the planner is within this of 0'),
+  portReach: n(64, 'world px', 'ours: a port is on its stop\'s face, a plug\'s width or so in front of it — never far off', 'a port lies at most this far from its stop\'s box'),
+  mostStates: n(256, 'states', 'ours: a bound — the still record judged by the plan\'s own check', 'the most resting states the plan\'s check samples; past it a note'),
+});
+
+/**
+ * The springs a planner gives each role (design §4 R7, §9): a damping ratio — the trial's — and a frequency, ours (a
+ * hero's landing settles in about half a second). Read by footprint-story/motion's readFeel as {zeta, hz}.
+ */
+export const SPRING_ROLES = Object.freeze({
+  hero: Object.freeze({ zeta: 0.5, hz: 3 }),
+  piece: Object.freeze({ zeta: 0.8, hz: 3 }),
+  device: Object.freeze({ zeta: 0.8, hz: 3 }),
+  text: Object.freeze({ zeta: 1, hz: 3 }),
 });
 
 /** The roles a mark may have: a closed list (design §3). */

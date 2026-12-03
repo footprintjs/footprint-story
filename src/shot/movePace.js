@@ -13,6 +13,7 @@
  * alone took 0.5 s to fly 400 m.
  */
 import { MIN_JERK_PEAK } from '../timing/minJerk.js';
+import { PACE_LIMITS, paceNeeds } from '../timing/cameraPace.js';
 import { quatAngle, quatFromAxes } from '../geom/quat.js';
 import { aim } from './lens.js';
 import { CAMERA_MOVES } from './moveRules.js';
@@ -64,7 +65,7 @@ export function paceOf(plan, from, to) {
 }
 
 /** Each measure's limit a second, in its own units: degrees, frame heights, ln of a factor. */
-export const LIMITS = Object.freeze({ turn: CAMERA_MOVES.comfort, slide: CAMERA_MOVES.slide, zoom: Math.log(CAMERA_MOVES.zoom) });
+export const LIMITS = PACE_LIMITS;   // the shared pace (src/timing/cameraPace.js): the choreography push is timed by the same
 const ceil2 = (v) => Math.ceil(v * 100 - 1e-9) / 100;
 
 /**
@@ -73,7 +74,7 @@ const ceil2 = (v) => Math.ceil(v * 100 - 1e-9) / 100;
  * peaks a second at `seconds` (the given, or comfortSeconds).
  */
 export function timingFor(pace, given = null) {
-  const need = Object.fromEntries(Object.entries(LIMITS).map(([k, limit]) => [k, (pace[k] * MIN_JERK_PEAK) / (limit * CAMERA_MOVES.planShare)]));
+  const need = paceNeeds(pace);
   const by = Object.keys(need).reduce((a, b) => (need[b] > need[a] ? b : a)), comfortSeconds = Math.max(CAMERA_MOVES.leastSeconds, ceil2(need[by]));
   const seconds = given ?? comfortSeconds;
   return { seconds, comfortSeconds, by: ceil2(need[by]) > CAMERA_MOVES.leastSeconds ? by : 'least', peaks: { turn: (pace.turn * MIN_JERK_PEAK) / seconds, slide: (pace.slide * MIN_JERK_PEAK) / seconds, zoom: (pace.zoom * MIN_JERK_PEAK) / seconds } };

@@ -44,7 +44,7 @@ function windowChanges(frames, iOpen, settled) {
     for (let u = 0; u < Math.max(o.unowned.length, ix.unowned.length); u += 1) {
       if (unowned.has(u)) continue;
       const change = changeOf(o.unowned[u], open.view, ix.unowned[u], f.view);
-      if (change) unowned.set(u, { u, at: f.t, change, box: (ix.unowned[u] ?? o.unowned[u]).box });
+      if (change) unowned.set(u, { u, k, at: f.t, change, box: (ix.unowned[u] ?? o.unowned[u]).box });
     }
   }
   return { named: [...named.values()], unowned: [...unowned.values()] };

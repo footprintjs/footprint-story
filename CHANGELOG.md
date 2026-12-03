@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.44.0 — choreography planners
+
+- **The planners: the author writes intent, the tool decides the rest** (round 4 of `docs/design/2026-12-choreography.md`,
+  §9 with its rulings on review and its case table P1–P39; `footprint-story/choreography`, `src/choreography/README.md` ·
+  "Round 4"). `planChoreography(intent, kit)` takes beats written as a StoryReel entry is — `{go: 'hero', to: 'c', at:
+  [8.4, 9.4]}`, `{show}`, `{hide}`, `{keyword}`, `{change}`, `{spot}`, `{close, why}`, times as phrases `[start, end]` or
+  moments — and a kit of plain data (stops with ports, devices, badges, the legend, piece sizes, measured text sizes, in world
+  px), and gives the plan: `{pieces, movers, stands, callouts, routes, framings, pushes, emphasis, plannedRests, findings,
+  decisions, checkInput, safe}`, each entry with the `why` the record keeps.
+  - `schedule`: one mover at a time; a go leaves at the latest of its phrase, the last settle and any change under way,
+    and travels the rest of its phrase between `need` (0.6 s, or the stops' distance at 800 px/s) and 2.5 s; it may ride a
+    chain of routes, either way unless a route is `oneWay`; every other change waits out a flight; a phrase too short, or
+    a start pushed past its phrase, warns. A change holds its piece still and strikes the old label only once it is read.
+  - `rest` (the resting places are `stands`): beside the stop on the port side it leaves by, else round 1's nearest side with room.
+  - `callout`: a plate and pointer on the first clear of 20 places (below, above, right, left, then outward), keeping off
+    what it must, and off stands and ways only while both show.
+  - `route: 'one-bend'`: straight, an elbow out of a port, an elbow before one, or a square corner, the bend rounded in 4+
+    stretches; detour ≤ 1.25, clear of devices and other stops, crossing no earlier route — else the least-bad, with a warning.
+  - `frame: 'home'`: the view that fits every stop; closes framed by `frameZoom` and pushed at the shot door's camera pace;
+    an overview's close needs a named moment; labels shown during a push must stay in the safe area and readable.
+  - `check` runs round 1's five spatial critics over the plan's resting states; `decide` takes a mechanical fix once (a
+    plate or stand found on a way) and places again — at most two passes — and reports the rest with both tries.
+  Each planner is exported by name (`planSchedule`, `planRests`, `planCallouts`, `planRoutes`, `planFrame`, `PLANNERS`).
+  `choreographyAt(plan, t)` gives a kit everything it draws at t (the view, each piece's box and alpha, each label's box,
+  plate, pointer, alpha and strike, each spot, the change's phase) — the property test draws its record from it at 15 and
+  30 a second and requires every round-1 critic to pass or the plan's own findings to say why. `SPRING_ROLES` (hero ζ 0.5,
+  piece and device 0.8, text 1.0, each at 3 Hz). Every new number is in `CHOREOGRAPHY` with its basis.
+- **`footprint-story/choreographyflow` · `runChoreographyFlow`, `choreographyFlow`**: the planners as a footprintjs chart,
+  `decide` a decider looping back to `place` once; the plan equals `planChoreography`'s (a seeded property).
+- **`footprint-story/motion` · `readFeel` reads `{zeta, hz}`** beside a name and `{k, d}` — `{k: (2π·hz)², d: 2·zeta·2π·hz}` —
+  so `spring`, `settleTime`, `pop` and `track` take it too.
+- **The camera pace moved to a shared leaf** (`src/timing/cameraPace.js`): the shot door's limits and its timing sum, values
+  unchanged, so a choreography push is timed by the same numbers. `CAMERA_MOVES` and `LIMITS` keep their values.
+- **Fixed in review, before release** (one law: where a planner decides something is clear, fits or lasts, it asks the
+  critic's own function): chains are found in breadth-first layers with one parent a stop and at most 16 trees kept (a tree
+  that kept every stop's whole path ran out of memory at 800 stops in a chain); the plan's check judges what never moves
+  once and each resting state by what it shows, and finds the ways near a plate or stand through a grid; a label, key word,
+  spot or close on a piece not on screen, and a hide of what is not shown, are refused naming both beats; a route is clear
+  only when `route-shape`'s own measures (`ways.js · shapeOf`, `SHAPE_FAULTS`, `timesCrossed`) say so; plates take the
+  critic's 6 frame px (6 ÷ home's zoom in the world); home sits `homeInset` (0.5 frame px) inside the safe area; a spot's
+  veil is sampled and judged at the alpha drawn; the still stretches a plan promises hold at 15, 30 and 60 samples a second
+  (alphas read as briefly as 60 a second sees them, the camera at the kit's own points, and `sampleMargin` — two intervals at
+  15 a second — kept under every limit); anything not placed is in `callouts` with `placed: false`, and every stop at a
+  bound is a warning (the decision never says clean then); the intent's bounds now count closes (1,024) and changes on
+  screen (8,192), so a valid intent is never refused later with a field the author never wrote; a film that ends before
+  its work is said; a list in a go is that group (no `intent.groups` needed); a route that finds no one-bend way says in
+  words what each kind tried and why it failed; a landing ends exactly on its stand; `choreographyAt` reads a plan it is
+  handed and refuses an edited one in words; `clear` flags are set from the final check; `accept` names only a planner or a
+  critic; a role spring must settle within `springSettleMost` (2 s).
+- **Changed for callers** of 0.43's choreography critics:
+  1. **`rests`: the opening's still stretch is 0.5 s** (`CHOREOGRAPHY.openingStill`, a trial setting — the trial's freeze
+     detector read still stretches of half a second or more); 0.43 counted any stillness past the 0.15 s settle gap. A
+     pause of under half a second between two moves in the first 6 s is no longer a finding; the message now says
+     `… the first 6 s hold no still stretch of 0.5 s or more` (round 1's case 33 keeps its warning, with these words).
+  2. **A planned rest may name what is read**: `plannedRests: [{at, why, reads?}]`; a rest that `reads` a text is judged by
+     what the reading law gives it (`src/choreography/reading.js · readingHoldMost`: its reading time from whole, plus the
+     text's entrance, at least 1.0 s) — never by a number handed in. Rows P31.
+  3. **`keyword-hold`** reports a hold short only past one sample interval (a read can be shorter than the truth;
+     `src/choreography/slack.js`), reads a word's size in the world (a word shown while the camera zooms was never "whole"
+     and could go unjudged), and counts words by the one reading law. Row P32. `rests` and quiet-stage's settle take no
+     slack: a still read from samples is never longer than the real one.
+  4. `readPlan` holds up to 16,384 planned rests (was 1,024), so a plan of the intent's bounds is always read.
+  5. `CHOREOGRAPHY` holds 27 more numbers (round 4's, each with its basis; `standGap` and `openingStill` are trial
+     settings); the kit's coordinates and ports are bounded by two of them (`worldMost`, `portReach`).
+  6. `route-shape`'s shape rules moved into `ways.js · SHAPE_FAULTS` (same values), read by the route planner too.
+  7. the choreography door now reaches `src/motion/spring.js`, `src/timing/` and `src/layout/frame.js` (each a leaf).
+
 ## 0.43.0 — script checks: said again, one name
 
 - **Two checks that read a film's script, so a wording fault is caught before any voice is recorded** (round 2 of

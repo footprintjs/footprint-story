@@ -2,7 +2,7 @@
  * Motion with weight: closed-form springs, so every value is a pure function of time (frame 812 is drawn
  * without drawing 0–811) and moves the way a thing with mass does — it accelerates, settles, and, when the feel
  * says so, overshoots a hair. A FEEL is a strategy: a stiffness and a damping by name (snappy, default, heavy,
- * playful), or an object {k, d} of your own.
+ * playful), an object {k, d} of your own, or {zeta, hz} (a damping ratio and a frequency, 0.44.0).
  *
  *   spring(t - at, 'playful')         0 → 1 from `at`, with a visible overshoot (a pop)
  *   track(t, [[0, 800], [2.5, 420]])  a value with many targets: one spring per change, so it never jumps
@@ -21,11 +21,30 @@ export const FEEL_NAMES = Object.freeze(Object.keys(FEELS));
 /** A value as a message shows it: a number as itself (NaN, Infinity), anything else as JSON. */
 const shown = (v) => (typeof v === 'number' ? String(v) : JSON.stringify(v));
 
-/** A feel as given (a name, or {k, d}) → {k, d}; anything else refuses, naming the feels. */
+/** The most a {zeta, hz} feel may say: a damping ratio up to 4 (four times critical), a frequency up to 60 Hz (a frame's). */
+const MOST_ZETA = 4, MOST_HZ = 60;
+/** A stored field of an object, never a getter run (a getter is somebody's code). */
+const field = (o, key) => { const d = Object.getOwnPropertyDescriptor(o, key); return d && 'value' in d ? d.value : undefined; };
+
+/**
+ * A feel as given (a name, {k, d}, or {zeta, hz}) → {k, d}; anything else refuses, naming the feels.
+ *
+ * {zeta, hz} (0.44.0) is the reading an animator uses: a damping ratio (1 arrives without overshoot, 0.5 overshoots a
+ * visible hair) and a natural frequency in Hz. With ω = 2π·hz it is {k: ω², d: 2·zeta·ω}, the same spring, so spring(),
+ * settleTime() and track() take either. WHY here and not beside the choreography's role table: one spring law, read one way.
+ */
 export function readFeel(feel = 'default') {
   if (typeof feel === 'string') {
     if (!Object.hasOwn(FEELS, feel)) throw new Error(`no feel called "${feel}" (the feels are ${FEEL_NAMES.join(', ')}, or {k, d} of your own)`);
     return FEELS[feel];
+  }
+  if (feel && typeof feel === 'object' && !Array.isArray(feel) && (Object.hasOwn(feel, 'zeta') || Object.hasOwn(feel, 'hz'))) {
+    const zeta = field(feel, 'zeta'), hz = field(feel, 'hz');
+    if (Object.keys(feel).some((key) => key !== 'zeta' && key !== 'hz')) throw new Error(`a feel by damping is {zeta, hz} alone — not ${shown(Object.keys(feel))}`);
+    if (!(Number.isFinite(zeta) && zeta > 0 && zeta <= MOST_ZETA)) throw new Error(`a feel's zeta is its damping ratio, above 0 and at most ${MOST_ZETA} (1 arrives without overshoot) — not ${shown(zeta)}`);
+    if (!(Number.isFinite(hz) && hz > 0 && hz <= MOST_HZ)) throw new Error(`a feel's hz is its natural frequency, above 0 and at most ${MOST_HZ} — not ${shown(hz)}`);
+    const w = 2 * Math.PI * hz;
+    return Object.freeze({ k: w * w, d: 2 * zeta * w });
   }
   if (!(feel && Number.isFinite(feel.k) && Number.isFinite(feel.d) && feel.k > 0 && feel.d > 0)) throw new Error(`a feel is a name (${FEEL_NAMES.join(', ')}) or {k, d}: a stiffness and a damping, both above 0`);
   return feel;
