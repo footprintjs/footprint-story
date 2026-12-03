@@ -22,7 +22,8 @@ import { CHOREOGRAPHY } from '../numbers.js';
 import { WHOLE, EXIT, settleOf, readingNeed } from './time.js';
 import { quoted, together, after, span, need as needText } from '../words.js';
 import { finding } from './findings.js';
-import { ENTER_SEEN, flightSeen } from './seen.js';
+import { ENTER_SEEN, enterSeen, flightSeen } from './seen.js';
+import { SPOT_SHARE } from './emphasis.js';
 import { homeOf } from './frame.js';
 
 const EPS = 1e-9;
@@ -127,7 +128,7 @@ export function scheduleOf(intent, kit) {
     }
     if (e.kind === 'show' || e.kind === 'keyword') {
       const isPiece = pieces.has(e.id), isKeyword = e.kind === 'keyword';
-      if (open.has(e.id)) { say('schedule', e.id, 'note', `${quoted(e.id)} is shown again at ${t2(e.time)} s while it is still shown (beats[${b.index}]): the second show is left out`, `hide it first, or leave beats[${b.index}] out`); continue; }
+      if (open.has(e.id)) { say('schedule', e.id, 'warn', `${quoted(e.id)} is shown again at ${t2(e.time)} s while it is still shown (beats[${b.index}]): the second show is left out`, `hide it first, or leave beats[${b.index}] out`); continue; }
       const enters = place(e.time, e.latest, WHOLE, e.id, 'enter', b.index, ENTER_SEEN);
       const s = { kind: isKeyword ? 'keyword' : isPiece ? 'piece' : 'label', id: e.id, beat: b.index, enters, whole: enters + WHOLE, leaves: null, gone: null, stop: e.stop ?? null,
         text: isKeyword ? keywords.get(e.id).text : isPiece ? null : labels.get(e.id).text, why: `enters at ${t2(enters)} s${enters > e.time + EPS ? ` (asked ${t2(e.time)} s: it waits for the settle)` : ''}` };
@@ -137,15 +138,17 @@ export function scheduleOf(intent, kit) {
     }
     if (e.kind === 'hide') {
       const s = open.get(e.id);
-      if (!s) { say('schedule', e.id, 'note', `${quoted(e.id)} is hidden at ${t2(e.time)} s but is not shown then (beats[${b.index}]): left out`, `leave the hide out`); continue; }
+      if (!s) { say('schedule', e.id, 'warn', `${quoted(e.id)} is hidden at ${t2(e.time)} s but is not shown then (beats[${b.index}]): left out`, `leave the hide out`); continue; }
       if (s.kind === 'piece' && locks.has(e.id)) { locks.get(e.id).waiting.push(e); continue; }
       const leaves = place(e.time, e.latest, EXIT, e.id, 'leave', b.index);
       s.leaves = leaves; s.gone = leaves + EXIT; open.delete(e.id);
+      // a piece taken away while a label of it is still shown leaves the label over nothing: said, naming both
+      if (s.kind === 'piece') for (const o of open.values()) if (o.kind === 'label' && labels.get(o.id)?.of === e.id) say('schedule', o.id, 'warn', `label ${quoted(o.id)} of ${quoted(e.id)} is still shown when ${quoted(e.id)} leaves at ${t2(leaves)} s (beats[${b.index}]): it would stand by nothing`, `hide ${quoted(o.id)} first, or hide ${quoted(e.id)} later`);
       s.why += `; leaves at ${t2(leaves)} s${e.read ? ` — held to be read: ${needText(readingNeed(s.text))} s from whole (the reading law), past its until` : ''}`;
       continue;
     }
     if (e.kind === 'spot-in' || e.kind === 'spot-out') {
-      if (e.kind === 'spot-in') { const enters = place(e.time, e.latest, WHOLE, `spot on ${b.thing}`, 'enter', b.index, ENTER_SEEN); showings.push(e.spot = { kind: 'spot', id: `spot:${b.index}`, on: b.thing, beat: b.index, enters, whole: enters + WHOLE, leaves: null, gone: null, why: `the veil eases in at ${t2(enters)} s` }); open.set(`spot:${b.index}`, e.spot); }
+      if (e.kind === 'spot-in') { const enters = place(e.time, e.latest, WHOLE, `spot on ${b.thing}`, 'enter', b.index, enterSeen(1 - SPOT_SHARE) /* the veil is drawn at 1 − share */); showings.push(e.spot = { kind: 'spot', id: `spot:${b.index}`, on: b.thing, beat: b.index, enters, whole: enters + WHOLE, leaves: null, gone: null, why: `the veil eases in at ${t2(enters)} s` }); open.set(`spot:${b.index}`, e.spot); }
       else { const s = open.get(`spot:${b.index}`), leaves = place(Math.max(e.time, s.whole), e.latest, EXIT, `spot on ${b.thing}`, 'leave', b.index); s.leaves = leaves; s.gone = leaves + EXIT; open.delete(s.id); s.why += `, out at ${t2(leaves)} s`; }
       continue;
     }
@@ -183,6 +186,15 @@ export function scheduleOf(intent, kit) {
       delete c.lock;
     }
   }
+  // the film's end, when given, comes after the work: a flight still moving, a text not yet whole, a change still under
+  // way at the end is said, naming the entry and the seconds missing (0.44.0 review, S10)
+  if (intent.ends !== null) {
+    const end = intent.ends;
+    for (const m of movers) if (m.still > end + EPS) say('schedule', m.id, 'warn', `${quoted(m.id)} is still travelling to ${quoted(m.to)} when the film ends at ${t2(end)} s (beats[${m.beat}]): it is still ${span(m.still - end)} s later`, `ends: ${after(m.settles)} or more, or an earlier phrase`);
+    for (const s of showings) if (s.enters !== null && s.whole > end + EPS) say('schedule', s.id, 'warn', `${quoted(s.id)} is whole only at ${t2(s.whole)} s, ${span(s.whole - end)} s after the film ends at ${t2(end)} s (beats[${s.beat}])`, `ends: ${after(s.whole + (s.text ? readingNeed(s.text) : 0))} or more, or an earlier phrase`);
+    if (changesEnd > end + EPS && !movers.some((m) => m.still > end + EPS)) say('schedule', lastChange?.who ?? null, 'warn', `${quoted(lastChange?.who ?? 'a change')} is still changing when the film ends at ${t2(end)} s: ${span(changesEnd - end)} s more`, `ends: ${after(changesEnd)} or more`);
+  }
+  for (const id of intent.unshown ?? []) say('schedule', id, 'note', `label ${quoted(id)} is never shown: no show beat (and no change) names it`, `show it, or leave it out of intent.labels`);
   return { movers, showings, changes, closes, activity, findings };
 }
 

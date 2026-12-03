@@ -5,12 +5,11 @@
  *   slackOf(frames, i, j)     the slack of a duration read between samples i and j: the larger of the two ends' slacks
  *   past(excess, slack)       whether an excess over (or short of) a limit is larger than the slack — a finding, or within it
  *
- * WHY (design §9, rulings on review): a change drawn between two samples is seen at the later one, so a still stretch,
- * a key word's hold or a change's distance from a mover's settle, each read from samples, is known only to within one
- * sample interval at each end. A record sampled at 15 a second reads a planned 1.00 s rest as anything from 0.93 s to
- * 1.07 s. A critic that compared the read value with its limit directly would warn on a plan that keeps the rule
- * exactly, or pass one that breaks it, by the chance of where the samples fell. So `rests`, `keyword-hold` and
- * quiet-stage's settle report only an excess larger than the slack: one rule, here, read by all three.
+ * WHY, and where (0.44.0, corrected in review): a change drawn between two samples is seen at the later one. A key word's
+ * hold read from samples can be SHORTER than the truth by up to an interval at each end, so `keyword-hold` reports a hold
+ * short only past the slack. A still stretch is the other way round — read ≤ real < read + 2 intervals — so a slack there
+ * would pass a real overrun of nearly three intervals: `rests` and quiet-stage's settle judge the read value as it is, and
+ * the planners keep their own margin under each limit (CHOREOGRAPHY.sampleMargin).
  */
 const EPS = 1e-9;
 

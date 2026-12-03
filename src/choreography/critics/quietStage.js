@@ -10,8 +10,7 @@
  *             \"hero\" stops; it may enter at 11.15 s"; unowned: "something drawn outside any mark changes at [x0, y0, x1, y1]"
  *
  * Each mark is compared with itself at the flight's opening sample, so a slow fade that never steps far in one frame
- * is still a change (one after the mover's last moving sample is a finding only when it comes earlier than the settle by
- * more than the sample interval, slack.js, 0.44.0); the changes of one window are found once, whatever number of flights share it. Unowned marks have
+ * is still a change; the changes of one window are found once, whatever number of flights share it. Unowned marks have
  * no name to follow: they are paired in the order drawn, and one more or fewer is one entering or leaving — so one
  * entering ahead of others reads as each of them changing (it says too much, never too little). At most
  * CHOREOGRAPHY.mostFindings changes are kept whole; the rest are counted in one closing entry. A camera move is no change (marks.js · boxMoved). Two movers that travel at once are
@@ -24,7 +23,6 @@ import { workBound } from '../work.js';
 import { flightsOf } from '../flights.js';
 import { indexOf, ownsUp, changeOf } from '../marks.js';
 import { moment, after, span, boxText, quoted, together } from '../words.js';
-import { slackOf, past } from '../slack.js';
 
 const BASE = Object.freeze({ enters: 'enter', leaves: 'leave', changes: 'change', moves: 'move' });
 
@@ -71,10 +69,7 @@ export const quietStage = defineCritic({
       const reactions = new Map((plan.reactions ?? []).filter((r) => movers.has(r.of)).map((r) => [r.mark, r]));
       const times = { movers: flight.movers, open: flight.open, last: flight.last, settled: flight.settled }, honoured = [];
       let undeclared = 0;
-      // a change after the mover's last moving sample is read against its settle from samples: within one sample interval
-      // of the settle it is not known to be early (slack.js), so it is no finding
-      const early = (c) => !(c.at > flight.last + 1e-9) || past(flight.settled - c.at, slackOf(frames, c.k, flight.iLast));
-      const offer = (key2, c, who) => { if (!early(c)) return; undeclared += 1; changes.offer(key2, () => ({ who, value: flight.settled - c.at, basis: { ...times, change: c.change, at: c.at, after: c.at > flight.last + 1e-9, box: [...c.box] } })); };
+      const offer = (key2, c, who) => { undeclared += 1; changes.offer(key2, () => ({ who, value: flight.settled - c.at, basis: { ...times, change: c.change, at: c.at, after: c.at > flight.last + 1e-9, box: [...c.box] } })); };
       for (const c of named) {
         work.tick();
         if (ownsUp(frames[c.k], c.id, movers) || (c.before && ownsUp(open, c.id, movers))) continue;   // a mover's own marks and parts

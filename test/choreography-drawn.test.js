@@ -76,7 +76,7 @@ test('the number table: every number with its unit and basis, the trial\'s marke
     assert.ok(Object.isFrozen(entry) && typeof entry.basis === 'string' && entry.basis.length > 5, key);
   }
   const trial = Object.entries(CHOREOGRAPHY).filter(([, e]) => e.basis.startsWith('trial setting')).map(([k]) => k);
-  assert.deepEqual(trial, ['moving', 'settle', 'plateMargin', 'labelAlpha', 'leastGap', 'restShows', 'bends', 'detour', 'stroke', 'partAlpha', 'heroWidth', 'opening', 'plannedRest', 'unplannedRest', 'standGap']);
+  assert.deepEqual(trial, ['moving', 'settle', 'plateMargin', 'labelAlpha', 'leastGap', 'restShows', 'bends', 'detour', 'stroke', 'partAlpha', 'heroWidth', 'opening', 'plannedRest', 'unplannedRest', 'openingStill', 'standGap']);
   // the design's numbers, as it writes them (§4)
   assert.deepEqual(Object.fromEntries(['moving', 'settle', 'plateMargin', 'labelAlpha', 'leastGap', 'restShows', 'bends', 'detour', 'stroke', 'partAlpha', 'heroWidth', 'readingPerWord', 'readingLeast', 'opening', 'plannedRest', 'unplannedRest'].map((k) => [k, CHOREOGRAPHY[k].value])),
     { moving: 0.2, settle: 0.15, plateMargin: 6, labelAlpha: 0.3, leastGap: 0, restShows: 0.9, bends: 1, detour: 1.25, stroke: 3, partAlpha: 0.02, heroWidth: 170, readingPerWord: 0.3, readingLeast: 1, opening: 6, plannedRest: 1, unplannedRest: 0.5 });

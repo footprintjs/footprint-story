@@ -21,7 +21,7 @@ export function drawPlan(plan, kit, { fps = 30, from = 0, to } = {}) {
     for (const [id, th] of Object.entries(kit.things)) marks.push({ id, owner: th.owner ?? null, role: th.role, box: toFrame(th.box, v), alpha: 1, kind: 'path', sig: digest(id) });
     for (const p of s.pieces) marks.push({ id: p.id, owner: null, role: p.role, box: toFrame(p.box, v), alpha: p.alpha, kind: 'path', sig: digest(p.id) });
     for (const l of s.labels) marks.push({ id: l.id, owner: l.owner, role: l.role, box: toFrame(l.box, v), alpha: l.alpha, kind: 'text', sig: digest(`${l.text}|${Math.round(l.struck * 100)}`) });
-    for (const sp of s.spots) marks.push({ id: `veil ${sp.on}`, owner: null, role: 'ground', box: [0, 0, 1600, 900], alpha: sp.w * (1 - sp.share), kind: 'path', sig: 'veil' });
+    for (const sp of s.spots) marks.push({ id: `veil ${sp.on}`, owner: null, role: 'ground', box: [0, 0, 1600, 900], alpha: sp.alpha, kind: 'path', sig: 'veil' });
     frames.push({ t, view: { z: v.z, tx: v.tx, ty: v.ty }, marks });
   }
   return frames;

@@ -64,12 +64,14 @@ test('callouts at the bound: a thousand labels shown at once over one stop stop 
   assert.match(note.message, /^callout stopped after \d+ comparisons \(the most a planner makes, CHOREOGRAPHY\.mostPairs: 1000000\): \d+ of 1000 labels placed; the labels entering from 1\.00 s on not placed — not passed$/);
 });
 
-test('the schedule is n log n in its beats: 4,096 shows of 64 names each plan without a quadratic queue', () => {
+test('the schedule is n log n in its beats: 8,192 changes (128 shows and hides of 64 names) plan without a quadratic queue', () => {
   const things = { s0: { role: 'stop', box: [700, 300, 820, 420] } }, measured = {}, labels = [];
   for (let i = 0; i < 64; i += 1) { measured[`n${i}`] = [40, 20]; labels.push({ id: `n${i}`, of: 's0', text: `N${i}` }); }
   const kit = readKit({ things, pieces: { hero: { role: 'hero', size: [140, 84] } }, measured });
   const beats = [];
-  for (let k = 0; k < 2048; k += 1) { beats.push({ show: labels.map((l) => l.id), at: k * 2 }, { hide: labels.map((l) => l.id), at: k * 2 + 1 }); }
+  for (let k = 0; k < 64; k += 1) { beats.push({ show: labels.map((l) => l.id), at: k * 2 }, { hide: labels.map((l) => l.id), at: k * 2 + 1 }); }
   const s = scheduleOf(readIntent({ pieces: [{ id: 'hero', starts: 's0' }], labels, beats }, kit), kit);
-  assert.equal(s.showings.filter((x) => x.kind === 'label').length, 2048 * 64);
+  assert.equal(s.showings.filter((x) => x.kind === 'label').length, 64 * 64);
+  // one more change than the bound is refused at read time, naming the author's own beats (S9)
+  assert.throws(() => readIntent({ pieces: [{ id: 'hero', starts: 's0' }], labels, beats: [...beats, { show: 'n0', at: 999 }] }, kit), /intent\.beats make at most 8192 changes on screen .* — not 8193/);
 });

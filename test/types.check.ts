@@ -516,7 +516,7 @@ const planned: ChoreographyPlanned = planChoreography(planIntent, planKit);
 const moment: ChoreographyMoment = choreographyAt(planned, 1.5);
 const planFindings: readonly PlanFinding[] = planned.findings;
 export const planners: unknown[] = [planned.movers[0]?.ways[0]?.points[0], planned.stands[0]?.box, planned.callouts[0]?.pointer, planned.routes[0]?.bends, planned.framings.home.z, planned.pushes[0]?.backEnd,
-  planned.plannedRests[0]?.most, planned.decisions.label, checkChoreography({ drawn: drawnFrames, ...planned.checkInput }).findings, moment.view.z, moment.pieces[0]?.travelling, moment.labels[0]?.struck, moment.change[0]?.phase,
+  planned.plannedRests[0]?.reads, planned.decisions.label, planned.decisions.taken[0]?.tried, planSchedule(planIntent, planKit).showings[0]?.whole, moment.spots[0]?.alpha, checkChoreography({ drawn: drawnFrames, ...planned.checkInput }).findings, moment.view.z, moment.pieces[0]?.travelling, moment.labels[0]?.struck, moment.change[0]?.phase,
   planFindings[0]?.planner, planSchedule(planIntent, planKit).movers, planRests(planIntent, planKit).stands, planCallouts(planIntent, planKit).callouts, planRoutes(planIntent, planKit).routes, planFrame(planIntent, planKit).pushes,
   PLANNERS.route['one-bend'] === planRoutes, SPRING_ROLES.hero.zeta + CHOREOGRAPHY.travelTop.value, readFeel44({ zeta: 0.5, hz: 3 }).k, choreographyFlow()];
 runChoreographyFlow(planIntent, planKit, { recorders: [] }).then(({ plan, snapshot }) => plan.findings.length + Object.keys(snapshot.sharedState).length);

@@ -9,6 +9,9 @@
  *   timesCrossed(a, bIndex, tick?)    how many times way `a` crosses the way indexed in `bIndex`: stretches that pass
  *                                     through each other, strictly — a shared end or a touch is no crossing
  *   lengthInside(points, box, index?, tick?)   how far a way runs strictly inside a box (src/plane/slab.js)
+ *   shapeOf(points)                   {bends, weave, detour, fold, length, straight}: a way's shape, as route-shape measures it
+ *   SHAPE_FAULTS                      the one rule each of those is judged by: {bends, weave, detour, fold} → (value) → over?
+ *                                     — route-shape's findings and the route planner both ask it (0.44.0, one law)
  *
  * **Bends are counted by turning, not by corner points** — one rule, so a corner drawn round, a corner drawn square and a
  * straight line drawn by hand each read as what they are:
@@ -117,3 +120,18 @@ export function lengthInside(points, [x0, y0, x1, y1], index = undefined, tick =
   }
   return inside;
 }
+
+const EPS = 1e-9;
+/** A way's shape, as route-shape measures it: bends and weave by turning, the detour, the fold against its heading. */
+export function shapeOf(points) {
+  const length = wayLength(points), straight = Math.hypot(points.at(-1)[0] - points[0][0], points.at(-1)[1] - points[0][1]), { bends, weave } = turningOf(points);
+  return { bends, weave, detour: straight > 0 ? length / straight : Infinity, fold: backtrack(points), length, straight };
+}
+
+/** Whether a measure of a way's shape is a fault: the one rule route-shape's findings and the route planner both read. */
+export const SHAPE_FAULTS = Object.freeze({
+  bends: (v) => v > CHOREOGRAPHY.bends.value,
+  weave: (v) => v >= CHOREOGRAPHY.weaveMost.value - EPS,
+  detour: (v) => v > CHOREOGRAPHY.detour.value + EPS,
+  fold: (v) => v > CHOREOGRAPHY.foldMost.value + EPS,
+});

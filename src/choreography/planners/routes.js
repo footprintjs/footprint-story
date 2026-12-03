@@ -17,7 +17,8 @@ import { CHOREOGRAPHY } from '../numbers.js';
 import { boxIndex } from '../index.js';
 import { workBound } from '../work.js';
 import { finding } from './findings.js';
-import { rounded, segmentBox, segmentsCross, lengthOf, dist, angleBetween, grid } from './geometry.js';
+import { rounded, segmentBox, segmentsCross, dist, angleBetween, grid } from './geometry.js';
+import { shapeOf, SHAPE_FAULTS, lengthInside } from '../ways.js';
 import { quoted, span } from '../words.js';
 
 const FACE = Object.freeze({ up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] });
@@ -42,38 +43,45 @@ export function routesOf({ intent, kit, count = undefined }) {
       routes.push({ id: r.id, from: `${r.from.stop}.${r.from.port}`, to: `${r.to.stop}.${r.to.port}`, points: [r4(P), r4(Q)], width, bends: 0, detour: 1, clear: false, family: 'not routed', why: 'not routed: the planner reached its work bound first' });
       continue;
     }
-    const candidates = [{ family: 'straight', points: [P, Q] }];
-    for (let k = 0; k <= C.bendSteps.value; k += 1) { const d = C.portStub.value + k * C.bendStep.value; candidates.push({ family: `an elbow ${d} px out of "${r.from.stop}.${r.from.port}"`, kind: 'from', corner: [P[0] + f[0] * d, P[1] + f[1] * d] }); }
-    for (let k = 0; k <= C.bendSteps.value; k += 1) { const d = C.portStub.value + k * C.bendStep.value; candidates.push({ family: `an elbow ${d} px before "${r.to.stop}.${r.to.port}"`, kind: 'to', corner: [Q[0] + g[0] * d, Q[1] + g[1] * d] }); }
+    const fromName = `${r.from.stop}.${r.from.port}`, toName = `${r.to.stop}.${r.to.port}`;
+    const candidates = [{ family: 'straight', kind: 'straight', points: [P, Q] }];
+    for (let k = 0; k <= C.bendSteps.value; k += 1) { const d = C.portStub.value + k * C.bendStep.value; candidates.push({ family: `an elbow ${d} px out of "${fromName}"`, kind: 'from', corner: [P[0] + f[0] * d, P[1] + f[1] * d] }); }
+    for (let k = 0; k <= C.bendSteps.value; k += 1) { const d = C.portStub.value + k * C.bendStep.value; candidates.push({ family: `an elbow ${d} px before "${toName}"`, kind: 'to', corner: [Q[0] + g[0] * d, Q[1] + g[1] * d] }); }
     candidates.push({ family: 'a square corner', kind: 'square', corner: [Q[0], P[1]] }, { family: 'a square corner', kind: 'square', corner: [P[0], Q[1]] });
-    const judged = [];
+    const judged = [], flat = { from: 0, to: 0, square: 0 };
     for (const c of candidates) {
-      if (work.spent()) break;   // past the bound mid-route: what was judged is all it has (the note says so)
+      if (work.spent()) break;   // past the bound mid-route: what was judged is all it has (the warning says so)
       let points = c.points, radius = null, stretches = 0;
       if (c.corner) {
         const round = rounded(P, c.corner, Q, C.bendRadius.value, C.bendArc.value);
-        if (!round) continue;   // it does not turn: the straight way
+        if (!round) { flat[c.kind] += 1; continue; }   // it does not turn: it is the straight way
         ({ points, radius, stretches } = round);
       }
-      const fails = [], len = lengthOf(points), detour = straight > 0 ? len / straight : Infinity;
+      points = points.map(r4);   // judged as it will be stored and drawn
+      // its shape by route-shape's own measures and rules (ways.js · shapeOf, SHAPE_FAULTS): one law for planner and critic
+      const shape = shapeOf(points), fails = [];
+      if (SHAPE_FAULTS.bends(shape.bends)) fails.push(`bends ${shape.bends} times`);
+      if (SHAPE_FAULTS.weave(shape.weave)) fails.push(`weaves ${Math.round(shape.weave)}°`);
+      if (SHAPE_FAULTS.fold(shape.fold)) fails.push(`runs back on itself for ${Math.round(shape.fold)} px`);
+      if (SHAPE_FAULTS.detour(shape.detour)) fails.push(`detours ${span(shape.detour)}`);
+      // the planner's own, stricter: each end leaves or meets its port along its facing; clear of a device by routeClear
       const out = [points[1][0] - P[0], points[1][1] - P[1]], into = [Q[0] - points.at(-2)[0], Q[1] - points.at(-2)[1]];
       if (angleBetween(out, f) > C.portAngle.value + 1e-9 || angleBetween(into, [-g[0], -g[1]]) > C.portAngle.value + 1e-9) fails.push('meets a port at a slant');
-      if (detour > C.detour.value + 1e-9) fails.push(`detours ${span(detour)}`);
-      let under = null, crossed = null;
-      for (let i = 1; i < points.length && !under; i += 1) {
+      let near = null, crossed = null;
+      for (let i = 1; i < points.length && !near; i += 1) {
         const a = points[i - 1], b = points[i];
         for (const t of obstacles.meeting([Math.min(a[0], b[0]) - clearance, Math.min(a[1], b[1]) - clearance, Math.max(a[0], b[0]) + clearance, Math.max(a[1], b[1]) + clearance])) {
           work.tick();
           if (t.id === r.from.stop || t.id === r.to.stop) continue;
-          if (segmentBox(a, b, t.box) < clearance - 1e-9) { under = t; break; }
+          if (segmentBox(a, b, t.box) < clearance - 1e-9) { near = t; break; }
         }
       }
-      if (under) fails.push(`passes ${under.role} ${quoted(under.id)}`);
-      for (let i = 1; i < points.length && !crossed; i += 1) for (const s of laid.near(points[i - 1], points[i])) { work.tick(); if (segmentsCross(points[i - 1], points[i], s.a, s.b)) { crossed = s.item; break; } }
+      if (near) fails.push(lengthInside(points, near.box) > 1e-9 ? `passes under ${near.role} ${quoted(near.id)}` : `comes within ${C.routeClear.value} px of ${near.role} ${quoted(near.id)}`);
+      for (let i = 1; i < points.length && !crossed; i += 1) for (const e of laid.near(points[i - 1], points[i])) { work.tick(); if (segmentsCross(points[i - 1], points[i], e.a, e.b)) { crossed = e.item; break; } }
       if (crossed) fails.push(`crosses route ${quoted(crossed)}`);
-      judged.push({ ...c, points, radius, stretches, detour, fails });
+      judged.push({ ...c, points, radius, stretches, detour: shape.detour, fails, crossed });
     }
-    if (!judged.length) judged.push({ family: 'straight', points: [P, Q], radius: null, stretches: 0, detour: 1, fails: ['not judged: the work bound was reached'] });
+    if (!judged.length) judged.push({ family: 'straight', kind: 'straight', points: [P, Q].map(r4), radius: null, stretches: 0, detour: 1, fails: ['not judged: the work bound was reached'], crossed: null });
     if (work.spent()) halted ??= { n: n + 1 };
     const passing = judged.filter((c) => !c.fails.length);
     const pick = passing.length ? passing.reduce((a, b) => (b.detour < a.detour - 1e-9 ? b : a)) : judged.reduce((a, b) => (b.fails.length < a.fails.length || (b.fails.length === a.fails.length && b.detour < a.detour - 1e-9) ? b : a));
@@ -81,14 +89,27 @@ export function routesOf({ intent, kit, count = undefined }) {
     const said = [...new Set(before.flatMap((c) => c.fails))].slice(0, 3).join('; ');
     const shape = pick.corner ? `one bend, ${pick.family}, rounded (radius ${Math.round(pick.radius)}, ${pick.stretches} stretches)` : 'straight';
     const why = passing.length ? `${shape}: detour ${span(pick.detour)} (at most ${C.detour.value})${said ? `; nearer ways fail: ${said}` : ''}` : `no way with one bend passes: kept ${shape}, which ${pick.fails.join(' and ')}`;
-    if (!passing.length) {
-      const families = [...new Set(judged.map((c) => c.family.replace(/ \d+ px /, ' … ')))];
-      findings.push(finding('route', r.id, 'warn', `route ${quoted(r.id)}: no way with one bend passes (${families.length} kinds tried: ${[...new Set(judged.flatMap((c) => c.fails))].slice(0, 4).join('; ')})`, `move a port of ${quoted(r.from.stop)} or ${quoted(r.to.stop)}, or what is in the way`));
-    }
-    const points = pick.points.map(r4);
-    for (let i = 1; i < points.length; i += 1) laid.add(points[i - 1], points[i], r.id);
-    routes.push({ id: r.id, from: `${r.from.stop}.${r.from.port}`, to: `${r.to.stop}.${r.to.port}`, points, width, bends: pick.corner ? 1 : 0, detour: Number(pick.detour.toFixed(4)), clear: passing.length > 0, family: pick.corner ? pick.family : 'straight', why });
+    if (!passing.length) findings.push(finding('route', r.id, 'warn', `route ${quoted(r.id)}: no way with one bend passes — ${triedInWords(judged, flat, fromName, toName)}`, `move a port of ${quoted(r.from.stop)} or ${quoted(r.to.stop)}, or what is in the way`));
+    for (let i = 1; i < pick.points.length; i += 1) laid.add(pick.points[i - 1], pick.points[i], r.id);
+    routes.push({ id: r.id, from: fromName, to: toName, points: pick.points, width, bends: pick.corner ? 1 : 0, detour: Number(pick.detour.toFixed(4)), clear: passing.length > 0, family: pick.corner ? pick.family : 'straight', why, crosses: pick.crossed });
   }
-  if (halted) findings.push(finding('route', null, 'note', `route stopped after ${work.used} comparisons (the most a planner makes, CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${halted.n} of ${intent.routes.length} routes routed; the rest drawn straight — not passed`, 'route fewer routes at once'));
+  // a crossing makes both routes of the pair unclear, the earlier one too (its flag was set before the later was laid)
+  for (const r of routes) if (r.crosses) { const other = routes.find((x) => x.id === r.crosses); if (other?.clear) { other.clear = false; other.why += `; crossed by route ${quoted(r.id)}, laid after it`; } }
+  for (const r of routes) delete r.crosses;
+  if (halted) findings.push(finding('route', null, 'warn', `route stopped after ${work.used} comparisons (the most a planner makes, CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${halted.n} of ${intent.routes.length} routes routed; the rest drawn straight — not passed`, 'route fewer routes at once'));
   return { routes, findings };
+}
+
+/** What each kind of way tried was, and why it failed, in words (one clause a kind). */
+function triedInWords(judged, flat, fromName, toName) {
+  const reasons = (kind) => [...new Set(judged.filter((c) => c.kind === kind).flatMap((c) => c.fails))];
+  const clause = (kind, label) => {
+    const tried = judged.filter((c) => c.kind === kind).length, onLine = flat[kind] ?? 0;
+    if (!tried && !onLine) return null;
+    const parts = [];
+    if (tried) parts.push(`${tried === 1 ? '' : `${tried} of them `}${reasons(kind).slice(0, 3).join(', ')}`);
+    if (onLine) parts.push(`${onLine === tried + onLine && onLine > 1 ? 'all' : onLine} lie on the straight line, so they bend nowhere`);
+    return `${label}: ${parts.join('; ')}`;
+  };
+  return [clause('straight', 'the straight way'), clause('from', `the ${judged.filter((c) => c.kind === 'from').length + flat.from} elbows out of "${fromName}"`), clause('to', `the ${judged.filter((c) => c.kind === 'to').length + flat.to} elbows before "${toName}"`), clause('square', 'the two square corners')].filter(Boolean).join('; ');
 }

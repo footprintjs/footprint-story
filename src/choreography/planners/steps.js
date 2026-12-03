@@ -56,16 +56,16 @@ export const PLAN_STEPS = Object.freeze([
     ({ intent, kit }) => ({ schedule: scheduleOf(intent, kit) })),
   step('place', 'where each resting piece stands, and where each label\'s plate and pointer and each key word go — inside the room home gives the stops', ['intent', 'kit', 'schedule', 'routes', 'fixes'], ['stands', 'callouts', 'placeFindings'],
     ({ intent, kit, schedule, routes, fixes }) => {
-      const { room } = homeOf(intent, kit), rest = standsOf({ intent, kit, schedule, room, avoid: fixes.avoid });
+      const { room, home } = homeOf(intent, kit), rest = standsOf({ intent, kit, schedule, room, avoid: fixes.avoid });
       const ways = waysOf({ intent, kit, schedule, stands: rest.stands, routes: routes ?? straightRoutes(intent, kit) });
-      const call = calloutsOf({ intent, kit, schedule, stands: rest.stands, corridors: corridorsOf(ways, sizesOf(intent)), room, after: new Map(fixes.after) });
+      const call = calloutsOf({ intent, kit, schedule, stands: rest.stands, corridors: corridorsOf(ways, sizesOf(intent)), room, after: new Map(fixes.after), zoom: home.z });
       return { stands: rest.stands, callouts: call.callouts, placeFindings: [...rest.findings, ...call.findings] };
     }),
   step('route', 'each route\'s way, port to port, at most one rounded bend; each piece\'s way along them', ['intent', 'kit', 'schedule', 'stands'], ['routes', 'ways', 'routeFindings'],
     ({ intent, kit, schedule, stands }) => { const r = routesOf({ intent, kit }); return { routes: r.routes, ways: waysOf({ intent, kit, schedule, stands, routes: r.routes }), routeFindings: r.findings }; }),
-  step('frame', 'the home view, each close\'s view, the pushes in and back, what the views do to the labels — and the still stretches the plan leaves, the camera\'s moves counted', ['intent', 'kit', 'schedule', 'stands', 'callouts'], ['framings', 'pushes', 'moments', 'frameFindings', 'plannedRests', 'stillFindings', 'activity'],
-    ({ intent, kit, schedule, stands, callouts }) => {
-      const f = frameOf({ intent, kit, schedule, stands, callouts }), still = stillsOf({ schedule, pushes: f.pushes, framings: f.framings, safe: kit.safe, ends: intent.ends });
+  step('frame', 'the home view, each close\'s view, the pushes in and back, what the views do to the labels — and the still stretches the plan leaves, the camera\'s moves counted', ['intent', 'kit', 'schedule', 'stands', 'callouts', 'routes'], ['framings', 'pushes', 'moments', 'frameFindings', 'plannedRests', 'stillFindings', 'activity'],
+    ({ intent, kit, schedule, stands, callouts, routes }) => {
+      const f = frameOf({ intent, kit, schedule, stands, callouts }), still = stillsOf({ schedule, pushes: f.pushes, framings: f.framings, safe: kit.safe, ends: intent.ends, kit, routes });
       return { framings: f.framings, pushes: f.pushes, moments: f.moments, frameFindings: f.findings, plannedRests: still.plannedRests, stillFindings: still.findings, activity: still.activity };
     }),
   step('emphasise', 'springs by role, hero size, key word holds, the change beat, spots, each route\'s stroke', ['intent', 'kit', 'schedule', 'routes', 'framings'], ['emphasis', 'routes'],
@@ -78,6 +78,12 @@ export const PLAN_STEPS = Object.freeze([
     (s) => {
       const findings = listFindings([...s.schedule.findings, ...s.stillFindings, ...s.placeFindings, ...s.routeFindings, ...s.frameFindings, ...s.checkFindings.map(({ at, fixable, stand, ...f }) => f)], s.intent.accept);
       const { safe, ...plan } = planOf(s);
+      // `clear` is set from the final check: a plate or a route the check (or a crossing laid later) found at fault is not
+      // clear, whatever its planner thought when it placed it (0.44.0 review: the flags went stale)
+      const faulted = new Set(s.checkFindings.filter((f) => f.level === 'warn' && f.who !== null).map((f) => `${f.critic}|${f.who}`));
+      plan.callouts = plan.callouts.map((c) => (c.clear && (faulted.has(`labels-clear|${c.id}`) || faulted.has(`way|${c.id}`)) ? { ...c, clear: false, why: `${c.why}; the plan's check found it at fault` } : c));
+      plan.routes = plan.routes.map((r) => (r.clear && faulted.has(`route-shape|${r.id}`) ? { ...r, clear: false, why: `${r.why}; the plan's check found it at fault` } : r));
+      plan.stands = plan.stands.map((st) => (st.clear && (faulted.has(`rest-beside|${st.piece}`) || faulted.has(`way|${st.piece}`)) ? { ...st, clear: false } : st));
       return { plan: { ...plan, safe, findings, decisions: s.decisions } };
     }),
 ]);

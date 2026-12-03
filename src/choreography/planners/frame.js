@@ -32,7 +32,7 @@ const during = (a0, a1, b0, b1) => a0 < (b1 ?? Infinity) - 1e-9 && b0 < (a1 ?? I
 
 export function homeOf(intent, kit) {
   const stops = kit.things.filter((t) => t.role === 'stop').map((t) => t.box);
-  const home = fitView(stops, kit.safe, CHOREOGRAPHY.homeMost.value);
+  const home = fitView(stops, kit.safe, CHOREOGRAPHY.homeMost.value, CHOREOGRAPHY.homeInset.value);   // inset: a float's round trip through a push view never tips a stop over
   return { home, room: roomOf(home, kit.safe), stops };
 }
 
@@ -46,7 +46,8 @@ export function pushSeconds(a, b, safe) {
   return Math.max(CAMERA_PACE.leastSeconds, ceil2(Math.max(need.slide, need.zoom)));
 }
 
-export function frameOf({ intent, kit, schedule, stands, callouts }) {
+export function frameOf({ intent, kit, schedule, stands, callouts: all }) {
+  const callouts = all.filter((c) => c.placed !== false);
   const { home } = homeOf(intent, kit), findings = [], safe = kit.safe, scale = CHOREOGRAPHY.at1080.value;
   const things = new Map(kit.things.map((t) => [t.id, t]));
   // the hero floor

@@ -6,10 +6,10 @@
  *     movers     [{id, why?}]                    marks judged as movers whatever their role (heroes and pieces always are)
  *     reactions  [{of, mark, because}]           `mark` may change while `of` travels; the record keeps `because`
  *     groups     '(a b) (c d)'                   pieces named in one breath move as one (motion/turns.js · readTurns' form)
- *     plannedRests [{at, why, most?}]            still stretches the plan means (R9): one holding `at` is planned, and lasts
- *                                                at most its own `most` (0.44.0: a reading hold's reading time; up to
- *                                                CHOREOGRAPHY.plannedRestMost), else 1.0 s — named apart from round 4's
- *                                                `stands` (where a resting piece stands)
+ *     plannedRests [{at, why, reads?}]           still stretches the plan means (R9): one holding `at` is planned, and lasts
+ *                                                at most 1.0 s — or, when it `reads` a text (0.44.0), what the reading law
+ *                                                gives that text (reading.js · readingHoldMost); named apart from round
+ *                                                4's `stands` (where a resting piece stands)
  *     routes     [{id, from, to, points, width}] each route's way in world px, its ports' names, its stroke's world width
  *     keywords   [{id, text?, rides?}]           a key word's words (for the reading law) and the mark it rides with
  *     moments    [{at, until, why}]              the named moments the camera may leave home in (an overview)
@@ -33,7 +33,10 @@ export const FILMS = Object.freeze(['overview', 'drill-down']);
 const MOST = 1024, MOST_POINTS = 256, MOST_FRAMINGS = 64;
 
 const seconds = (v, what) => readNumber(v, what, { lo: 0 });
-const list = (v, what, each) => Object.freeze(readList(v, what, MOST).map((x, i) => Object.freeze(each(x, `${what}[${i}]`))));
+const listOf = (v, what, most, each) => Object.freeze(readList(v, what, most).map((x, i) => Object.freeze(each(x, `${what}[${i}]`))));
+const list = (v, what, each) => listOf(v, what, MOST, each);
+/** The most planned rests a plan lists, and the most named moments: what round 4's planners can leave (0.44.0). Ours. */
+const MOST_RESTS = 16384, MOST_MOMENTS = 1024;
 /** A record with some keys optional: the stored values of `keys`, `need` among them required (undefined when left out). */
 function entry(v, keys, need, what) {
   const r = readRecord(v, keys, what);
@@ -53,9 +56,9 @@ const READERS = {
     for (const g of groups) for (const name of g) { if (seen.has(name)) refuse(`${w}: "${name}" is in two groups — a piece moves with one group`); seen.add(name); }
     return Object.freeze(groups.map((g) => Object.freeze([...g])));
   },
-  plannedRests: (v, w) => list(v, w, (x, at) => {
-    const r = entry(x, ['at', 'why', 'most'], ['at', 'why'], at), most = CHOREOGRAPHY.plannedRestMost.value;
-    return { at: seconds(r.at, `${at}.at`), why: readWords(r.why, `${at}.why`), ...(r.most !== undefined ? { most: readNumber(r.most, `${at}.most`, { lo: 0, above: true, hi: most }) } : {}) };
+  plannedRests: (v, w) => listOf(v, w, MOST_RESTS, (x, at) => {
+    const r = entry(x, ['at', 'why', 'reads'], ['at', 'why'], at);
+    return { at: seconds(r.at, `${at}.at`), why: readWords(r.why, `${at}.why`), ...(r.reads !== undefined ? { reads: readWords(r.reads, `${at}.reads`) } : {}) };
   }),
   routes: (v, w) => {
     const routes = list(v, w, (x, at) => {
@@ -73,7 +76,7 @@ const READERS = {
     const r = entry(x, ['id', 'text', 'rides'], ['id'], at);
     return { id: readName(r.id, `${at}.id`), ...(r.text !== undefined ? { text: readWords(r.text, `${at}.text`) } : {}), ...(r.rides !== undefined ? { rides: readName(r.rides, `${at}.rides`) } : {}) };
   }),
-  moments: (v, w) => list(v, w, (x, at) => {
+  moments: (v, w) => listOf(v, w, MOST_MOMENTS, (x, at) => {
     const r = entry(x, ['at', 'until', 'why'], ['at', 'until', 'why'], at), from = seconds(r.at, `${at}.at`), until = seconds(r.until, `${at}.until`);
     if (until < from) refuse(`${at}: until is at or after at (${from} s) — not ${until}`);
     return { at: from, until, why: readWords(r.why, `${at}.why`) };

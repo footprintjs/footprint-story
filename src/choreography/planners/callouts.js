@@ -44,9 +44,11 @@ export function pointerOf(plate, subject) {
   return [[r4(px), r4(py)], [r4(sx), r4(sy)]];
 }
 
-export function calloutsOf({ intent, kit, schedule, stands, corridors, room, after = new Map(), count = undefined }) {
+export function calloutsOf({ intent, kit, schedule, stands, corridors, room, after = new Map(), count = undefined, zoom = 1 }) {
   const things = new Map(kit.things.map((t) => [t.id, t])), labels = new Map(intent.labels.map((l) => [l.id, l])), keywords = new Map(intent.keywords.map((k) => [k.id, k]));
-  const pieces = new Set(intent.pieces.map((p) => p.id)), margin = CHOREOGRAPHY.plateMargin.value, findings = [], callouts = [];
+  // the plate's margin is the critic's: plateMargin FRAME px, so in the world it is that over the least zoom a label is
+  // shown under (home's; a close only makes it larger on the frame) — 0.44.0 review: 6 world px at zoom 0.86 was 5.2 on screen
+  const pieces = new Set(intent.pieces.map((p) => p.id)), margin = CHOREOGRAPHY.plateMargin.value / zoom, findings = [], callouts = [];
   const fixed = boxIndex(kit.things.map((t) => ({ box: t.box, what: `${t.role} ${quoted(t.id)}` })), (x) => x.box, count), work = workBound(count);
   let stopped = null;
   const standAt = (piece, t) => stands.find((s) => s.piece === piece && s.from <= t + 1e-9 && (s.until === null || t < s.until - 1e-9));
@@ -61,7 +63,7 @@ export function calloutsOf({ intent, kit, schedule, stands, corridors, room, aft
     // together end the planner with a note, never an hour of comparisons
     const at = (list, test) => list.filter((x) => { work.tick(); return test(x); });
     const blockers = [
-      ...at(callouts, (c) => during(span, { from: c.enters, to: c.gone })).map((c) => ({ box: c.plate, what: `label ${quoted(c.id)}` })),
+      ...at(callouts, (c) => c.placed && during(span, { from: c.enters, to: c.gone })).map((c) => ({ box: c.plate, what: `label ${quoted(c.id)}` })),
       ...at(stands, (st) => during(span, { from: st.from, to: st.until })).map((st) => ({ box: st.box, what: `${quoted(st.piece)} standing at ${quoted(st.stop)}` })),
       ...at(corridors, (c) => during(span, c)).map((c) => ({ box: c.box, what: c.what }))];
     const order = keyword ? KEYWORD_ORDER : LABEL_ORDER, places = [];
@@ -88,12 +90,20 @@ export function calloutsOf({ intent, kit, schedule, stands, corridors, room, aft
     }
     const box = chosen.box.map(r4), plate = chosen.plate.map(r4);
     callouts.push({ id: s.id, of, role: keyword ? 'keyword' : 'label', text: s.text, box, plate, pointer: keyword ? null : pointerOf(plate, subject), side: places[index].side, step: places[index].step, place: index,
-      enters: s.enters, whole: s.whole, leaves: s.leaves, gone: s.gone, struck: s.struck ?? null, owner: stand ? of : null, anchor: stand ? stand.box : null, clear: chosen.inRoom && !chosen.hits.length, why });
+      enters: s.enters, whole: s.whole, leaves: s.leaves, gone: s.gone, struck: s.struck ?? null, owner: stand ? of : null, anchor: stand ? stand.box : null, placed: true, clear: chosen.inRoom && !chosen.hits.length, why });
     if (stand) {
       const rides = schedule.movers.filter((m) => m.pieces.includes(of) && during(span, { from: m.leaves, to: m.still }));
       if (rides.length) findings.push(finding('callout', s.id, 'note', `${quoted(s.id)} is shown while ${quoted(of)} travels (${rides[0].leaves.toFixed(2)} s): it is placed at its stand at ${quoted(stand.stop)} and rides along; along the way only the drawn check judges it`, 'hide it before the piece goes, if it must be judged here'));
     }
   }
-  if (stopped) findings.push(finding('callout', null, 'note', `callout stopped after ${work.used} comparisons (the most a planner makes, CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${stopped.n} of ${shows.length} labels placed; the labels entering from ${stopped.at.toFixed(2)} s on not placed — not passed`, 'plan fewer labels at once'));
+  if (stopped) {
+    // every label asked for is in the plan: the ones not placed say so (placed: false), and the stop is a warning
+    for (const s of shows.slice(stopped.n)) {
+      const keyword = s.kind === 'keyword', def = keyword ? keywords.get(s.id) : labels.get(s.id);
+      callouts.push({ id: s.id, of: keyword ? def.on : def.of, role: keyword ? 'keyword' : 'label', text: s.text, box: null, plate: null, pointer: null, side: null, step: null, place: null,
+        enters: s.enters, whole: s.whole, leaves: s.leaves, gone: s.gone, struck: s.struck ?? null, owner: null, anchor: null, placed: false, clear: false, why: 'not placed: the planner reached its work bound first' });
+    }
+    findings.push(finding('callout', null, 'warn', `callout stopped after ${work.used} comparisons (the most a planner makes, CHOREOGRAPHY.mostPairs: ${CHOREOGRAPHY.mostPairs.value}): ${stopped.n} of ${shows.length} labels placed; the labels entering from ${stopped.at.toFixed(2)} s on not placed — not passed`, 'plan fewer labels at once'));
+  }
   return { callouts, findings };
 }

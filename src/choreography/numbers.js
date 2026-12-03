@@ -65,7 +65,10 @@ export const CHOREOGRAPHY = Object.freeze({
   mostMarks: n(4096, 'marks', 'ours: a bound', 'the most marks one frame holds'),
   mostAllMarks: n(4000000, 'marks', 'ours: a bound on the work a check does', 'the most marks a drawn record holds in all'),
   // round 4 — the planners (design §9). A planned rest's own limit, the sample slack and every planner number.
-  plannedRestMost: n(10, 's', 'ours: a ceiling on a planned rest\'s own `most` — the reading time of a 33-word plate; a longer still screen is a hold, not a rest', 'a planned rest may say it lasts at most this long, and no longer'),
+  openingStill: n(0.5, 's', `${TRIAL}: the trial's freeze detector read still stretches of half a second or more — what "no still stretch in the opening" was measured by`, 'in the opening, a still stretch this long or longer is one (0.44.0; was the settle gap, 0.15 s)'),
+  sampleMargin: n(2 / 15, 's', 'ours: two sample intervals at 15 a second, the coarsest rate the plan promises — motion too small to see at a stretch\'s ends lengthens what a record reads by up to that', 'the planners keep each still stretch this far under its limit'),
+  homeInset: n(0.5, 'frame px', 'ours: a stop exactly on the safe edge tips over it by a float\'s width after a round trip through a push view; half a pixel no one sees', 'the home framing holds every stop this far inside the safe area'),
+  springSettleMost: n(2, 's', 'ours: a role spring that takes longer than this to settle never reads as landing', 'a role\'s spring settles within this, or the planner refuses it'),
   standGap: n(6, 'world px', TRIAL, 'a resting piece stands this far clear of its stop'),
   travelLeast: n(0.6, 's', 'ours: the shortest ride that still reads as travel, not a jump', 'the least time a go takes'),
   travelSpeed: n(800, 'world px a second', 'ours: half a 1600 px frame in a second at zoom 1', 'a go takes at least the stops\' centre-to-centre distance over this'),

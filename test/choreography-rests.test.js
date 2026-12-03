@@ -25,7 +25,7 @@ test('case 33 · rests: a still of 0.6 s at 2.0 s, inside the first 6 s — warn
   const r = rests({ drawn: moving(0, 5, [[2, 2.6]]) });
   assert.equal(r.findings.length, 1);
   assert.ok(r.findings[0].message.startsWith('still 0.6 s in the opening'), r.findings[0].message);
-  assert.equal(said(r.findings[0]), 'still 0.6 s in the opening (at 2.0 s; the first 6 s keep moving) · fix: start the next change sooner, or move the rest past 6 s');
+  assert.equal(said(r.findings[0]), 'still 0.6 s in the opening (at 2.0 s; the first 6 s hold no still stretch of 0.5 s or more) · fix: start the next change sooner, or move the rest past 6 s');
 });
 
 test('control · rests finds its fault rebuilt as plain data: a planned rest held past its limit; a camera that pans over a still scene is motion; a pause shorter than the settle in the opening is not a rest', () => {

@@ -1,44 +1,28 @@
 /**
  * Chains of routes: how a go reaches its stop (design §9, rulings on review).
  *
- *   routeGraph(routes, centres)   → a graph of the stops: each route an edge both ways, unless it says `oneWay`
- *   chainBetween(graph, from, to) → [{route, reverse}, …] (the routes in order, each ridden forward or back), [] when
- *                                   from is to, or null when no chain joins them
+ *   routeGraph(routes, centres, tick?) → a graph of the stops: each route an edge both ways, unless it says `oneWay`
+ *   chainBetween(graph, from, to)      → [{route, reverse}, …] (the routes in order, each ridden forward or back), [] when
+ *                                        from is to, or null when no chain joins them
+ *   graph.kept()                       how many tree entries the graph holds now (a test's measure of its memory)
  *
  * The chain taken: the fewest routes; on a tie, the shorter sum of stop-to-stop centre distances; then the chain whose
- * routes come first in the intent (compared route by route). WHY this order: a trip that changes route least reads as one
+ * routes come first in the intent, compared route by route. WHY this order: a trip that changes route least reads as one
  * trip; distance next, because a go's least time is read from it; the intent's order last, so the same intent always
- * takes the same chain (rule 6). Found by Dijkstra over (routes, distance, order), each source's tree remembered, so a
- * film of thousands of goes searches each stop once.
+ * takes the same chain (rule 6).
+ *
+ * WHY layers and one parent a stop (0.44.0, fixed in review: a tree that kept every stop's whole path ran out of memory at
+ * 800 stops in a chain): the fewest routes is a breadth-first layer, so each stop is settled in its layer from the stops of
+ * the layer before. Each keeps one parent edge, its distance and a rank: its place among its layer by the order of its
+ * chain (parent's rank, then the edge's place in the intent) — which IS the chains' order route by route, because two
+ * chains of one length compare first on all but their last route (the parents' chains) and then on the last. So a tree is
+ * three numbers a stop, built in time linear in the routes (plus one sort a layer), a path walked back on demand, and at
+ * most MOST_TREES trees are kept (the least recently used goes first).
  */
+const MOST_TREES = 16;
 
-/** A binary heap of [key, value] pairs, the least key first (`less` compares keys). */
-function heap(less) {
-  const a = [];
-  const up = (i) => { while (i > 0) { const p = (i - 1) >> 1; if (!less(a[i][0], a[p][0])) break; [a[i], a[p]] = [a[p], a[i]]; i = p; } };
-  const down = (i) => {
-    for (;;) {
-      const l = 2 * i + 1, r = l + 1;
-      let m = i;
-      if (l < a.length && less(a[l][0], a[m][0])) m = l;
-      if (r < a.length && less(a[r][0], a[m][0])) m = r;
-      if (m === i) return;
-      [a[i], a[m]] = [a[m], a[i]]; i = m;
-    }
-  };
-  return { push(k, v) { a.push([k, v]); up(a.length - 1); }, pop() { const top = a[0], last = a.pop(); if (a.length) { a[0] = last; down(0); } return top; }, get size() { return a.length; } };
-}
-
-/** Whether cost a comes before cost b: fewer routes, then less distance, then the earlier routes, route by route. */
-function before(a, b) {
-  if (a.legs !== b.legs) return a.legs < b.legs;
-  if (Math.abs(a.dist - b.dist) > 1e-9) return a.dist < b.dist;
-  for (let i = 0; i < Math.min(a.seq.length, b.seq.length); i += 1) if (a.seq[i] !== b.seq[i]) return a.seq[i] < b.seq[i];
-  return a.seq.length < b.seq.length;
-}
-
-/** routes: [{id, from: {stop}, to: {stop}, oneWay}] in intent order; centres: Map(stop → [x, y]). */
-export function routeGraph(routes, centres) {
+/** routes: [{id, from: {stop}, to: {stop}, oneWay}] in intent order; centres: Map(stop → [x, y]); tick: a test's step counter. */
+export function routeGraph(routes, centres, tick = undefined) {
   const out = new Map();
   const add = (a, b, edge) => (out.get(a) ?? out.set(a, []).get(a)).push({ to: b, ...edge });
   routes.forEach((r, index) => {
@@ -46,30 +30,43 @@ export function routeGraph(routes, centres) {
     add(r.from.stop, r.to.stop, { route: r.id, reverse: false, index, dist });
     if (!r.oneWay) add(r.to.stop, r.from.stop, { route: r.id, reverse: true, index, dist });
   });
-  return { out, trees: new Map() };
+  const trees = new Map();
+  return { out, trees, tick, kept: () => [...trees.values()].reduce((n, t) => n + t.size, 0) };
 }
 
-/** Each stop's best chain from `source` (see the module's header), remembered on the graph. */
+/** The tree from `source`: Map(stop → {parent, edge, dist, rank}) (see the module's header). */
 function treeOf(graph, source) {
-  if (graph.trees.has(source)) return graph.trees.get(source);
-  const best = new Map([[source, { legs: 0, dist: 0, seq: [], path: [] }]]), q = heap(before), done = new Set();
-  q.push(best.get(source), source);
-  while (q.size) {
-    const [cost, at] = q.pop();
-    if (done.has(at) || cost !== best.get(at)) continue;
-    done.add(at);
-    for (const e of graph.out.get(at) ?? []) {
-      const next = { legs: cost.legs + 1, dist: cost.dist + e.dist, seq: [...cost.seq, e.index], path: [...cost.path, { route: e.route, reverse: e.reverse }] };
-      const was = best.get(e.to);
-      if (!done.has(e.to) && (!was || before(next, was))) { best.set(e.to, next); q.push(next, e.to); }
+  const cached = graph.trees.get(source);
+  if (cached) { graph.trees.delete(source); graph.trees.set(source, cached); return cached; }   // most recently used last
+  const tree = new Map([[source, { parent: null, edge: null, dist: 0, rank: 0 }]]);
+  let layer = [source];
+  while (layer.length) {
+    const next = new Map();
+    for (const at of layer) {
+      const here = tree.get(at);
+      for (const e of graph.out.get(at) ?? []) {
+        if (graph.tick) graph.tick();
+        if (tree.has(e.to)) continue;   // settled in an earlier layer: a chain of fewer routes
+        const cand = { parent: at, edge: e, dist: here.dist + e.dist, key: [here.rank, e.index] }, was = next.get(e.to);
+        const better = !was || cand.dist < was.dist - 1e-9 || (Math.abs(cand.dist - was.dist) <= 1e-9 && (cand.key[0] < was.key[0] || (cand.key[0] === was.key[0] && cand.key[1] < was.key[1])));
+        if (better) next.set(e.to, cand);
+      }
     }
+    // this layer's ranks: the order of its chains, route by route (the parents' order, then the last route's place)
+    const ordered = [...next.entries()].sort(([, a], [, b]) => a.key[0] - b.key[0] || a.key[1] - b.key[1]);
+    ordered.forEach(([stop, c], rank) => tree.set(stop, { parent: c.parent, edge: c.edge, dist: c.dist, rank }));
+    layer = ordered.map(([stop]) => stop);
   }
-  graph.trees.set(source, best);
-  return best;
+  graph.trees.set(source, tree);
+  if (graph.trees.size > MOST_TREES) graph.trees.delete(graph.trees.keys().next().value);
+  return tree;
 }
 
 export function chainBetween(graph, from, to) {
   if (from === to) return [];
-  const got = treeOf(graph, from).get(to);
-  return got ? got.path : null;
+  const tree = treeOf(graph, from);
+  if (!tree.has(to)) return null;
+  const path = [];
+  for (let at = to; at !== from; at = tree.get(at).parent) { const { edge } = tree.get(at); path.push({ route: edge.route, reverse: edge.reverse }); }
+  return path.reverse();
 }

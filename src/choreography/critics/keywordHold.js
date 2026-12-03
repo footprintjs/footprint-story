@@ -22,6 +22,7 @@ import { defineCritic, warn, note, seen } from './critic.js';
 import { indexOf } from '../marks.js';
 import { span, need as needText, after, quoted } from '../words.js';
 import { slackOf, past } from '../slack.js';
+import { readingNeed } from '../reading.js';
 
 export const keywordHold = defineCritic({
   name: 'keyword-hold',
@@ -44,7 +45,7 @@ export const keywordHold = defineCritic({
         const wide = Math.max(...run.map((m) => m.w)), tall = Math.max(...run.map((m) => m.h));
         const whole = run.map((m, i) => (m.alpha >= top - level && m.w >= wide - still && m.h >= tall - still ? k + i : -1)).filter((i) => i >= 0);
         const text = texts.get(id) ?? null, words = text === null ? null : text.trim().split(/\s+/).length;
-        const need = Math.max(CHOREOGRAPHY.readingLeast.value, words === null ? 0 : words * CHOREOGRAPHY.readingPerWord.value);
+        const need = text === null ? CHOREOGRAPHY.readingLeast.value : readingNeed(text);   // reading.js: the one reading law
         const from = frames[whole[0]].t, to = frames[whole.at(-1)].t;
         const cut = k === 0 && end === frames.length - 1 ? 'both' : k === 0 ? 'start' : end === frames.length - 1 ? 'end' : null;
         out.push({ who: id, value: to - from, basis: { text, words, need, from, to, cut, slack: slackOf(frames, whole[0], whole.at(-1)) } });

@@ -9,6 +9,8 @@ import { drawPlan } from './support/plan-drawer.mjs';
 
 const warns = (findings) => findings.filter((f) => f.level === 'warn');
 const said = (findings, who) => findings.filter((f) => f.who === who).map((f) => `${f.message} · fix: ${f.fix}`);
+/** Home's zoom for a row kit's plan (the plate margin is 6 frame px, so 6 ÷ zoom in the world). */
+const homeZoom = (c) => { const b = c.callouts[0].box, p = c.callouts[0].plate; return 6 / (b[1] - p[1]); };
 const close = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
 
 test('P1 the worked film: the plan the design shows, one note, one pass, no warning', () => {
@@ -26,17 +28,21 @@ test('P1 the worked film: the plan the design shows, one note, one pass, no warn
     ['hero', 'a', [246, 318, 386, 402], 'right', null], ['hero', 'b', [666, 296, 806, 380], 'right', { side: 'up', by: 22 }], ['hero', 'c', [1086, 398, 1226, 482], 'right', null],
     ['hero', 'd', [1234, 398, 1374, 482], 'left', null], ['reply', 'd', [1314, 420, 1374, 460], 'left', null], ['reply', 'c', [1086, 420, 1146, 460], 'right', null]]);
   assert.equal(plan.stands[1].why, 'right of "b", the side its route leaves by, 22 px up: device "crate" lies under that side\'s place');
-  assert.deepEqual(plan.callouts.map((c) => [c.id, c.side, c.step, c.plate]), [['name-a', 'below', 0, [139, 434, 221, 476]], ['name-b', 'below', 0, [563, 434, 637, 476]], ['name-c', 'below', 0, [984, 514, 1056, 556]],
-    ['name-d', 'below', 0, [1402, 514, 1478, 556]], ['tag-old', 'below', 0, [1102, 496, 1210, 534]], ['tag-new', 'below', 1, [1062, 520, 1250, 558]], ['berth', 'above', 0, [939, 302, 1101, 366]]]);
-  assert.deepEqual(plan.callouts[0].pointer, [[180, 434], [180, 420]]);
+  // each plate is its text box grown by the critic's margin: 6 FRAME px, so 6 ÷ home's zoom (1.1) in the world
+  assert.deepEqual(plan.callouts.map((c) => [c.id, c.side, c.step, c.plate]), [['name-a', 'below', 0, [139.5455, 434.5455, 220.4545, 475.4545]], ['name-b', 'below', 0, [563.5455, 434.5455, 636.4545, 475.4545]], ['name-c', 'below', 0, [984.5455, 514.5455, 1055.4545, 555.4545]],
+    ['name-d', 'below', 0, [1402.5455, 514.5455, 1477.4545, 555.4545]], ['tag-old', 'below', 0, [1102.5455, 496.5455, 1209.4545, 533.4545]], ['tag-new', 'below', 1, [1062.5455, 520.5455, 1249.4545, 557.4545]], ['berth', 'above', 0, [939.5455, 302.5455, 1100.4545, 365.4545]]]);
+  assert.deepEqual(plan.callouts[0].pointer, [[180, 434.5455], [180, 420]]);
+  assert.ok(plan.callouts.every((c) => c.placed && c.clear));
   assert.equal(plan.callouts.at(-1).pointer, null);
   assert.deepEqual(plan.routes.map((r) => [r.id, r.bends, r.detour, r.points.length, r.clear]), [['a→b', 0, 1, 2, true], ['b→c', 1, 1.0531, 7, true], ['c→d', 0, 1, 2, true]]);
-  assert.match(plan.routes[1].why, /^one bend, an elbow 200 px out of "b\.out", rounded \(radius 40, 4 stretches\): detour 1\.05 \(at most 1\.25\); nearer ways fail: passes device "crate"$/);
-  assert.deepEqual(plan.framings, { home: { z: 1.1, tx: -91, ty: -70 }, 'close-c': { z: 2.06, tx: -1454.67, ty: -515.8 } });
-  assert.deepEqual(plan.pushes.map((p) => [p.framing, p.at, p.inSeconds, p.until, p.backEnd]), [['close-c', 10.4, 1.89, 13.6, 15.49]]);
-  // the old label is read while the camera pushes in (a camera move is motion): only the end is a still stretch
-  assert.deepEqual(plan.plannedRests.map((r) => r.why), ['after reply travels to c, to the film\'s end (0.72 s)']);
-  assert.deepEqual(plan.checkInput.plan.moments, [{ at: 10.4, until: 15.49, why: 'the change at the yard' }]);
+  assert.match(plan.routes[1].why, /^one bend, an elbow 200 px out of "b\.out", rounded \(radius 40, 4 stretches\): detour 1\.05 \(at most 1\.25\); nearer ways fail: passes under device "crate"$/);
+  assert.deepEqual(plan.framings, { home: { z: 1.1, tx: -91, ty: -70 }, 'close-c': { z: 2.07, tx: -1465.61, ty: -520.1 } });
+  assert.deepEqual(plan.pushes.map((p) => [p.framing, p.at, p.inSeconds, p.until, p.backEnd]), [['close-c', 10.4, 1.91, 13.6, 15.51]]);
+  // every still stretch a record may read past 0.5 s (its seen length plus CHOREOGRAPHY.sampleMargin) is a planned rest;
+  // the old label is read while the camera pushes in (a camera move is motion), the new one during the close's hold
+  assert.deepEqual(plan.plannedRests.map((r) => [r.why, r.reads ?? null]), [['after hero travels to b, before hero travels to c (0.42 s)', null], ['after hero travels to c, before name-a leaves (0.42 s)', null],
+    ['reading "to: Quay, berth 4" (0.38 s)', 'to: Quay, berth 4'], ['after hero travels to d, before hero leaves (0.48 s)', null], ['after reply travels to c, to the film\'s end (0.78 s)', null]]);
+  assert.deepEqual(plan.checkInput.plan.moments, [{ at: 10.4, until: 15.51, why: 'the change at the yard' }]);
   assert.deepEqual(plan.checkInput.plan.keywords, [{ id: 'berth', text: 'BERTH 4' }]);
   assert.deepEqual(Object.keys(plan.checkInput.plan), ['movers', 'reactions', 'plannedRests', 'routes', 'keywords', 'moments', 'film']);
   const e = plan.emphasis.find((x) => x.kind === 'change');
@@ -69,7 +75,11 @@ test('P4 two movers asked at once, ungrouped: the second waits and warns; groupe
   const g = planSchedule(rowIntent({ pieces, groups: '(hero helper)', beats: [{ go: ['hero', 'helper'], to: 's1', at: [5, 6] }] }), kit);
   assert.deepEqual(g.movers.map((m) => [m.id, m.pieces]), [['hero helper', ['hero', 'helper']]]);
   close(g.movers[0].still, 6 + settleTime(SPRING_ROLES.hero));   // the slower spring of the two (hero 0.49 s, piece 0.38 s)
-  assert.throws(() => planSchedule(rowIntent({ pieces, beats: [{ go: ['hero', 'helper'], to: 's1', at: [5, 6] }] }), kit), /go together, so they are named in one breath — write them in intent\.groups, '\(hero helper\)'/);
+  // a list in a go is the group itself (M2): no intent.groups needed, and checkInput carries it for the critics
+  const listed = planChoreography(rowIntent({ pieces, beats: [{ go: ['hero', 'helper'], to: 's1', at: [6.5, 7.5] }] }), kit);
+  assert.deepEqual([listed.movers[0].id, listed.checkInput.plan.groups], ['hero helper', '(hero helper)']);
+  assert.throws(() => planSchedule(rowIntent({ pieces: [...pieces, { id: 'third', starts: 's0' }], beats: [{ go: ['hero', 'helper'], to: 's1', at: [5, 6] }, { go: 'hero', to: 's0', at: [7, 8] }, { go: ['hero', 'third'], to: 's1', at: [9, 10] }] }), rowKit({ pieces: { helper: { role: 'piece', size: [60, 40] }, third: { role: 'piece', size: [60, 40] } } })),
+    /beats\[2\]\.go: "hero" and "third" go together, but "hero" and "helper" are one group in beats\[0\] — a piece moves with one group/);
 });
 
 test('P5–P6 a label or a spot asked during a flight enters at the settle; past its phrase, a warning naming the mover', () => {
@@ -113,12 +123,13 @@ test('P10 a change whose "struck" phrase ends before the old label has read: a w
   close(old.struck, old.whole + 1);
 });
 
-test('P11–P12 still stretches: a long one is a note; a reading hold is a planned rest that carries its own most', () => {
+test('P11–P12 still stretches: a long one is a note; a reading hold is a planned rest that names what is read', () => {
   const s = planFrame(rowIntent({ n: 3, beats: [{ go: 'hero', to: 's1', at: [6.2, 7.2] }, { go: 'hero', to: 's2', at: [10, 11] }] }), rowKit({ n: 3 }));
   assert.match(said(s.findings, s.findings.find((f) => f.who?.startsWith('still at 7'))?.who)[0], /^the plan leaves the screen still 2\.\d+ s from 7\.\d+ s \(after hero travels to s1, before hero travels to s2\): the rests critic warns unless the kit moves something there/);
   const r = planFrame(rowIntent({ labels: [{ id: 'n', of: 's0', text: 'one two three four' }], beats: [{ go: 'hero', to: 's1', at: [6.2, 7] }, { show: 'n', at: 8 }, { go: 'hero', to: 's0', at: [9.6, 10.6] }] }), rowKit({ measured: { n: [200, 20] } }));
+  // a reading hold names what is read; the critic computes its limit from the reading law (never a number of ours)
   const hold = r.plannedRests.find((x) => x.why.startsWith('reading'));
-  assert.ok(hold && hold.most >= 1.2 - 1e-9 && hold.most <= CHOREOGRAPHY.plannedRestMost.value, JSON.stringify(r.plannedRests));
+  assert.deepEqual([hold.reads, Object.keys(hold)], ['one two three four', ['at', 'why', 'reads']]);
 });
 
 test('P13 stands: on the port side; a device under it moves it to the nearest side with room; a badge left under 90 % moves it too', () => {
@@ -139,7 +150,7 @@ test('P14 no room beside a stop inside the safe area: a warning naming the stop 
 test('P15 a name below its stop, clear; a device under that place sends it to the next side in the order', () => {
   const lab = { labels: [{ id: 'n', of: 's1', text: 'Name' }], beats: [{ show: 'n', at: 1 }] };
   const a = planCallouts(rowIntent(lab), rowKit({ measured: { n: [60, 24] } }));
-  assert.deepEqual([a.callouts[0].side, a.callouts[0].pointer], ['below', [[600, 434], [600, 420]]]);
+  assert.deepEqual([a.callouts[0].side, a.callouts[0].pointer], ['below', [[600, 434 + 6 - 6 / homeZoom(a)], [600, 420]]]);
   const b = planCallouts(rowIntent(lab), rowKit({ measured: { n: [60, 24] }, extra: { dev: { role: 'device', box: [560, 430, 640, 480] } } }));
   assert.equal(b.callouts[0].side, 'above');
   assert.match(b.callouts[0].why, /^above "s1": the first place clear \(1 tried before it\)$/);
@@ -200,7 +211,7 @@ test('P19 routes: ports facing each other give a straight way; a device on it, a
 test('P20–P21 no one-bend way clears a device, or one must cross an earlier route: a warning, the least-bad kept', () => {
   const blocked = planRoutes(rowIntent(), rowKit({ extra: { dev: { role: 'device', box: [250, 100, 530, 700] } } }));
   assert.equal(blocked.routes[0].clear, false);
-  assert.match(said(blocked.findings, 's0→s1')[0], /^route "s0→s1": no way with one bend passes \(\d+ kinds tried: passes device "dev"/);
+  assert.equal(said(blocked.findings, 's0→s1')[0], 'route "s0→s1": no way with one bend passes — the straight way: passes under device "dev"; the 9 elbows out of "s0.out": all lie on the straight line, so they bend nowhere; the 9 elbows before "s1.in": all lie on the straight line, so they bend nowhere; the two square corners: all lie on the straight line, so they bend nowhere · fix: move a port of "s0" or "s1", or what is in the way');
   const kit = rowKit({ n: 2 });
   kit.things.t0 = { role: 'stop', box: [330, 100, 400, 170], ports: { out: [365, 170] } };
   kit.things.t1 = { role: 'stop', box: [330, 560, 400, 630], ports: { in: [365, 560] } };
@@ -275,9 +286,9 @@ test('P28 hostile: owners in a ring are refused; __proto__ and constructor are i
 
 test('P30 the worked plan drawn by the tests\' own reference drawer passes every round-1 critic but what its findings name', () => {
   const plan = planChoreography(workedIntent, workedKit);
-  for (const fps of [15, 30]) {
+  for (const fps of [15, 30, 60]) {
     const r = checkChoreography({ drawn: drawPlan(plan, workedKit, { fps, to: 19.4 }), ...plan.checkInput });
-    assert.deepEqual(warns(r.findings).map((f) => f.message), ['still 6.0 s in the opening (at 0.0 s; the first 6 s keep moving)'], `${fps} a second`);
+    assert.deepEqual(warns(r.findings).map((f) => f.message), ['still 6.0 s in the opening (at 0.0 s; the first 6 s hold no still stretch of 0.5 s or more)'], `${fps} a second`);
     assert.ok(plan.findings.some((f) => f.who === 'opening'), 'the plan said so itself');
   }
 });
@@ -336,5 +347,11 @@ test('P38 choreographyAt: a flight\'s middle, its run past, a label\'s entrance,
   assert.deepEqual(t.change, [{ piece: 'hero', stop: 'c', phase: 'struck', strike: t.change[0].strike }]);
   assert.deepEqual(choreographyAt(plan, 3), choreographyAt(plan, 3), 'pure');
   assert.throws(() => choreographyAt(plan, -1), /choreographyAt's t is a time on the film in seconds, 0 or more — not -1/);
-  assert.throws(() => choreographyAt({}, 1), /choreographyAt samples a plan planChoreography made: it has no pieces/);
+  assert.throws(() => choreographyAt({}, 1), /choreographyAt samples a plan planChoreography made: the plan has no framings/);
+  const edited = structuredClone(plan); delete edited.movers[0].ways;
+  assert.throws(() => choreographyAt(edited, 1), /choreographyAt samples a plan planChoreography made: plan\.movers\[0\] has no ways/);
+  // exactly at its stand at `still`, and continuous into it
+  assert.deepEqual(choreographyAt(plan, m.still).pieces.find((p) => p.id === 'hero').box, end);
+  const before = choreographyAt(plan, m.still - 1e-3).pieces.find((p) => p.id === 'hero').box;
+  assert.ok(Math.hypot(before[0] - end[0], before[1] - end[1]) < 1e-5);
 });

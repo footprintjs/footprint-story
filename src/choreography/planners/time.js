@@ -15,11 +15,19 @@
  */
 import { CHOREOGRAPHY, SPRING_ROLES } from '../numbers.js';
 import { spring, settleTime } from '../../motion/spring.js';
+import { TEXT_ENTRANCE } from '../reading.js';
+import { refuse } from '../read.js';
 
 export const TEXT = SPRING_ROLES.text;
-export const WHOLE = settleTime(TEXT, { within: CHOREOGRAPHY.seen.value });
+export const WHOLE = TEXT_ENTRANCE;   // reading.js: what "whole" means to keyword-hold, one law
 export const EXIT = WHOLE / 2;
-const SETTLES = new Map(Object.entries(SPRING_ROLES).map(([role, feel]) => [role, settleTime(feel)]));
+/** A role's spring's settle, refused when it does not settle within CHOREOGRAPHY.springSettleMost (it would never land). */
+export function roleSettle(feel, role) {
+  const t = settleTime(feel), most = CHOREOGRAPHY.springSettleMost.value;
+  if (!(t <= most)) refuse(`the ${role} spring {zeta: ${feel.zeta}, hz: ${feel.hz}} takes ${t.toFixed(2)} s to settle — a role spring settles within ${most} s (CHOREOGRAPHY.springSettleMost)`);
+  return t;
+}
+const SETTLES = new Map(Object.entries(SPRING_ROLES).map(([role, feel]) => [role, roleSettle(feel, role)]));
 export const settleOf = (role) => SETTLES.get(role);
 
 export function alphaAt(t, { enters, leaves }) {
@@ -28,7 +36,16 @@ export function alphaAt(t, { enters, leaves }) {
   return t >= leaves + EXIT ? 0 : Math.max(0, inn * (1 - spring(2 * (t - leaves), TEXT)));
 }
 
-export function readingNeed(text) {
-  const words = text.trim().split(/\s+/).length;
-  return Math.max(CHOREOGRAPHY.readingLeast.value, words * CHOREOGRAPHY.readingPerWord.value);
+export { readingNeed } from '../reading.js';
+
+/**
+ * A landing's run past its stand: a damped swing on a role's spring, e^(−ζωτ)·sin(ω_d τ) scaled to peak at 1, tapered by
+ * (1 − τ/settle)² so it is exactly 0 at the role's settle — the piece is exactly at its stand at `still` (0.44.0 review:
+ * it was up to 0.13 px off). One law: the sampler draws it, seen.js reads what a record sees of it.
+ */
+export function swing(tau, role) {
+  const { zeta, hz } = SPRING_ROLES[role], w = 2 * Math.PI * hz, settle = settleOf(role);
+  if (!(zeta < 1) || tau <= 0 || tau >= settle) return 0;
+  const wd = w * Math.sqrt(1 - zeta * zeta), peak = Math.atan(wd / (zeta * w)) / wd, f = (x) => Math.exp(-zeta * w * x) * Math.sin(wd * x), taper = (1 - tau / settle) ** 2;
+  return (f(tau) / f(peak)) * taper;
 }

@@ -31,7 +31,7 @@
 import { CHOREOGRAPHY } from '../numbers.js';
 import { defineCritic, keeper, warn, seen, PAIR } from './critic.js';
 import { pointToFrame, grow, toWorld, toFrame } from '../boxes.js';
-import { wayLength, turningOf, backtrack, segmentIndex, timesCrossed, lengthInside } from '../ways.js';
+import { segmentIndex, timesCrossed, lengthInside, shapeOf, SHAPE_FAULTS } from '../ways.js';
 import { boxIndex } from '../index.js';
 import { workBound } from '../work.js';
 import { indexOf } from '../marks.js';
@@ -99,11 +99,11 @@ export const routeShape = defineCritic({
     const ways = routes.map((r) => ({ index: segmentIndex(r.points, work.tick), box: [Math.min(...r.points.map((p) => p[0])), Math.min(...r.points.map((p) => p[1])), Math.max(...r.points.map((p) => p[0])), Math.max(...r.points.map((p) => p[1]))] }));
     let halted = null;
     for (const [n, route] of routes.entries()) {
-      const p = route.points, straight = Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]), { bends, weave } = turningOf(p);
-      out.push({ who: route.id, value: bends, basis: { check: 'bends', from: route.from, to: route.to } });
-      out.push({ who: route.id, value: weave, basis: { check: 'weave', from: route.from, to: route.to } });
-      out.push({ who: route.id, value: wayLength(p) / straight, basis: { check: 'detour', length: wayLength(p), straight } });
-      out.push({ who: route.id, value: backtrack(p), basis: { check: 'fold', from: route.from, to: route.to } });
+      const shape = shapeOf(route.points);   // ways.js: the one measure of a way's shape, the route planner's too
+      out.push({ who: route.id, value: shape.bends, basis: { check: 'bends', from: route.from, to: route.to } });
+      out.push({ who: route.id, value: shape.weave, basis: { check: 'weave', from: route.from, to: route.to } });
+      out.push({ who: route.id, value: shape.detour, basis: { check: 'detour', length: shape.length, straight: shape.straight } });
+      out.push({ who: route.id, value: shape.fold, basis: { check: 'fold', from: route.from, to: route.to } });
       if (halted) continue;   // the shape of each route is its own (linear): only the pairs below are bounded
       const drawn = drawnChecks(frames, route, ways[n], scenes, work);
       out.push(...drawn.out);
@@ -128,10 +128,10 @@ export const routeShape = defineCritic({
     const route = `route ${quoted(who)}`, planner = 'or let the planner route it';
     switch (basis.check) {
       case 'drawn': return warn(`${route} is in the plan but drawn in no frame (no mark ${quoted(who)}), so its stroke, plugs and the devices over it go unchecked`, `draw it inside owned(…, {id: ${quoted(who)}, role: "route"})`);
-      case 'bends': return value > CHOREOGRAPHY.bends.value ? warn(`${route} bends ${times(value)} (at most ${times(CHOREOGRAPHY.bends.value)})`, `move port ${quoted(basis.to)} level with ${quoted(basis.from)}, ${planner}`) : null;
-      case 'detour': return value > CHOREOGRAPHY.detour.value + EPS ? warn(`${route}: detour ${value.toFixed(2)} (at most ${CHOREOGRAPHY.detour.value})`, `shorten its way to at most ${Math.floor(basis.straight * CHOREOGRAPHY.detour.value)} px (now ${Math.round(basis.length)} px), ${planner}`) : null;
-      case 'weave': return value >= CHOREOGRAPHY.weaveMost.value - EPS ? warn(`${route} weaves: ${Math.round(value)}° of turning that cancels out, in turns too small to be bends`, `straighten it between its ports (a way that zig-zags reads as unsteady), ${planner}`) : null;
-      case 'fold': return value > CHOREOGRAPHY.foldMost.value + EPS ? warn(`${route} runs back on itself for ${Math.round(value)} px on its way from ${quoted(basis.from)} to ${quoted(basis.to)}`, `move port ${quoted(basis.to)} so the way only goes forward, ${planner}`) : null;
+      case 'bends': return SHAPE_FAULTS.bends(value) ? warn(`${route} bends ${times(value)} (at most ${times(CHOREOGRAPHY.bends.value)})`, `move port ${quoted(basis.to)} level with ${quoted(basis.from)}, ${planner}`) : null;
+      case 'detour': return SHAPE_FAULTS.detour(value) ? warn(`${route}: detour ${value.toFixed(2)} (at most ${CHOREOGRAPHY.detour.value})`, `shorten its way to at most ${Math.floor(basis.straight * CHOREOGRAPHY.detour.value)} px (now ${Math.round(basis.length)} px), ${planner}`) : null;
+      case 'weave': return SHAPE_FAULTS.weave(value) ? warn(`${route} weaves: ${Math.round(value)}° of turning that cancels out, in turns too small to be bends`, `straighten it between its ports (a way that zig-zags reads as unsteady), ${planner}`) : null;
+      case 'fold': return SHAPE_FAULTS.fold(value) ? warn(`${route} runs back on itself for ${Math.round(value)} px on its way from ${quoted(basis.from)} to ${quoted(basis.to)}`, `move port ${quoted(basis.to)} so the way only goes forward, ${planner}`) : null;
       case 'stroke': return value < CHOREOGRAPHY.stroke.value - EPS ? warn(`${route}: stroke ${value.toFixed(1)} px at 1080p (needs ${CHOREOGRAPHY.stroke.value})`, `width ${up(CHOREOGRAPHY.stroke.value / CHOREOGRAPHY.at1080.value / basis.zoom, 1)} at this zoom`) : null;
       case 'under': return warn(`${route} passes under device ${quoted(basis.device)} for ${Math.round(value)} px`, `route it round ${quoted(basis.device)}, ${planner}`);
       case 'crosses': return value > 0 ? warn(`${route} crosses route ${quoted(basis.other)}${value > 1 ? ` ${times(value)}` : ''}`, 'move a port so the two need not cross, or let the planner route them') : null;
