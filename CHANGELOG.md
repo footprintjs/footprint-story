@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking change for charts and saved records.** The optional engine peer now requires
+  `footprintjs@^14.11.0`, up from `^14.0.0`. The optional reader peer now requires
+  `foottrace@^3.1.0`, up from `^2.1.0`. Upgrade the packages that share these records together,
+  refresh your lockfile and check `npm ls footprintjs foottrace --all` for duplicate installations.
+  Applications using neither peer can keep installing Story on its own.
+
 ## 0.44.0 — choreography planners
 
 - **The planners: the author writes intent, the tool decides the rest** (round 4 of `docs/design/2026-12-choreography.md`,
