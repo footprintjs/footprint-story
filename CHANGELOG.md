@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.45.0 — optional peer migration
+
 - **Breaking change for charts and saved records.** The optional engine peer now requires
   `footprintjs@^14.11.0`, up from `^14.0.0`. The optional reader peer now requires
   `foottrace@^3.1.0`, up from `^2.1.0`. Upgrade the packages that share these records together,
