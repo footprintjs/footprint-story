@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.46.0 — share recordings with FootPrintJS 15
+
+- Use FootPrintJS 15 for charts and saved records. The optional engine peer still accepts 14.11.0 and newer 14.x versions.
+
 ## 0.45.0 — optional peer migration
 
 - **Breaking change for charts and saved records.** The optional engine peer now requires

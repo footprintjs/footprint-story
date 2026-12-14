@@ -26,12 +26,13 @@ them on a canvas, StoryDeck plays them in a page.
 npm install footprint-story
 ```
 
-The chart entry points use your installation of `footprintjs@^14.11.0`. To ask why a recorded
-value was written, install `foottrace@^3.1.0` alongside that engine before importing `footprint-story/record`.
+The chart entry points use your installation of `footprintjs` from either `^14.11.0` or `^15.0.0`.
+To ask why a recorded value was written, install `foottrace@^3.1.0` alongside the engine before importing
+`footprint-story/record`.
 Both packages remain optional for captions, drawing and other features that use neither charts nor records.
 
 ```sh
-npm install 'footprintjs@^14.11.0' 'foottrace@^3.1.0'
+npm install 'footprintjs@^15.0.0' 'foottrace@^3.1.0'
 npm ls footprintjs foottrace --all
 ```
 

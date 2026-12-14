@@ -7,8 +7,8 @@ import path from 'node:path';
 import { flowChart, FlowChartExecutor, decide } from 'footprintjs';
 import { fileSink } from 'footprintjs/sinks';
 import { controlDepRecorder } from 'footprintjs/trace';
-import { whyFromRecord, controlEdges, WHY_LIMITS } from '../record.js';
-import { oneLine, isOneLine, errorText } from '../index.js';
+import { whyFromRecord, controlEdges, WHY_LIMITS } from 'footprint-story/record';
+import { oneLine, isOneLine, errorText } from 'footprint-story';
 
 const QUIET = { info() {}, warn() {}, error() {}, log() {}, debug() {} };
 /** A small run with a decision: two counts, their sum, a verdict decided over it. Returns {file, control}. */
