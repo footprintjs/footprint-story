@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Allow `footprintjs@15.0.0-rc.0` for charts and saved records alongside the existing `^14.11.0` range.
+- Use FootPrintJS 15 for charts and saved records. The optional engine peer still accepts 14.11.0 and newer 14.x versions.
 
 ## 0.45.0 — optional peer migration
 

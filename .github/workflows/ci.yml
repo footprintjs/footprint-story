@@ -34,21 +34,22 @@ jobs:
       - run: npx --yes -p typescript@5.9.3 tsc -p tsconfig.check.json   # the hand-kept types describe both doors
       - run: npx --yes publint@0.3.25 --strict
       - run: npx --yes @arethetypeswrong/cli@0.18.5 --pack . --profile esm-only
-      - name: Read a saved run with packed Story and FootPrint 15 RC
+      - name: Read a saved run with packed Story and FootPrintJS 15
         run: |
-          host=$(mktemp -d "$RUNNER_TEMP/story-rc.XXXXXX")
+          host=$(mktemp -d "$RUNNER_TEMP/story-host.XXXXXX")
           trap 'rm -rf -- "$host"' EXIT
           npm pack --silent --ignore-scripts --pack-destination "$host"
           cp test/record.test.js "$host/"
           cd "$host"
           echo '{"private":true,"type":"module"}' > package.json
-          npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund ./footprint-story-*.tgz footprintjs@15.0.0-rc.0 foottrace@3.3.1
+          npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund ./footprint-story-*.tgz footprintjs@15.0.0 foottrace@3.3.1
           npm ls --all
+          node -p "require('./package-lock.json').packages['node_modules/footprintjs'].integrity"
           npm query '[name=footprintjs], [name=foottrace]' > native.json
           node --input-type=commonjs <<'NODE'
           const owners = require('./native.json').map(p => [p.location, p.version]).sort();
           require('node:assert/strict').deepEqual(owners, [
-            ['node_modules/footprintjs', '15.0.0-rc.0'],
+            ['node_modules/footprintjs', '15.0.0'],
             ['node_modules/foottrace', '3.3.1']
           ]);
           NODE

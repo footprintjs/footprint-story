@@ -155,7 +155,7 @@
     "foottrace": "3.3.1"
   },
   "peerDependencies": {
-    "footprintjs": "^14.11.0 || 15.0.0-rc.0",
+    "footprintjs": "^14.11.0 || ^15.0.0",
     "foottrace": "^3.1.0"
   },
   "peerDependenciesMeta": {
