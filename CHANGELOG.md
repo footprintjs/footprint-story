@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow `footprintjs@15.0.0-rc.0` for charts and saved records alongside the existing `^14.11.0` range.
+
 ## 0.45.0 — optional peer migration
 
 - **Breaking change for charts and saved records.** The optional engine peer now requires
