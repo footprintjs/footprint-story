@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.47.0 — read recordings with Foottrace 4
+
+- Read recordings with Foottrace 4 when using FootPrintJS 15.2.0. Charts and captions still work without installing the recording reader.
+
 ## 0.46.0 — share recordings with FootPrintJS 15
 
 - Use FootPrintJS 15 for charts and saved records. The optional engine peer still accepts 14.11.0 and newer 14.x versions.
