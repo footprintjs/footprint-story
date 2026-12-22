@@ -40,7 +40,7 @@ function furOn(field, points, { painted, paints, comb, step, others }) {
     let grows = 0, clear = Infinity;
     for (let k = 0; k < PAINTS; k++) grows += longs[painted.of[p / 3 * PAINTS + k]] * painted.share[p / 3 * PAINTS + k];
     for (const far of others) clear = Math.min(clear, far(x, y, z));
-    long.push(round(Math.min(grows, Math.max(0, clear) * 0.7)));
+    long.push(round(Math.min(grows, Math.max(0, clear) * 0.5)));
     lay.push(...(l > 1e-6 ? way.map((c) => Math.round(c / l * 1e3) / 1e3 + 0) : [0, 0, 1]));
   }
   return { long, lay };

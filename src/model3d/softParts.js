@@ -17,6 +17,12 @@ export const HELD = Object.freeze(['top', 'corners', 'left', 'right', 'none']);
 /** How finely soft things are cut: the longest side of a skin and of a cloth, in cells. More is slower and shows more. */
 export const FINE = Object.freeze({ skin: { usual: 110, least: 24, most: 240 }, cloth: { usual: 20, least: 4, most: 40 } });
 
+/** The most a model may hold of what is slow to make or to move, every repeat counted: skins, shapes melted into one of them,
+ *  points of all its cloths together, and loose parts. */
+export const SOFT_LIMITS = Object.freeze({ skins: 24, melted: 400, points: 6000, loose: 200 });
+/** A cloth's points, across and down. */
+export const cutOf = ({ size, fine }) => size.map((v) => Math.max(3, Math.round(v * fine / Math.max(...size)) + 1));
+
 const optional = (v, otherwise, read) => (v === undefined ? otherwise : read(v));
 const fineOf = (f, v, at, { usual, least, most }) => optional(v, usual, (n) => (Number.isInteger(n) ? f.number(n, at, { least, most }) : f.say(at, `must be a whole number from ${least} to ${most}`)));
 

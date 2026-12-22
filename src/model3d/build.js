@@ -12,6 +12,7 @@
  * never moves, so a renderer builds it once; only what a dial moves gets a node of its own.
  */
 import { MODEL_LIMITS } from './parts.js';
+import { SOFT_LIMITS, cutOf } from './softParts.js';
 import { NOWHERE, alongFrom, inside, placed, pointIn } from './matrix.js';
 
 const middle = (a, b) => a.map((v, i) => (v + b[i]) / 2), far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
@@ -25,7 +26,7 @@ function solidsOf(part, m) {
   if (kind === 'ball') return [{ kind: 'block', m: inside(m, placed([0, 0, 0], [0, 0, 0], part.size)), size: [2, 2, 2], round: 1 }];
   if (kind === 'ring') return [{ kind: 'turned', m, sides: 96, outline: Array.from({ length: HOOP + 1 }, (_, i) => [part.r + part.thick / 2 * Math.cos(Math.PI * 2 * i / HOOP), part.thick / 2 * Math.sin(Math.PI * 2 * i / HOOP)]) }];
   if (kind === 'turned') return [{ kind: 'turned', m, sides: part.sides, outline: part.outline }];
-  if (kind === 'cloth') { const [w, h] = part.size, k = part.fine / Math.max(w, h); return [{ kind: 'cloth', m, size: part.size, across: Math.max(3, Math.round(w * k) + 1), down: Math.max(3, Math.round(h * k) + 1), held: part.held, limp: part.limp, airy: part.airy, thick: part.thick }]; }
+  if (kind === 'cloth') { const [across, down] = cutOf(part); return [{ kind: 'cloth', m, size: part.size, across, down, held: part.held, limp: part.limp, airy: part.airy, thick: part.thick }]; }
   if (kind === 'text') return [{ kind: 'letters', m, text: part.text, size: part.size, align: part.align, font: part.font }];
   const flat = Array.isArray(part.thick), [across, up] = flat ? part.thick : [part.thick, part.thick], out = [];
   for (let i = 1; i < part.points.length; i++) {
@@ -47,10 +48,26 @@ function reachOf(solid) {
  *  multiply, and a few lines, empty groups too, could ask for more than any machine holds. */
 export const countOf = (parts) => parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.parts ? 1 + countOf(p.parts) : p.points ? p.points.length - 1 : 1), 0);
 
+const SAID = Object.freeze({ skins: 'skins', melted: 'shapes in one skin', points: 'points in its cloths', loose: 'loose parts' });
+/** How much of a model is soft, every repeat counted, as SOFT_LIMITS has it. */
+function softIn(parts, times = 1, out = { skins: 0, melted: 0, points: 0, loose: 0 }) {
+  for (const p of parts) {
+    const n = times * (p.repeat?.count ?? 1);
+    if (p.loose) out.loose += n;
+    if (p.kind === 'skin') { out.skins += n; out.melted = Math.max(out.melted, countOf(p.parts)); }
+    if (p.kind === 'cloth') out.points += n * cutOf(p).reduce((a, b) => a * b);
+    if (p.parts) softIn(p.parts, n, out);
+  }
+  return out;
+}
+
 /** Read parts as nodes and solids: {nodes: [{name, parent, at, turn, grow, show, moves, hole}], solids: [{node, paint, …}]}. Node 0 is the model itself. */
 export function buildParts(parts, f = null) {
   const nodes = [{ name: null, parent: -1, at: [0, 0, 0], turn: [0, 0, 0], grow: [1, 1, 1], show: 1, moves: [], hole: null }], solids = [], whole = countOf(parts);
   if (whole > MODEL_LIMITS.parts) { f?.say('parts', `make ${whole.toPrecision(3)} shapes and groups with their repeats, and ${MODEL_LIMITS.parts} is the most`); return { nodes, solids }; }
+  const over = Object.entries(softIn(parts)).filter(([k, n]) => n > SOFT_LIMITS[k]);
+  for (const [k, n] of over) f?.say('parts', `make ${n} ${SAID[k]} with their repeats, and ${SOFT_LIMITS[k]} is the most`);
+  if (over.length) return { nodes, solids };
   const add = (list, node, m, skin = null) => {
     for (const part of list) {
       const n = part.repeat?.count ?? 1;

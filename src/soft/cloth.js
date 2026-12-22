@@ -38,10 +38,23 @@ function facings({ faces, n }, x) {
   return out;
 }
 
+/** A point that lies on something held back by as much as `most`, along it and not off it; `went` is how what it lies on moved. */
+function slowed(x, before, i, ox, oy, oz, most, went) {
+  const bx = before[i], by = before[i + 1], bz = before[i + 2];
+  let dx = x[i] - bx, dy = x[i + 1] - by, dz = x[i + 2] - bz;
+  if (went) { dx -= went[0] * bx + went[3] * by + went[6] * bz + went[9] - bx; dy -= went[1] * bx + went[4] * by + went[7] * bz + went[10] - by; dz -= went[2] * bx + went[5] * by + went[8] * bz + went[11] - bz; }
+  const off = dx * ox + dy * oy + dz * oz;
+  dx -= off * ox; dy -= off * oy; dz -= off * oz;
+  const along = Math.sqrt(dx * dx + dy * dy + dz * dz), k = along > most ? most / along : 1;
+  x[i] -= dx * k; x[i + 1] -= dy * k; x[i + 2] -= dz * k;
+}
+
 /**
  * One step on: `state` {x, v} is moved in place. `held` and `heldBefore` are where the held points are now and were, [x, y, z …];
  * `weight` the pull down; `wind` the air's own speed; `airy` how much the air takes it; `bends` 0 stiff … 1 limp; `calm` how soon it
- * rests; `keepsOut(u)` the shapes at a share u of the step, each {far(x, y, z), thick, out}, and `floor` the height it lies on.
+ * rests; `keepsOut(u, was)` the shapes at a share u of the step, each {far(x, y, z), thick, out(x, y, z), went}, `went` the twelve
+ * numbers it has moved by since the share `was`; `floor` the height it lies on; `rub` how much what it lies on holds it: it
+ * slides where it is pulled along harder than that share of how hard it is pressed on (Coulomb's law).
  */
 export function stepped(cloth, state, dt, { held, heldBefore, weight, wind, airy, bends, calm, keepsOut, floor, thick, rub }) {
   const { n, links } = cloth, { x, v } = state, h = dt / SUBSTEPS, still = new Uint8Array(n), before = new Float64Array(n * 3), faces = facings(cloth, x), slower = Math.exp(-calm * h);
@@ -64,19 +77,18 @@ export function stepped(cloth, state, dt, { held, heldBefore, weight, wind, airy
       if (links.kind[l] === 2 && d > links.long[l]) continue;   // what keeps a fold open never pulls
       x[i] += dx * off * wa; x[i + 1] += dy * off * wa; x[i + 2] += dz * off * wa; x[j] -= dx * off * wb; x[j + 1] -= dy * off * wb; x[j + 2] -= dz * off * wb;
     }
-    const shapes = keepsOut(u);
+    const shapes = keepsOut(u, (s - 1) / SUBSTEPS);
     for (let p = 0; p < n; p++) {
       if (still[p]) continue;
       const i = p * 3;
-      let met = false;
       for (const shape of shapes) {
         const deep = shape.thick + thick - shape.far(x[i], x[i + 1], x[i + 2]);
         if (deep <= 0) continue;
         const [ox, oy, oz] = shape.out(x[i], x[i + 1], x[i + 2]);
-        x[i] += ox * deep; x[i + 1] += oy * deep; x[i + 2] += oz * deep; met = true;
+        x[i] += ox * deep; x[i + 1] += oy * deep; x[i + 2] += oz * deep; slowed(x, before, i, ox, oy, oz, rub * deep, shape.went);
       }
-      if (x[i + 1] < floor + thick) { x[i + 1] = floor + thick; met = true; }
-      if (met) for (let r = 0; r < 3; r++) x[i + r] -= (x[i + r] - before[i + r]) * rub;
+      const under = floor + thick - x[i + 1];
+      if (under > 0) { x[i + 1] += under; slowed(x, before, i, 0, 1, 0, rub * under, null); }
     }
     for (let i = 0; i < n * 3; i++) v[i] = (x[i] - before[i]) / h;
   }

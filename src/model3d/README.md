@@ -1,7 +1,7 @@
 # model3d — a drawing in 3D as data
 
 `footprint-story/model3d`. A thing is written as parts: boxes with round edges, balls, bars, bent pipes, rings, outlines
-turned on a lathe, letters, flat sheets, and groups of them, each with a paint. A dial is a number with a name; a part's `moves` say how
+turned on a lathe, letters, flat sheets, and groups of them, each with a paint; and what is soft: a skin with fur, a cloth. A dial is a number with a name; a part's `moves` say how
 the dial opens, folds, slides or lights it. Nothing here draws. A scene (`footprint-story/scene3d`) stands the model, poses
 it and gives any renderer plain solids and where they are.
 
@@ -40,9 +40,11 @@ drawScene3d(built, 1.5);                                      // { camera, eye, 
 | `turned: [[radius, y], …]`, `sides?` | an outline spun about y: a cup, a lampshade, a wheel |
 | `text`, `size`, `align?`, `font?` | letters facing +z; `font` is `'plain'` or `'mono'`, and which fonts those are is the renderer's |
 | `sheet: [w, h]`, `round?` | a flat sheet facing +z: a screen, a poster, a label |
+| `skin: [ … ]`, `melt?`, `fine?`, `comb?` | shapes melted into one surface that bends |
+| `cloth: [w, h]`, `held?`, `limp?`, `airy?`, `thick?`, `fine?` | a cloth that hangs from where it is held |
 | `parts: [ … ]` | a group |
 
-Each takes `at`, `turn` (degrees), `grow`, `show` (0 … 1), `name`, `repeat: {count, step?, turn?}`, `moves` and `hole`.
+Each takes `at`, `turn` (degrees), `grow`, `show` (0 … 1), `name`, `repeat: {count, step?, turn?}`, `moves`, `hole` and `loose`.
 
 **Moves add up.** `{by: 'lid', from: 0, to: 1, turn: […]}`: as the dial goes from … to, the part goes from how it is written
 to what the move says. Two moves of one part add, so a drawer can slide on one dial and light up on another. A body's acting
@@ -66,23 +68,71 @@ On a flat lid a ball is a circle, so a lid can melt away from its middle and sho
 One part has one hole. It stays a ball when the part or the thing is stretched, as big as the stretch all ways taken together, so
 a part flattened to nothing has none. Nothing is cut: a thick part shows it is hollow.
 
-**A body.** `body: {arms, legs, folds?}` says where limbs start and how long they are; the pieces are parts named for what
+**A skin.** Balls, bars, pipes, boxes and turned outlines, and groups of them, run into one another like drops of water and
+bend as one: an animal, a person, a plush toy. Write the shapes as if they were on their own; what a dial, a body or a `loose`
+part moves carries the skin near it, a little of each where they meet, so an elbow has no gap. Its paints run into one another too.
+
+```js
+import { softLimbs } from 'footprint-story/model3d';
+
+const limbs = softLimbs({ arms: { at: [6, 24, 0], long: [5, 5], thick: [4, 3.6], hand: 4 }, legs: { at: [3, 10, 0], long: [5, 4], thick: [5, 4], foot: [3, 2, 0], size: [4, 4, 7] }, paints: { limb: 'coat', hand: 'bib', foot: 'bib' } });
+const cub = {
+  unit: 0.01,
+  paints: { coat: { colour: '#c06020', rough: 0.8, fur: { long: 2 } }, bib: { colour: '#fff0e0', rough: 0.8, fur: { long: 1.6 } }, dark: { colour: '#101010', rough: 0.1 }, wool: { colour: '#207090', fuzz: 0.6 } },
+  body: { ...limbs.body, neck: [0, 28, 0] },                                          // the part named 'head' turns there
+  parts: [
+    { skin: [
+      { ball: [7, 10, 6], at: [0, 18, 0], paint: 'coat' }, { ball: [5, 7, 3], at: [0, 17, 4], paint: 'bib' },
+      { name: 'head', parts: [{ ball: 7, at: [0, 5, 0], paint: 'coat' }] },
+      { name: 'tail', at: [0, 12, -5], turn: [-70, 0, 0], loose: true, parts: [{ bar: [[0, 0, 0], [0, 12, 0]], thick: 4, paint: 'coat' }] },
+      ...limbs.parts,
+    ] },
+    { name: 'head', parts: [{ ball: 1, at: [3, 6, 6.6], paint: 'dark' }, { ball: 1, at: [-3, 6, 6.6], paint: 'dark' }] },   // eyes are beside the skin, not in it
+    { cloth: [4, 12], held: 'top', at: [0, 20, 9], paint: 'wool' },
+  ],
+};
+```
+
+- `melt` is how far shapes run into one another, in the model's units (a sixteenth of its longest side when left out); a shape's
+  own `melt` is for it alone, small for a finger. `fine` is how many cells its longest side has (110, 24 … 240): what is smaller than two of them is lost.
+- A body's arms are held out and its legs apart while its skin is made, so an arm does not grow to its side. Two other parts that
+  are close as they are written do melt together: write them apart, and let a dial close them.
+- Its paints are colours, with no pattern, picture, glass or see-through; `show` and `hole` are of the whole skin. Eyes, a nose, a
+  collar are parts beside it with the same `name`, so they go where that part of it goes.
+- **Fur** is of a paint, and grows where a skin has it: `fur: {long, full?, thick?, lie?, wild?, curl?}`. `long` and `thick` (a hair's) are in the
+  model's units, the others 0 … 1. `lie` 0 stands up and 1 lies flat, the way the skin is combed (`comb`, down and a little back).
+  It is shorter near what stands beside the skin, so it does not cover an eye. Here is how long it is and which way it lies at each point;
+  a renderer grows it.
+- `soft` lets light into a paint, as skin and wax do; `fuzz` catches it at the edge, as wool and velvet do.
+
+**A cloth** is a flat sheet of points before a scene begins, facing +z where it is written, and hangs from then on. `held` says what
+of it stays with its part: its `top`, its `corners`, its `left` or `right` side, or `none`. `limp` 0 is stiff and 1 falls in folds;
+`airy` is how much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the
+floor; it knows nothing of other things, of a letter or a sheet, or of itself. Written inside what it should stay out of, it is
+pushed out as the scene begins: write it just off the skin.
+
+**Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. Put one in another for
+a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).
+
+**A body.** `body: {arms, legs, folds?, neck?}` says where limbs start and how long they are; the pieces are parts named for what
 they are (`arm left upper`, `foot right`). The feet stay where they stand and the knees take up the rest; off the ground they
 tuck. A scene walks the body on its legs (src/scene3d/README.md): give each foot a sole that is flat, for it rolls on the edge
-of the one that is drawn. `robotLimbs` makes the pieces of a plain robot, and `faceScreen` a screen with two eyes: take them, change them, or
-write others.
+of the one that is drawn. `robotLimbs` makes the pieces of a plain robot, `softLimbs` an animal's for a skin, and `faceScreen` a screen with two eyes: take them, change them, or
+write others. With a `neck`, the part named `head` is drawn from there and turns there as the scene's looks and nods say.
 
 **Counted before it is built.** Repeats inside repeats multiply, so a model says how many shapes it makes before one is
-made, and more than `MODEL_LIMITS.parts` is refused.
+made, and more than `MODEL_LIMITS.parts` is refused. What is slow to make or to move has limits of its own, `SOFT_LIMITS`.
 
 | file | its one job |
 |---|---|
 | `parts.js` | the part language read, every problem at once |
-| `build.js` | parts as four plain solids on the nodes they move with |
+| `softParts.js` | what is soft, read: skins, cloths, loose parts, fur |
+| `build.js` | parts as plain solids on the nodes they move with |
+| `skin/` | a skin's shapes as one surface, and what carries each point of it |
 | `nodes.js` | where each node is and how big its hole, its dials turned |
 | `body.js` | arms and legs from the acting's angles and the ground |
-| `kit.js` | a face on a screen, a robot's limbs |
+| `kit.js` | a face on a screen, a robot's limbs, an animal's |
 | `model.js` | a model read, built and measured |
 | `matrix.js` | placing things: twelve numbers |
 
-Not here yet: skin that bends, cloth, hair, one shape cut out of another, a picture round anything that is not flat.
+Not here yet: one shape cut out of another, a picture round anything that is not flat, long hair that hangs, a cloth cut to a shape or worn as clothes.

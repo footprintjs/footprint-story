@@ -27,6 +27,8 @@ const standIn = ([w, h, d], round) => ({ paints: { body: { colour: '#8a94a6', ro
 
 /** The hole written on a node or above it: a part has one at the most. */
 function holeOver(nodes, i) { for (let k = i; k >= 0; k = nodes[k].parent) if (nodes[k].hole) return nodes[k].hole; return null; }
+/** What an object says of the hole in it, if it has one: {hole: {edge}}, its rim's paint. */
+function openIn({ nodes }, i, painted) { const hole = holeOver(nodes, i); return hole ? { hole: { edge: hole.edge === null ? null : painted(hole.edge) } } : {}; }
 
 /** The scene's shapes: every thing's model built and sorted into objects. `models` are the specs the scene was planned with. */
 export function buildScene3d(given, models = {}) {
@@ -54,7 +56,7 @@ export function buildScene3d(given, models = {}) {
     for (const s of model.solids) {
       if (s.kind === 'skin' || s.kind === 'cloth') { objects.push(softObject(thing, model, s, painted)); continue; }
       const part = model.nodes[s.node].name, key = `${thing.name}/${s.node}${part ? ` ${part}` : ''}/${s.paint}`;
-      if (!byKey.has(key)) { const hole = holeOver(model.nodes, s.node); byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: painted(s.paint), solids: [], ...(hole ? { hole: { edge: hole.edge === null ? null : painted(hole.edge) } } : {}) }); }
+      if (!byKey.has(key)) byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: painted(s.paint), solids: [], ...openIn(model, s.node, painted) });
       const { node, paint: _, ...solid } = s;
       byKey.get(key).solids.push(solid);
     }
@@ -71,12 +73,21 @@ export function buildScene3d(given, models = {}) {
 /** A model's nodes as its skins are made: every dial at rest, a body's arms out from its sides. */
 const asMade = (model) => nodesAt(model.nodes, NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
 
+/** The skins made last, by all they are made from. WHY kept: one takes a second or two, and a film builds its scene to check it, to draw it, and again after each edit. */
+const MADE = new Map(), MOST_MADE = 8;
+function skinMade(model, solid, places) {
+  const beside = model.solids.filter((s) => s.kind === 'block' || s.kind === 'turned'), key = JSON.stringify([solid, places, beside, [...new Set(solid.blocks.map((b) => b.paint))].map((p) => [p, model.paints[p].fur])]);
+  const skin = MADE.get(key) ?? deepFreeze(skinOf(solid, places, model.paints, beside.map((s) => farOf(s, inside(places[s.node], s.m))).filter(Boolean)));
+  MADE.delete(key); MADE.set(key, skin);   // the last used is the last to go
+  if (MADE.size > MOST_MADE) MADE.delete(MADE.keys().next().value);
+  return skin;
+}
+
 /** A skin or a cloth as an object of its own. A skin's surface is made here, once. */
 function softObject(thing, model, solid, painted) {
-  const name = `${thing.name}/${solid.node}/${solid.kind} ${model.solids.indexOf(solid)}`, same = { name, thing: thing.name, node: solid.node };
+  const name = `${thing.name}/${solid.node}/${solid.kind} ${model.solids.indexOf(solid)}`, same = { name, thing: thing.name, node: solid.node, ...openIn(model, solid.node, painted) };
   if (solid.kind === 'cloth') { const { node: _n, paint, m: _m, held: _h, limp: _l, airy: _a, ...cloth } = solid; return { ...same, solid: model.solids.indexOf(solid), paint: painted(paint), solids: [cloth] }; }
-  const places = asMade(model), others = model.solids.flatMap((s) => { const far = farOf(s, inside(places[s.node], s.m ?? NOWHERE)); return far ? [far] : []; });
-  const { bones, ...skin } = skinOf(solid, places, model.paints, others), paints = skin.paints.map(painted);
+  const places = asMade(model), { bones, ...skin } = skinMade(model, solid, places), paints = skin.paints.map(painted);
   return { ...same, bones, made: madeAt(bones, places), paint: paints[0], solids: [{ ...skin, paints }] };
 }
 

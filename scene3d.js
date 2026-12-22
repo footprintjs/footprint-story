@@ -13,3 +13,4 @@ export { IDLE, poseAt } from './src/scene3d/pose.js';
 export { sceneAt } from './src/scene3d/things.js';
 export { planScene3d } from './src/scene3d/steps.js';
 export { buildScene3d, drawScene3d } from './src/scene3d/draw.js';
+export { bentBy } from './src/model3d/skin/skin.js';

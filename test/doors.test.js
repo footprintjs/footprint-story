@@ -309,7 +309,7 @@ test('the plane leaf imports only its own files, is reached by exactly the shot,
 /** What the face door reaches besides its own folder: the seed rule and the minimum-jerk law. */
 const FACE_MAY = (f) => f === 'face.js' || f.startsWith('src/face/') || f === SEED || f === MIN_JERK;
 /** What the 3D scene's steps reach: their folder, the models, the face maths, and the shot door's camera with the leaves it stands on. */
-const SCENE3D_MAY = (f) => f.startsWith('src/scene3d/') || f.startsWith('src/model3d/') || f.startsWith('src/shot/') || (FACE_MAY(f) && f !== 'face.js') || f.startsWith(GEOM) || f.startsWith(PLANE) || f === CAMERA_PACE || f === GAIT;
+const SCENE3D_MAY = (f) => f.startsWith('src/scene3d/') || f.startsWith('src/model3d/') || f.startsWith('src/soft/') || f.startsWith('src/shot/') || (FACE_MAY(f) && f !== 'face.js') || f.startsWith(GEOM) || f.startsWith(PLANE) || f === CAMERA_PACE || f === GAIT;
 
 test('the face door reaches src/face, the seed rule and the minimum-jerk law only: a page that moves a mouth loads no camera', () => {
   const face = [...reach('face.js').keys()].map(relative);
@@ -328,8 +328,9 @@ test('the model door reaches src/model3d and the one reader of untrusted data: w
 
 test('the 3D scene doors reach the steps and what they stand on; only the flow door reaches a package, footprintjs', () => {
   const plan = [...reach('scene3d.js').keys()].map(relative), flow = reach('scene3dflow.js');
-  for (const f of plan) assert.ok(f === 'scene3d.js' || SCENE3D_MAY(f), `${f}: the scene3d door reaches its own folder, src/model3d, src/face, src/shot and their leaves only`);
-  for (const f of filesUnder('src/scene3d')) assert.ok(plan.includes(f), `${f} is behind no door`);
+  for (const f of plan) assert.ok(f === 'scene3d.js' || SCENE3D_MAY(f), `${f}: the scene3d door reaches its own folder, src/model3d, src/soft, src/face, src/shot and their leaves only`);
+  for (const f of [...filesUnder('src/scene3d'), ...filesUnder('src/soft')]) assert.ok(plan.includes(f), `${f} is behind no door`);
+  for (const f of plan.filter((p) => p.startsWith('src/soft/'))) for (const s of specifiers(path.join(root, f))) assert.ok(s.startsWith('./'), `${f}: a cloth and a swing know nothing of who wears them`);
   for (const [file] of flow) { const f = relative(file); assert.ok(f === 'scene3dflow.js' || f.startsWith('src/scene3dflow/') || SCENE3D_MAY(f), `${f}: the scene3dflow door reaches its own folder and the planner's steps`); }
   for (const f of filesUnder('src/scene3dflow')) assert.ok(flow.has(path.join(root, f)), `${f} is behind no door`);
   assert.deepEqual([...new Set([...flow].flatMap(([, specs]) => specs.filter((s) => !s.startsWith('.'))).map((s) => s.split('/')[0]))], ['footprintjs'], 'footprintjs, the caller\'s own (an optional peer), and no Node module');
