@@ -47,7 +47,7 @@ function propPose(plan, p, t) {
 export function poseAt(plan, t) {
   if (plan?.version !== 1 || !plan.camera || !plan.faces) throw new TypeError('poseAt takes a plan from planScene3d');
   if (typeof t !== 'number' || !Number.isFinite(t)) throw new TypeError(`poseAt's t is a number of seconds — not ${String(t)}`);
-  const c = cameraAt(plan.camera, plan.moves, Math.max(0, Math.min(plan.seconds, t))), eye = eyeOf(c), fine = (v) => Math.round(v * 1e6) / 1e6 + 0;
+  const c = cameraAt(plan.camera, plan, Math.max(0, Math.min(plan.seconds, t))), eye = eyeOf(c), fine = (v) => Math.round(v * 1e6) / 1e6 + 0;
   const camera = { target: c.target.map(place), azimuth: fine(c.azimuth), elevation: fine(c.elevation), distance: place(c.distance), focal: fine(c.focal), aperture: fine(c.aperture ?? 0), focus: place(c.focus ?? c.distance), shift: [...(c.shift ?? [0, 0])] };
   return { t: place(t), camera, eye: eye.map(place), cast: Object.fromEntries(plan.cast.map((x) => [x.name, castPose(plan, x, t, eye)])), props: Object.fromEntries(plan.props.map((x) => [x.name, propPose(plan, x, t)])) };
 }

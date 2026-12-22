@@ -66,11 +66,12 @@ so a model's own stance is kept. A travel that is cut short lets go of its heigh
   `{azimuth, elevation}` in degrees; `size` a word or a share of the frame's height (of several subjects, the ball round them all: a pair side by side fills a wide frame at about 1.2); `place` where in the frame the subject sits, a word
   (`'left high'`, by thirds) or two shares; `blur` how soft what is out of focus goes.
 - With no `do`, it flies there if there is time and cuts if there is not. `drift` creeps while it holds; `follow` keeps a
-  moving subject in the same place, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
+  moving subject in the same place, a face too as its body tips, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
 - What the camera can put right by itself it does, a shot at a time from the first: a flight with no time to land and half a second to look is flown faster or cut (one whose own `seconds` fit is kept, so views can be flown through), a view from
   below stops at the floor. What an author asked for is changed only when it cannot be; the rest is a finding with its fix.
 
-**Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A prop
+**Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A shot on
+one prop that lies flat, a rug or a closed book, frames it by its longest side, and with no `from` looks from above. A prop
 the subject stands in (a chip in its board, everyone in the room) hides nothing.
 That is enough to know whether a face is hidden or a view is cut off, and needs no mesh and no renderer. It is an estimate:
 a renderer whose model is wider than its height says can still cross the edge of the frame.

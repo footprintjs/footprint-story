@@ -48,7 +48,7 @@ export interface Scene3dIntent {
 }
 
 /** One held view and how it is reached. `reason` says why it is a flight or a cut. */
-export interface CameraSegment { readonly at: number; readonly landed: number; readonly until: number; readonly do: ShotDo; readonly on: readonly string[]; readonly from: string | Required<ViewDegrees>; readonly camera: ReadCamera; readonly move: CameraMove | null; readonly drift: ShotDrift | null; readonly follow: string | null; /** What the camera was following before: a flight lets go of it as it leaves. */ readonly leaves: string | null; readonly reason: string }
+export interface CameraSegment { readonly at: number; readonly landed: number; readonly until: number; readonly do: ShotDo; readonly on: readonly string[]; readonly from: string | Required<ViewDegrees>; readonly camera: ReadCamera; readonly move: CameraMove | null; readonly drift: ShotDrift | null; /** What it follows, a face too. */ readonly follow: string | null; /** What the camera was following before: a flight lets go of it as it leaves. */ readonly leaves: string | null; readonly reason: string }
 /** Something the planner saw through the camera or in the acting: what, when, and the fix. `note` is worth knowing and not a fault. */
 export interface Scene3dFinding { readonly critic: string; readonly level: 'error' | 'warn' | 'note'; readonly on: string; readonly at: number; readonly message: string; readonly fix: string; readonly shot?: number }
 interface Change<T> { readonly at: number; readonly seconds: number; readonly from: T; readonly to: T }
