@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **A 3D scene as data** (`footprint-story/scene3d`, new door). `planScene3d({seconds, words, cast, props, acts, shots})`
+  takes who is in a scene, what is said, what they do and where the camera goes, and gives small tracks; `poseAt(plan, t)`
+  gives every number a renderer needs to draw that moment. It draws nothing and needs no renderer: the camera is the shot
+  door's, so each view, flight and hold is checked before a frame exists, and `plan.findings` says in words what is wrong
+  and the fix. A flight with no time to land is flown faster or cut, and a view from below stops at the floor; `plan.fixes`
+  says so.
+- **Acting for a face** (`footprint-story/face`, new door). Mouth shapes from a voice's word timings (or Rhubarb Lip Sync
+  cues), blinks that fall between words, eyes that lead the head, moods, gestures, and nods on the words that carry a line.
+  Words not in Latin letters open and shut the mouth by the syllable.
+- **The planner as a chart** (`footprint-story/scene3dflow`, new door; needs footprintjs). `runScene3dFlow(intent, {sink})`
+  gives the same plan and a record that says why each shot flies or cuts; `scene3dFlow()` mounts whole in a bigger chart.
+
 ## 0.47.0 — read recordings with Foottrace 4
 
 - Read recordings with Foottrace 4 when using FootPrintJS 15.2.0. Charts and captions still work without installing the recording reader.

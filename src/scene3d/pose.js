@@ -1,0 +1,50 @@
+/**
+ * One moment of a planned scene: everything a renderer needs to draw it, worked out from the plan's tracks.
+ *
+ *   poseAt(plan, t) → { t, camera, eye, cast: {name: {…}}, props: {name: {…}} }
+ *
+ * WHY rounded: two frames that would look the same have the same numbers, so a renderer can keep a drawn frame by them.
+ * Places keep a tenth of a millimetre in metres; angles a hundredth of a degree.
+ */
+import { seeded } from '../seed/seeded.js';
+import { dartAt, gazeAt } from '../face/gaze.js';
+import { lidsAt } from '../face/blinks.js';
+import { mouthShapeAt } from '../face/mouth.js';
+import { moodNumbersAt } from '../face/moods.js';
+import { gestureAt } from '../face/gestures.js';
+import { nodAt } from '../face/nods.js';
+import { glowAt, placeAt, shownAt, turnAt } from './moves.js';
+import { cameraAt } from './shoot.js';
+import { anglesTo, lookPoint } from './act.js';
+
+/** Breathing and the slow shift of weight, in seconds and degrees. Starting choices, ours. */
+export const IDLE = Object.freeze({ breath: 3.6, sway: 5.3, swayDeg: 0.9 });
+const TAU = Math.PI * 2, place = (v) => Math.round(v * 1e4) / 1e4 + 0, angle = (v) => Math.round(v * 100) / 100 + 0;
+const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fn(v)]));
+
+/** Where a camera's eye is. */
+export const eyeOf = (c) => { const ce = Math.cos(c.elevation); return [c.target[0] + c.distance * ce * Math.sin(c.azimuth), c.target[1] + c.distance * Math.sin(c.elevation), c.target[2] + c.distance * ce * Math.cos(c.azimuth)]; };
+
+function castPose(plan, c, t, eye) {
+  const track = plan.moves[c.name], face = plan.faces[c.name], { at, lean, squash } = placeAt(track, t), phase = seeded(`idle:${c.name}`)() * TAU;
+  const look = gazeAt(face.looks.map((l) => ({ at: l.at, to: (s) => anglesTo(plan, c, lookPoint(plan, l.to, s, eye), s) })), t), dart = dartAt(c.name, t), mood = moodNumbersAt(face.moods, t), arms = gestureAt(face.gestures, t), sway = c.idle * IDLE.swayDeg * Math.sin(TAU * t / IDLE.sway + phase);
+  return { at: at.map(place), turn: angle(turnAt(track, t)), lean: lean.map(angle), sway: angle(sway), squash: place(squash), breath: place(c.idle * 0.5 * (1 - Math.cos(TAU * t / IDLE.breath + phase))),
+    head: { yaw: angle(look.head.yaw + arms.head.yaw), pitch: angle(look.head.pitch + arms.head.pitch - nodAt(face.nods, t)), roll: angle(arms.head.roll - sway * 0.6) },
+    eyes: { yaw: angle(look.eyes.yaw + c.idle * dart.yaw), pitch: angle(look.eyes.pitch + c.idle * dart.pitch) },
+    lids: place(mood.lids * (1 - lidsAt(face.blinks, t))), brow: place(mood.brow), frown: place(mood.frown), smile: place(mood.smile), mouth: each(mouthShapeAt(face.mouth, t), place),
+    arms: { left: each(arms.left, angle), right: each(arms.right, angle) } };
+}
+
+function propPose(plan, p, t) {
+  const track = plan.moves[p.name], { at, lean } = placeAt(track, t);
+  return { at: at.map(place), turn: angle(turnAt(track, t)), lean: lean.map(angle), scale: place(shownAt(track, t)), glow: place(glowAt(track, t)) };
+}
+
+/** The scene at t seconds: frozen plain numbers. Angles are degrees, but the camera's, which are the shot door's radians. */
+export function poseAt(plan, t) {
+  if (plan?.version !== 1 || !plan.camera || !plan.faces) throw new TypeError('poseAt takes a plan from planScene3d');
+  if (typeof t !== 'number' || !Number.isFinite(t)) throw new TypeError(`poseAt's t is a number of seconds — not ${String(t)}`);
+  const c = cameraAt(plan.camera, plan.moves, Math.max(0, Math.min(plan.seconds, t))), eye = eyeOf(c), fine = (v) => Math.round(v * 1e6) / 1e6 + 0;
+  const camera = { target: c.target.map(place), azimuth: fine(c.azimuth), elevation: fine(c.elevation), distance: place(c.distance), focal: fine(c.focal), aperture: fine(c.aperture ?? 0), focus: place(c.focus ?? c.distance), shift: [...(c.shift ?? [0, 0])] };
+  return { t: place(t), camera, eye: eye.map(place), cast: Object.fromEntries(plan.cast.map((x) => [x.name, castPose(plan, x, t, eye)])), props: Object.fromEntries(plan.props.map((x) => [x.name, propPose(plan, x, t)])) };
+}

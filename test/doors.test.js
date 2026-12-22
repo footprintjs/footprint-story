@@ -1,4 +1,4 @@
-// The fifteen doors (the record door and the mapflow door, the two that reach a package, are the last tests; the choreography doors, 0.42.0, are at the end). The pure door ('footprint-story'), the motion door ('footprint-story/motion'), the storyboard door
+// The eighteen doors (the record door and the mapflow door, the two that reach a package, are the last tests; the choreography doors, 0.42.0, and the face and 3D scene doors, 0.48.0, are at the end). The pure door ('footprint-story'), the motion door ('footprint-story/motion'), the storyboard door
 // ('footprint-story/storyboard'), the shot door ('footprint-story/shot'), the isometric door ('footprint-story/isometric'), the layout door ('footprint-story/layout'), the human door ('footprint-story/human'), the geometry door ('footprint-story/geometry') and the body door ('footprint-story/body') run in a browser: nothing they reach may import a Node module, or every React project
 // that bundles them breaks. The voice door
 // ('footprint-story/voice') is Node only. The motion door is its own: the pure door never loads it, so a page that
@@ -56,14 +56,14 @@ const NAME_RULE = 'src/names/name.js';
  *  reach it — the shot door (cut-off shares), the isometric door (a way through a box of words), the choreography door
  *  with the choreographyflow door that runs its critics (a plate's covered share, a route under a device). */
 const PLANE = 'src/plane/';
-const GEOM_DOORS = ['geometry.js', 'shot.js', 'human.js', 'humanflow.js'];
+const GEOM_DOORS = ['geometry.js', 'shot.js', 'human.js', 'humanflow.js', 'scene3d.js', 'scene3dflow.js'];
 /** The body maths (footprint-story/body's folder). Since 0.40.0 the human door's body moves (src/human/body/) solve on it,
  *  so the human and humanflow doors reach it — never the reverse: the body door never loads src/human. */
 const BODY = 'src/body/';
 const BODY_DOORS = ['body.js', 'human.js', 'humanflow.js'];
 
 test('the pure door, the motion door, the storyboard door, the shot door, the isometric door, the layout door, the geometry door and the body door reach no Node module and no package: they run in a browser', () => {
-  for (const [file, specs] of [...reach('index.js'), ...reach('motion.js'), ...reach('storyboard.js'), ...reach('shot.js'), ...reach('isometric.js'), ...reach('layout.js'), ...reach('geometry.js'), ...reach('body.js'), ...reach('choreography.js')]) {
+  for (const [file, specs] of [...reach('index.js'), ...reach('motion.js'), ...reach('storyboard.js'), ...reach('shot.js'), ...reach('isometric.js'), ...reach('layout.js'), ...reach('geometry.js'), ...reach('body.js'), ...reach('choreography.js'), ...reach('face.js'), ...reach('scene3d.js')]) {
     for (const s of specs) {
       assert.ok(!NODE.has(s) && !s.startsWith('node:'), `${relative(file)} imports ${s}: the pure door must run in a browser`);
       assert.ok(s.startsWith('.'), `${relative(file)} imports the package ${s}: footprint-story has no dependencies`);
@@ -96,7 +96,7 @@ test('every source file is behind exactly one door, only the voice door reaches 
 const typesOf = (file) => { const text = readFileSync(file, 'utf8'); return [text, ...[...text.matchAll(/^export \* from '(\.[^']+)\.js';/gm)].map((m) => typesOf(path.resolve(path.dirname(file), `${m[1]}.d.ts`)))].join('\n'); };
 
 test('every public symbol has one door, and its types declare it', async () => {
-  const doors = { 'index.js': Object.keys(await import('../index.js')), 'voice.js': Object.keys(await import('../voice.js')), 'motion.js': Object.keys(await import('../motion.js')), 'storyboard.js': Object.keys(await import('../storyboard.js')), 'shot.js': Object.keys(await import('../shot.js')), 'isometric.js': Object.keys(await import('../isometric.js')), 'layout.js': Object.keys(await import('../layout.js')), 'record.js': Object.keys(await import('../record.js')), 'mapflow.js': Object.keys(await import('../mapflow.js')), 'human.js': Object.keys(await import('../human.js')), 'geometry.js': Object.keys(await import('../geometry.js')), 'humanflow.js': Object.keys(await import('../humanflow.js')), 'body.js': Object.keys(await import('../body.js')), 'choreography.js': Object.keys(await import('../choreography.js')), 'choreographyflow.js': Object.keys(await import('../choreographyflow.js')) };
+  const doors = { 'index.js': Object.keys(await import('../index.js')), 'voice.js': Object.keys(await import('../voice.js')), 'motion.js': Object.keys(await import('../motion.js')), 'storyboard.js': Object.keys(await import('../storyboard.js')), 'shot.js': Object.keys(await import('../shot.js')), 'isometric.js': Object.keys(await import('../isometric.js')), 'layout.js': Object.keys(await import('../layout.js')), 'record.js': Object.keys(await import('../record.js')), 'mapflow.js': Object.keys(await import('../mapflow.js')), 'human.js': Object.keys(await import('../human.js')), 'geometry.js': Object.keys(await import('../geometry.js')), 'humanflow.js': Object.keys(await import('../humanflow.js')), 'body.js': Object.keys(await import('../body.js')), 'choreography.js': Object.keys(await import('../choreography.js')), 'choreographyflow.js': Object.keys(await import('../choreographyflow.js')), 'face.js': Object.keys(await import('../face.js')), 'scene3d.js': Object.keys(await import('../scene3d.js')), 'scene3dflow.js': Object.keys(await import('../scene3dflow.js')) };
   const all = Object.values(doors).flat();
   assert.deepEqual(all.filter((name, i) => all.indexOf(name) !== i), [], 'a symbol with two doors');
   for (const [door, names] of Object.entries(doors)) {
@@ -164,10 +164,10 @@ test('the minimum-jerk law and the geometry are leaves: they import nothing outs
   const geom = filesUnder('src/geom');
   assert.ok(geom.length > 0);
   for (const f of geom) for (const s of specifiers(path.join(root, f))) assert.ok(s.startsWith('./') && !s.slice(2).includes('/'), `${f} imports ${s}: the geometry leaf imports only its own files`);
-  const doors = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js'];
+  const doors = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js', 'face.js', 'scene3d.js', 'scene3dflow.js'];
   for (const door of doors) {
     const reached = [...reach(door).keys()].map(relative);
-    assert.equal(reached.includes(MIN_JERK), ['shot.js', 'human.js', 'humanflow.js', 'choreography.js', 'choreographyflow.js'].includes(door), `${door} ${reached.includes(MIN_JERK) ? 'reaches' : 'does not reach'} the minimum-jerk law`);
+    assert.equal(reached.includes(MIN_JERK), ['shot.js', 'human.js', 'humanflow.js', 'choreography.js', 'choreographyflow.js', 'face.js', 'scene3d.js', 'scene3dflow.js'].includes(door), `${door} ${reached.includes(MIN_JERK) ? 'reaches' : 'does not reach'} the minimum-jerk law`);
     assert.equal(reached.some((f) => f.startsWith(GEOM)), GEOM_DOORS.includes(door), `${door} ${reached.some((f) => f.startsWith(GEOM)) ? 'reaches' : 'does not reach'} the geometry leaf`);
   }
   // one copy: the geometry door reaches every geometry file and nothing else, and no file outside src/geom defines a quaternion product or slerp
@@ -230,7 +230,7 @@ test('the body door is pure — no Node module, no package — and reaches src/b
 test('the name rule is one leaf: it imports nothing, it is the only file of src/names, and exactly the human, humanflow and body doors reach it', () => {
   assert.deepEqual(specifiers(path.join(root, NAME_RULE)), [], `${NAME_RULE} imports nothing`);
   assert.deepEqual(filesUnder('src/names'), [NAME_RULE]);
-  for (const door of ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js']) {
+  for (const door of ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js', 'face.js', 'scene3d.js', 'scene3dflow.js']) {
     const reached = [...reach(door).keys()].map(relative).includes(NAME_RULE);
     assert.equal(reached, ['human.js', 'humanflow.js', 'body.js'].includes(door), `${door} ${reached ? 'reaches' : 'does not reach'} the name rule`);
   }
@@ -254,7 +254,7 @@ const FRAME_ZOOM = 'src/layout/frame.js';
  *  the minimum-jerk law, at the shared camera pace) and the layout's frameZoom — each a file that imports nothing outside
  *  its own leaf. */
 const CHOREOGRAPHY_MAY = (f) => f === 'choreography.js' || f.startsWith('src/choreography/') || f === SEED || f.startsWith(PLANE) || f === TURNS || f.startsWith(SPOKEN) || f === SPRING || f === MIN_JERK || f === CAMERA_PACE || f === FRAME_ZOOM;
-const ALL_DOORS = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js'];
+const ALL_DOORS = ['index.js', 'voice.js', 'motion.js', 'storyboard.js', 'shot.js', 'isometric.js', 'layout.js', 'record.js', 'mapflow.js', 'human.js', 'geometry.js', 'humanflow.js', 'body.js', 'choreography.js', 'choreographyflow.js', 'face.js', 'scene3d.js', 'scene3dflow.js'];
 
 test('the choreography door is pure — no Node module, no package — and reaches src/choreography, the seed rule, the plane leaf, the turns reader and the spoken leaf only; no other door but choreographyflow reaches src/choreography, and every file there is behind it', () => {
   const door = reach('choreography.js');
@@ -290,14 +290,36 @@ test('the choreographyflow door reaches footprintjs alone, its own folder, and w
   for (const f of filesUnder('src/choreographyflow')) assert.ok(flow.has(path.join(root, f)), `${f} is behind no door`);
 });
 
-test('the plane leaf imports only its own files, is reached by exactly the shot, isometric, choreography and choreographyflow doors, and no door hands it out', async () => {
+test('the plane leaf imports only its own files, is reached by exactly the shot, isometric, choreography and choreographyflow doors and the 3D scene ones that look through its camera, and no door hands it out', async () => {
   const plane = filesUnder('src/plane');
   assert.deepEqual(plane.sort(), ['src/plane/polygon.js', 'src/plane/slab.js']);
   for (const f of plane) for (const s of specifiers(path.join(root, f))) assert.ok(s.startsWith('./') && !s.slice(2).includes('/'), `${f} imports ${s}: the plane leaf imports only its own files`);
   for (const door of ALL_DOORS) {
     const reached = [...reach(door).keys()].map(relative).some((f) => f.startsWith(PLANE));
-    assert.equal(reached, ['shot.js', 'isometric.js', 'choreography.js', 'choreographyflow.js'].includes(door), `${door} ${reached ? 'reaches' : 'does not reach'} the plane leaf`);
+    assert.equal(reached, ['shot.js', 'isometric.js', 'choreography.js', 'choreographyflow.js', 'scene3d.js', 'scene3dflow.js'].includes(door), `${door} ${reached ? 'reaches' : 'does not reach'} the plane leaf`);
     const names = Object.keys(await import(`../${door}`));
     for (const n of ['keep', 'clipTo', 'areaOf', 'rectangle', 'middleOf', 'slabClip']) assert.ok(!names.includes(n), `${door} hands out ${n}: the plane leaf is shared, never a door's`);
   }
+});
+
+/** What the face door reaches besides its own folder: the seed rule and the minimum-jerk law. */
+const FACE_MAY = (f) => f === 'face.js' || f.startsWith('src/face/') || f === SEED || f === MIN_JERK;
+/** What the 3D scene's steps reach: their folder, the face maths, and the shot door's camera with the leaves it stands on. */
+const SCENE3D_MAY = (f) => f.startsWith('src/scene3d/') || f.startsWith('src/shot/') || (FACE_MAY(f) && f !== 'face.js') || f.startsWith(GEOM) || f.startsWith(PLANE) || f === CAMERA_PACE;
+
+test('the face door reaches src/face, the seed rule and the minimum-jerk law only: a page that moves a mouth loads no camera', () => {
+  const face = [...reach('face.js').keys()].map(relative);
+  for (const f of face) assert.ok(FACE_MAY(f), `${f}: the face door reaches its own folder, the seed rule and the minimum-jerk law only`);
+  for (const f of filesUnder('src/face')) assert.ok(face.includes(f), `${f} is behind no door`);
+  for (const other of ALL_DOORS.filter((d) => !['face.js', 'scene3d.js', 'scene3dflow.js'].includes(d))) for (const [file] of reach(other)) assert.ok(!relative(file).startsWith('src/face/'), `${relative(file)} (behind ${other}): src/face loads only through its own door and the 3D scene ones`);
+});
+
+test('the 3D scene doors reach the steps and what they stand on; only the flow door reaches a package, footprintjs', () => {
+  const plan = [...reach('scene3d.js').keys()].map(relative), flow = reach('scene3dflow.js');
+  for (const f of plan) assert.ok(f === 'scene3d.js' || SCENE3D_MAY(f), `${f}: the scene3d door reaches its own folder, src/face, src/shot and their leaves only`);
+  for (const f of filesUnder('src/scene3d')) assert.ok(plan.includes(f), `${f} is behind no door`);
+  for (const [file] of flow) { const f = relative(file); assert.ok(f === 'scene3dflow.js' || f.startsWith('src/scene3dflow/') || SCENE3D_MAY(f), `${f}: the scene3dflow door reaches its own folder and the planner's steps`); }
+  for (const f of filesUnder('src/scene3dflow')) assert.ok(flow.has(path.join(root, f)), `${f} is behind no door`);
+  assert.deepEqual([...new Set([...flow].flatMap(([, specs]) => specs.filter((s) => !s.startsWith('.'))).map((s) => s.split('/')[0]))], ['footprintjs'], 'footprintjs, the caller\'s own (an optional peer), and no Node module');
+  for (const other of ALL_DOORS.filter((d) => !d.startsWith('scene3d'))) for (const [file] of reach(other)) assert.ok(!relative(file).startsWith('src/scene3d'), `${relative(file)} (behind ${other}): the 3D scene loads only through its own doors`);
 });
