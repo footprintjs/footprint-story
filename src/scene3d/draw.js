@@ -1,8 +1,8 @@
 /**
  * What a renderer draws: the scene's shapes once, and for each moment only what moved.
  *
- *   buildScene3d(plan, models)  → { frame, look, paints, objects, … }                          once
- *   drawScene3d(built, t)       → { t, camera, eye, at: {object: [12 numbers]}, lit, shown }    each frame
+ *   buildScene3d(plan, models)  → { frame, look, paints, objects, pictures, … }                                  once
+ *   drawScene3d(built, t)       → { t, camera, eye, at: {object: [12 numbers]}, lit, shown, holes, pictured }    each frame
  *
  * An object is every solid of one paint on one node: a renderer makes a mesh of it and never opens it again. WHY the whole
  * of a pose is worked out here: a knee, a blink or a drawer is the same maths whoever draws it, so a renderer is told where
@@ -21,12 +21,15 @@ const digits = (v) => Math.round(v * 1e5) / 1e5 + 0;
 /** A thing nobody drew yet: a block of its size, so a scene can be seen before it has models. */
 const standIn = ([w, h, d], round) => ({ paints: { body: { colour: '#8a94a6', rough: 0.6 } }, parts: [round ? { ball: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], paint: 'body' } : { box: [w, h, d], round: Math.min(w, h, d) * 0.12, at: [0, h / 2, 0], paint: 'body' }] });
 
+/** The hole written on a node or above it: a part has one at the most. */
+function holeOver(nodes, i) { for (let k = i; k >= 0; k = nodes[k].parent) if (nodes[k].hole) return nodes[k].hole; return null; }
+
 /** The scene's shapes: every thing's model built and sorted into objects. `models` are the specs the scene was planned with. */
 export function buildScene3d(given, models = {}) {
   if (given?.version !== 1 || !given.camera) throw new TypeError('buildScene3d takes a plan from planScene3d');
   // a plan kept as JSON is the caller's own to edit: what is built holds a copy
   const plan = Object.isFrozen(given) ? given : structuredClone(given);
-  const read = new Map(), things = [], paints = {}, objects = [];
+  const read = new Map(), things = [], paints = {}, objects = [], pictures = new Set();
   const modelOf = (thing, size) => {
     const key = Object.hasOwn(models, thing.model) ? thing.model : null;
     if (key === null) return readModel(standIn(size, thing.round));
@@ -35,11 +38,18 @@ export function buildScene3d(given, models = {}) {
   };
   for (const [kind, list] of [['cast', plan.cast], ['props', plan.props]]) for (const thing of list) {
     const size = thing.size ?? [thing.height * 0.6, thing.height, thing.height * 0.4], model = modelOf(thing, size), byKey = new Map();
+    /** The scene's own name of one of the model's paints, as this thing has it. */
+    const painted = (paint) => {
+      const own = Object.hasOwn(thing.colours, paint), name = `${own ? `${thing.name}:` : ''}${thing.model}/${paint}`;
+      if (!Object.hasOwn(paints, name)) {
+        paints[name] = own ? { ...model.paints[paint], colour: thing.colours[paint] } : model.paints[paint];
+        for (const picture of paints[name].picture?.of ?? []) pictures.add(picture);
+      }
+      return name;
+    };
     for (const s of model.solids) {
-      const paint = `${thing.model}/${s.paint}`, part = model.nodes[s.node].name, key = `${thing.name}/${s.node}${part ? ` ${part}` : ''}/${s.paint}`;
-      const own = Object.hasOwn(thing.colours, s.paint) ? { ...model.paints[s.paint], colour: thing.colours[s.paint] } : model.paints[s.paint], name = own === model.paints[s.paint] ? paint : `${thing.name}:${paint}`;
-      paints[name] ??= own;
-      if (!byKey.has(key)) byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: name, solids: [] });
+      const part = model.nodes[s.node].name, key = `${thing.name}/${s.node}${part ? ` ${part}` : ''}/${s.paint}`;
+      if (!byKey.has(key)) { const hole = holeOver(model.nodes, s.node); byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: painted(s.paint), solids: [], ...(hole ? { hole: { edge: hole.edge === null ? null : painted(hole.edge) } } : {}) }); }
       const { node, paint: _, ...solid } = s;
       byKey.get(key).solids.push(solid);
     }
@@ -48,7 +58,7 @@ export function buildScene3d(given, models = {}) {
     things.push({ kind, name: thing.name, model, scale: model.unit * (kind === 'cast' ? thing.height / model.size[1] : 1), stretch });
     objects.push(...byKey.values());
   }
-  return deepFreeze({ version: 1, seconds: plan.seconds, fps: plan.fps, frame: plan.frame, look: plan.look, plan, things, paints, objects });
+  return deepFreeze({ version: 1, seconds: plan.seconds, fps: plan.fps, frame: plan.frame, look: plan.look, plan, things, paints, objects, pictures: [...pictures].sort() });
 }
 
 /** How far a thing leans the way it faces and to its own side, in degrees: `lean` is toward the scene's +x and +z, however it is turned. */
@@ -76,16 +86,29 @@ function propNodes({ model, scale, stretch }, pose, t) {
   return { nodes: nodesAt(model.nodes, root, state), state };
 }
 
-/** One frame: where every object is, how lit and how much of it is there. `lit` and `shown` hold only what is not as painted. */
+/** How bright a paint is with its dials as they are. */
+const litBy = (paint, state) => Math.max(0, paint.glow + Object.entries(paint.lit ?? {}).reduce((n, [dial, k]) => n + k * (state[dial] ?? 0), 0));
+/** How far under its step a dial may be and have come to it. WHY: a pose's numbers are rounded to 1e-4 (pose.js), so the frame at 2/24 s says 0.0833. */
+const NEARLY = 5.001e-5;
+/** The picture a paint has come to: time goes round and round them, any other dial stops at the last. */
+function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?? 0) + NEARLY) * rate), n = of.length; return of[by === 'time' ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))]; }
+
+/**
+ * One frame: where every object is, how lit and how much of it is there. `lit` and `shown` hold only what is not as painted;
+ * `holes` the ball of nothing in an object, {at, r, wide, glow} in the scene's space, its rim `wide` and as bright as `glow`;
+ * `pictured` the name of the picture each picture paint shows.
+ */
 export function drawScene3d(built, t) {
-  const pose = poseAt(built.plan, t), at = {}, lit = {}, shown = {}, things = new Map();
+  const pose = poseAt(built.plan, t), at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, things = new Map();
   for (const thing of built.things) things.set(thing.name, thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }) : propNodes(thing, pose.props[thing.name], pose.t));
   for (const o of built.objects) {
     const { nodes, state } = things.get(o.thing), node = nodes[o.node], paint = built.paints[o.paint];
     if (node.show < 0.004) { shown[o.name] = 0; continue; }
     at[o.name] = node.m.map(digits);
     if (node.show < 1) shown[o.name] = digits(node.show);
-    if (paint.lit) lit[o.name] = digits(Math.max(0, paint.glow + Object.entries(paint.lit).reduce((n, [dial, k]) => n + k * (state[dial] ?? 0), 0)));
+    if (paint.lit) lit[o.name] = digits(litBy(paint, state));
+    if (paint.picture) pictured[o.name] = pictureAt(paint.picture, state);
+    if (node.hole) holes[o.name] = { at: node.hole.at.map(digits), r: digits(node.hole.r), wide: digits(node.hole.wide), glow: o.hole.edge === null ? 0 : digits(litBy(built.paints[o.hole.edge], state)) };
   }
-  return { t: pose.t, camera: pose.camera, eye: pose.eye, at, lit, shown };
+  return { t: pose.t, camera: pose.camera, eye: pose.eye, at, lit, shown, holes, pictured };
 }

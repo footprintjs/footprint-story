@@ -34,6 +34,8 @@ the cast grows whole to its `height`. With no models, `model` is a name for the 
 
 **To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
 blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
+A frame says `at` (twelve numbers for each object), `lit` and `shown` where they are not as painted, `holes` (the ball of nothing
+an object has now, in the scene's space, with its rim) and `pictured` (the name of the picture on each sheet).
 
 **Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`,
 `'leap'` with how `high`, or `'walk'`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is

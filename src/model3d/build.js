@@ -1,9 +1,10 @@
 /**
- * A model built: its parts as three plain solids a renderer can draw without knowing what they are, each on the node it moves with.
+ * A model built: its parts as four plain solids a renderer can draw without knowing what they are, each on the node it moves with.
  *
  *   block    {m, size, round}          a box with round edges; a ball is one that is all edge, a rod one that is long
  *   turned   {m, outline, sides}       an outline [radius, y] spun about y
  *   letters  {m, text, size, align, font}  text facing +z, its middle line on y = 0
+ *   sheet    {m, size, round}          a flat sheet facing +z, its middle at zero; a picture fills it, its top at +y
  *
  * `m` places the solid in its node (matrix.js: twelve numbers). WHY nodes: a board of four thousand parts is one thing that
  * never moves, so a renderer builds it once; only what a dial moves gets a node of its own.
@@ -18,6 +19,7 @@ const HOOP = 12;
 function solidsOf(part, m) {
   const { kind } = part;
   if (kind === 'box') return [{ kind: 'block', m, size: part.size, round: Math.min(part.round, Math.min(...part.size) / 2) }];
+  if (kind === 'sheet') return [{ kind: 'sheet', m, size: part.size, round: Math.min(part.round, Math.min(...part.size) / 2) }];
   if (kind === 'ball') return [{ kind: 'block', m: inside(m, placed([0, 0, 0], [0, 0, 0], part.size)), size: [2, 2, 2], round: 1 }];
   if (kind === 'ring') return [{ kind: 'turned', m, sides: 96, outline: Array.from({ length: HOOP + 1 }, (_, i) => [part.r + part.thick / 2 * Math.cos(Math.PI * 2 * i / HOOP), part.thick / 2 * Math.sin(Math.PI * 2 * i / HOOP)]) }];
   if (kind === 'turned') return [{ kind: 'turned', m, sides: part.sides, outline: part.outline }];
@@ -34,16 +36,17 @@ function solidsOf(part, m) {
 function reachOf(solid) {
   if (solid.kind === 'turned') { const r = Math.max(...solid.outline.map((p) => p[0])), ys = solid.outline.map((p) => p[1]); return [[-r, Math.min(...ys), -r], [r, Math.max(...ys), r]]; }
   if (solid.kind === 'letters') { const w = solid.text.length * solid.size * 0.32; return [[-w, -solid.size / 2, 0], [w, solid.size / 2, 0]]; }
-  return [solid.size.map((v) => -v / 2), solid.size.map((v) => v / 2)];
+  const [w, h, d = 0] = solid.size;
+  return [[-w / 2, -h / 2, -d / 2], [w / 2, h / 2, d / 2]];
 }
 
 /** How many shapes and groups a list makes, every repeat counted. WHY counted before anything is made: repeats inside repeats
  *  multiply, and a few lines, empty groups too, could ask for more than any machine holds. */
 export const countOf = (parts) => parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.kind === 'parts' ? 1 + countOf(p.parts) : p.points ? p.points.length - 1 : 1), 0);
 
-/** Read parts as nodes and solids: {nodes: [{name, parent, at, turn, grow, show, moves}], solids: [{node, paint, …}]}. Node 0 is the model itself. */
+/** Read parts as nodes and solids: {nodes: [{name, parent, at, turn, grow, show, moves, hole}], solids: [{node, paint, …}]}. Node 0 is the model itself. */
 export function buildParts(parts, f = null) {
-  const nodes = [{ name: null, parent: -1, at: [0, 0, 0], turn: [0, 0, 0], grow: [1, 1, 1], show: 1, moves: [] }], solids = [], whole = countOf(parts);
+  const nodes = [{ name: null, parent: -1, at: [0, 0, 0], turn: [0, 0, 0], grow: [1, 1, 1], show: 1, moves: [], hole: null }], solids = [], whole = countOf(parts);
   if (whole > MODEL_LIMITS.parts) { f?.say('parts', `make ${whole.toPrecision(3)} shapes and groups with their repeats, and ${MODEL_LIMITS.parts} is the most`); return { nodes, solids }; }
   const add = (list, node, m) => {
     for (const part of list) {
@@ -51,11 +54,11 @@ export function buildParts(parts, f = null) {
       for (let i = 0; i < n; i++) {
         const copy = i ? inside(m, placed(part.repeat.step.map((v) => v * i), part.repeat.turn.map((v) => v * i))) : m;
         let here = node, place;
-        if (part.moves.length || part.show < 1 || part.name) {
-          // a part that moves is a node of its own; where its copy stands is a still one round it
+        if (part.moves.length || part.show < 1 || part.name || part.hole) {
+          // a part that moves, or has a hole, is a node of its own; where its copy stands is a still one round it
           let parent = node;
-          if (copy.some((v, j) => v !== NOWHERE[j])) { nodes.push({ name: null, parent: node, m: copy }); parent = nodes.length - 1; }
-          nodes.push({ name: part.name, parent, at: part.at, turn: part.turn, grow: part.grow, show: part.show, moves: part.moves }); here = nodes.length - 1; place = NOWHERE;
+          if (copy.some((v, j) => v !== NOWHERE[j])) { nodes.push({ name: null, parent: node, m: copy, hole: null }); parent = nodes.length - 1; }
+          nodes.push({ name: part.name, parent, at: part.at, turn: part.turn, grow: part.grow, show: part.show, moves: part.moves, hole: part.hole }); here = nodes.length - 1; place = NOWHERE;
         } else place = inside(copy, placed(part.at, part.turn, part.grow));
         if (part.kind === 'parts') add(part.parts, here, place);
         else for (const s of solidsOf(part, place)) solids.push({ node: here, paint: part.paint, ...s });

@@ -555,3 +555,16 @@ const stepsOf: WalkSteps | undefined = stepsPlan.moves.ana?.places[0]?.walk, foo
 export const walkedIn3d: unknown[] = [walkBy, stepsOf?.lead, footChange && 'land' in footChange ? footChange.to.at : footChange?.at, walkLegs?.hip, footNow?.roll, readModel(chestModel).body?.legs?.sole.toe, gestureAt([], 1, null, { left: { raise: 10 } }).left.raise];
 // @ts-expect-error a part is one shape
 export const twoShapes: Part3d = { box: [1, 1, 1], ball: 1, paint: 'gold' };
+
+import type { Hole3d, Paint3d } from 'footprint-story/model3d';
+import type { HoleNow } from 'footprint-story/scene3d';
+const rimmed: Hole3d = { r: 0, edge: 'light', wide: 0.4 }, screenPaint: Paint3d = { picture: { of: ['page 1', 'page 2'], by: 'page' }, lit: { page: 1 } };
+const lidModel: Model3d = { dials: { opened: 0, page: 0 }, paints: { light: '#5fe3ff', lid: '#8a94a6', screen: screenPaint, poster: { picture: 'poster' } }, parts: [{ parts: [{ box: [4, 1, 4], paint: 'lid' }], hole: rimmed, moves: [{ by: 'opened', hole: 14 }] }, { sheet: [3, 2], round: 0.1, paint: 'screen' }, { box: [1, 1, 1], paint: 'lid', hole: { r: 1 } }] };
+const lidBuilt = buildScene3d(planScene3d({ seconds: 1, models: { lid: lidModel }, props: [{ name: 'lid', model: 'lid' }], shots: [{ at: 0, on: 'lid' }] }), { lid: lidModel }), lidNow: HoleNow | undefined = drawScene3d(lidBuilt, 0).holes.x;
+export const surfaces: unknown[] = [lidNow?.wide, lidBuilt.pictures[0], drawScene3d(lidBuilt, 0).pictured.x, lidBuilt.objects[0]?.hole?.edge, readModel(lidModel).paints.screen?.picture?.of[0]];
+// @ts-expect-error a paint has a colour or a picture
+export const noColour: Paint3d = { metal: 1 };
+// @ts-expect-error a picture is not patterned
+export const both: Paint3d = { picture: 'a', pattern: { kind: 'wood' } };
+// @ts-expect-error a rim has a width
+export const thinRim: Hole3d = { r: 1, edge: 'light' };
