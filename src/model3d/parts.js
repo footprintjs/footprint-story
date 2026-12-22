@@ -102,7 +102,7 @@ function holeOf(f, raw, at, paints) {
   const own = f.object(raw, at, HOLE);
   if (!own) return null;
   const edge = own.edge === undefined ? null : typeof own.edge === 'string' && Object.hasOwn(paints, own.edge) ? own.edge : f.say(`${at}.edge`, `"${String(own.edge).slice(0, 48)}" is not one of the model's paints`);
-  if (edge && paints[edge].picture) f.say(`${at}.edge`, `"${edge}" is a picture, and a rim is a colour: give it a paint that has one`);
+  if (edge && paints[edge].picture) f.say(`${at}.edge`, `"${edge}" is a picture, and a rim is a colour: name a paint with no picture`);
   if ((own.edge === undefined) !== (own.wide === undefined)) f.say(at, 'has a rim when it has both an edge (a paint) and how wide it is');
   return { at: optional(own.at, [0, 0, 0], (v) => pointOf(f, v, `${at}.at`)), r: f.number(own.r, `${at}.r`, { least: 0 }), edge, wide: optional(own.wide, 0, (v) => f.number(v, `${at}.wide`, above)) };
 }

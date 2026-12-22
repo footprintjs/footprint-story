@@ -13,7 +13,7 @@ export interface PaintRead { readonly colour: string; readonly metal: number; re
 
 /** As the dial `by` goes `from` (0) … `to` (1), the part goes from how it is written to this. Several add up. `show` is added. `hole` is how big the part's hole gets. */
 export interface PartMove { readonly by: string; readonly from?: number; readonly to?: number; readonly at?: Vector; readonly turn?: Vector; readonly grow?: number | Vector; readonly show?: number; readonly hole?: number }
-/** A ball of nothing in a part and all it holds, so what lies behind is seen through it: its middle in the part's own space, how far it goes (`r`, 0 for none yet), and its rim, a paint and how wide. */
+/** A ball of nothing in a part and all it holds, so what lies behind is seen through it: its middle in the part's own space, how far it goes (`r`, 0 for none yet), and its rim, a paint that is a colour and how wide, though never wider than `r`. */
 export type Hole3d = { readonly at?: Vector; readonly r: number } & ({ readonly edge: string; readonly wide: number } | { readonly edge?: undefined; readonly wide?: undefined });
 /** Where a part stands, how it is turned (degrees, about x, y and z), how big, how much of it shows; copies of it; how dials move it. */
 interface PartCommon { readonly at?: Vector; readonly turn?: Vector; readonly grow?: number | Vector; readonly show?: number; readonly name?: string; readonly repeat?: { readonly count: number; readonly step?: Vector; readonly turn?: Vector }; readonly moves?: readonly PartMove[]; readonly hole?: Hole3d }

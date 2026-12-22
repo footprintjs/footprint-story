@@ -12,10 +12,10 @@ import { planCameraMove, sampleCameraMove } from '../shot/move.js';
 import { readScene } from '../shot/scene.js';
 import { FLOOR, mendFor, raised } from './mend.js';
 import { faultsAt } from './seen.js';
-import { bodyOf, liesFlat, sceneAt, wayOf } from './things.js';
+import { bodyOf, flatOf, sceneAt, wayOf } from './things.js';
 
 /** `drift` is how far a held shot creeps, as a share of its distance, over the whole hold; `floor` how high the eye stays, as
- *  a share of the distance. `views` are tried in this order when a shot names none. Starting choices, ours. */
+ *  a share of the distance. `views` are tried in this order when a shot names none (viewsFor). Starting choices, ours. */
 export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: FLOOR, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
 
 const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.place === undefined ? {} : { place: s.place }), ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
@@ -26,7 +26,7 @@ const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : 
 export const restsAt = (moves, on, from, until) => on.reduce((t, name) => moves[bodyOf(name)].places.reduce((n, m) => (m.at < until ? Math.max(n, m.at + m.seconds) : n), t), from);
 
 /** The views tried for a shot that names none: for what lies flat, those from above first, for from the front it is a line. */
-const viewsFor = (plan, on) => (liesFlat(plan, on) ? [...SHOOTING.views].sort((a, b) => b.endsWith('high') - a.endsWith('high')) : SHOOTING.views);
+const viewsFor = (plan, on) => (flatOf(plan, on) ? [...SHOOTING.views].sort((a, b) => b.endsWith('high') - a.endsWith('high')) : SHOOTING.views);
 
 /** The first view in which a shot's subject is clear, else the one with least wrong: {from, camera}. A view the shot cannot
  *  have (its focus is behind the camera from there) is passed over, and refused only when there is no other. */
@@ -46,7 +46,7 @@ function clearView(plan, s, view, when) {
  *  arrives, so a body walks into the picture and not out of it. One that follows is framed where the subject is as it lands. */
 function viewOf3d(plan, i, landed, raise, until) {
   const s = plan.shots[i], when = s.follow ? landed : Math.min(until, restsAt(plan.moves, s.on, landed, until));
-  const scene = readScene(sceneAt(plan, plan.moves, when, namedBy(s))), view = (from) => readAll((f) => shotCamera(wordsOfShot(s, from), scene, f, `shots[${i}]`));
+  const scene = readScene(sceneAt(plan, plan.moves, when, namedBy(s), s.on)), view = (from) => readAll((f) => shotCamera(wordsOfShot(s, from), scene, f, `shots[${i}]`));
   const { from, camera } = s.chosen ? clearView(plan, s, view, when) : { from: s.from, camera: orRefuse(view(s.from), '3D scene') };
   return { from, camera: raise ? raised(camera) : camera };
 }

@@ -39,8 +39,8 @@ export function wayOf({ cast, moves }, name, t) {
   return headOf(c, { ...standsAt(c, moves, t), at: way });
 }
 
-/** Whether all a shot is on is one prop that lies flat. */
-export const liesFlat = ({ props }, named) => props.some((p) => named?.length === 1 && named[0] === p.name && p.size[1] < LIES * Math.min(p.size[0], p.size[2]));
+/** The one prop a shot is on, when it is on nothing else and the prop lies flat; else null. */
+export const flatOf = ({ props }, on) => (on.length === 1 && props.some((p) => p.name === on[0] && p.size[1] < LIES * Math.min(p.size[0], p.size[2])) ? on[0] : null);
 
 const front = (deg) => [Math.sin(deg * DEG), 0, Math.cos(deg * DEG)];
 const smaller = ([w, h, d]) => Math.max(w, h, d) / 2;
@@ -53,9 +53,10 @@ function holds(p, middle, turn, point) {
 
 /** The shot door's scene at t. `named` is what a shot names (all of it when null): a face stands inside its body, so a shot on
  *  the face is read without the body round it, and any other without the face; one that names both gets both. A thing not on screen yet blocks nothing.
- *  Nor does a prop the subject stands in: its box is what is known of it, and what holds a thing is open where the thing is. */
-export function sceneAt({ cast, props }, moves, t, named) {
-  const things = [], flat = liesFlat({ props }, named);
+ *  Nor does a prop the subject stands in: its box is what is known of it, and what holds a thing is open where the thing is.
+ *  `on` is what the shot looks at, when it names more than that: its focus. */
+export function sceneAt({ cast, props }, moves, t, named, on = named ?? []) {
+  const things = [], flat = flatOf({ props }, on);
   for (const c of cast) {
     const stands = standsAt(c, moves, t), face = faceName(c.name), all = named === null, faced = all || named.includes(face);
     if (all || !faced || named.includes(c.name)) things.push({ name: c.name, at: middleOf(c, stands), r: c.height / 2 });
@@ -64,7 +65,7 @@ export function sceneAt({ cast, props }, moves, t, named) {
   for (const p of props) {
     const stands = standsAt(p, moves, t), { turn } = stands, middle = middleOf(p, stands);
     if (named !== null && !named.includes(p.name) && ((moves && !isThere(moves[p.name], t)) || things.some((x) => named.includes(x.name) && holds(p, middle, turn, x.at)))) continue;
-    things.push(p.round || (flat && named[0] === p.name) ? { name: p.name, at: middle, r: smaller(p.size) } : { name: p.name, at: middle, size: [p.size[0], p.size[1]], normal: front(turn), back: true });
+    things.push(p.round || p.name === flat ? { name: p.name, at: middle, r: smaller(p.size) } : { name: p.name, at: middle, size: [p.size[0], p.size[1]], normal: front(turn), back: true });
   }
   return { up: 'y', things };
 }

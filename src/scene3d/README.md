@@ -71,7 +71,7 @@ so a model's own stance is kept. A travel that is cut short lets go of its heigh
   below stops at the floor. What an author asked for is changed only when it cannot be; the rest is a finding with its fix.
 
 **Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A shot on
-one prop that lies flat, a rug or a closed book, frames it by its width and looks from above. A prop
+one prop that lies flat, a rug or a closed book, frames it by its longest side, and with no `from` looks from above. A prop
 the subject stands in (a chip in its board, everyone in the room) hides nothing.
 That is enough to know whether a face is hidden or a view is cut off, and needs no mesh and no renderer. It is an estimate:
 a renderer whose model is wider than its height says can still cross the edge of the frame.
