@@ -16,9 +16,9 @@ is twelve numbers for each bone, and any renderer can bend it (`bentBy`, and the
 `painted`, and `fur`. A point p with shares w of bones b is at Σ w · (b's twelve numbers) · p.
 
 **Its cost:** a creature of about fifty shapes at 110 cells is 25,000 points and takes about half a second of one processor. The
-heaviest a model may ask for (`SOFT_LIMITS`: 200 shapes all through one another, at 240 cells, whatever their `melt`) takes about half a minute.
-It is looked at in 32 cells first, which tells how far it swells and how fine it can be. The last sixteen
-made are kept (`src/scene3d/draw.js`), so a film that builds its scene again waits once.
+heaviest a model may ask for (`SOFT_LIMITS`: 200 shapes all through one another, at 240 cells, whatever their `melt`) takes about half a minute,
+and about two when all of them are squeezed and turned twice over into slivers. A skin is looked at in 32 cells first, which tells how
+far it swells and how fine it can be. The last sixteen made are kept (`src/scene3d/draw.js`), so a film that builds its scene again waits once.
 
 **Limits:** a joint that folds past about 120 degrees loses some of its width, as every surface bent by shares does. A point has four
 bones and three paints at most.
