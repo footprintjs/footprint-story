@@ -1,0 +1,64 @@
+/**
+ * A model as data, read and built once: `readModel(spec)` gives what a planner needs to know of it and what a renderer draws.
+ *
+ *   { unit, size, height, foot, dials, paints, nodes, solids, body, pivot, looks }
+ *
+ * The spec: {parts, paints, dials?, unit?, body?, pivot?, looks?}. `unit` is how many of the scene's units one of the model's
+ * is, so a drawing made in centimetres stands in a scene of metres. `dials` are numbers by name, each with where it rests: what
+ * opens, folds, lights or slides, turned by a scene's `set` acts. `looks` is how much of a look the whole body turns with, for
+ * a body that is its own head.
+ */
+import { deepFreeze, orRefuse, pointOf, readAll } from '../shot/fields.js';
+import { MODEL_LIMITS, SIGNALS, paintsFrom, partsFrom, wordOf } from './parts.js';
+import { boundsOf, buildParts } from './build.js';
+
+const SPEC = ['parts', 'paints', 'dials', 'unit', 'body', 'pivot', 'looks'], BODY = ['arms', 'legs', 'folds'], ARMS = ['at', 'long', 'rest'], LEGS = ['at', 'long', 'foot', 'toes'], REST = ['raise', 'out', 'bend', 'twist'];
+const above = { least: 0, above: true };
+
+function dialsFrom(f, raw, at) {
+  if (raw === undefined) return {};
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return f.say(at, 'must be numbers by name, such as {open: 0}') ?? {};
+  const entries = Object.entries(raw), out = {};
+  if (entries.length > MODEL_LIMITS.dials) f.say(at, `has ${entries.length}, and ${MODEL_LIMITS.dials} is the most`);
+  for (const [key, v] of entries.slice(0, MODEL_LIMITS.dials)) {
+    const name = wordOf(f, key, `${at}.${key.slice(0, 48)}`);
+    if (name && SIGNALS.includes(name)) f.say(`${at}.${name}`, 'is a dial every body has already: choose another name');
+    else if (name) out[name] = f.number(v, `${at}.${name}`, { least: -1000, most: 1000 });
+  }
+  return out;
+}
+
+function bodyFrom(f, raw, at, dials) {
+  if (raw === undefined) return null;
+  const own = f.object(raw, at, BODY);
+  if (!own) return null;
+  const arms = own.arms === undefined ? null : f.object(own.arms, `${at}.arms`, ARMS), legs = own.legs === undefined ? null : f.object(own.legs, `${at}.legs`, LEGS), long = (v, here) => f.numbers(v, here, 2, above, 'two lengths [upper, lower], above 0'), out = { arms: null, legs: null, folds: null };
+  if (arms) {
+    const rest = arms.rest === undefined ? {} : f.object(arms.rest, `${at}.arms.rest`, REST) ?? {};
+    out.arms = { at: pointOf(f, arms.at, `${at}.arms.at`), long: long(arms.long, `${at}.arms.long`), rest: Object.fromEntries(REST.filter((k) => rest[k] !== undefined).map((k) => [k, f.number(rest[k], `${at}.arms.rest.${k}`, { least: -180, most: 180 })])) };
+  }
+  if (legs) out.legs = { at: pointOf(f, legs.at, `${at}.legs.at`), long: long(legs.long, `${at}.legs.long`), foot: pointOf(f, legs.foot, `${at}.legs.foot`), toes: legs.toes === undefined ? 8 : f.number(legs.toes, `${at}.legs.toes`, { least: -90, most: 90 }) };
+  if (own.folds !== undefined) { out.folds = wordOf(f, own.folds, `${at}.folds`); if (out.folds && !Object.hasOwn(dials, out.folds)) f.say(`${at}.folds`, `"${out.folds}" is not one of the model's dials`); }
+  return out;
+}
+
+/** A model read into `f`; null when it has a problem. */
+export function modelFrom(raw, f, at = '') {
+  const own = f.object(raw, at, SPEC), here = (key) => (at ? `${at}.${key}` : key);
+  if (!own) return null;
+  const before = f.problems.length, dials = dialsFrom(f, own.dials, here('dials')), known = (name) => Object.hasOwn(dials, name) || SIGNALS.includes(name);
+  const paints = paintsFrom(f, own.paints, here('paints'), known), parts = partsFrom(f, own.parts, here('parts'), { paints, dials: known });
+  const unit = own.unit === undefined ? 1 : f.number(own.unit, here('unit'), above), body = bodyFrom(f, own.body, here('body'), dials);
+  const looks = own.looks === undefined ? 0 : f.number(own.looks, here('looks'), { least: 0, most: 1 }), pivot = own.pivot === undefined ? null : pointOf(f, own.pivot, here('pivot'));
+  if (f.problems.length > before) return null;
+  const { nodes, solids } = buildParts(parts, f);
+  if (f.problems.length > before) return null;
+  if (!solids.length) return f.say(here('parts'), 'has no shape in it');
+  // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
+  const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));
+  const [lo, hi] = boundsOf({ nodes, solids: body ? solids.filter((s) => !inLimb(s.node)) : solids }), bottom = body?.legs ? 0 : lo[1];
+  return { unit, dials, paints, nodes, solids, body, looks, size: [hi[0] - lo[0], hi[1] - bottom, hi[2] - lo[2]].map((v) => Math.max(1e-6, v * unit)), pivot: pivot ?? [0, (bottom + hi[1]) / 2, 0] };
+}
+
+/** A model read and built: frozen plain data. Throws, listing every problem at once. */
+export const readModel = (spec) => deepFreeze(orRefuse(readAll((f) => modelFrom(spec, f)), 'model'));

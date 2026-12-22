@@ -13,7 +13,7 @@ import { mouthShapeAt } from '../face/mouth.js';
 import { moodNumbersAt } from '../face/moods.js';
 import { gestureAt } from '../face/gestures.js';
 import { nodAt } from '../face/nods.js';
-import { glowAt, placeAt, shownAt, turnAt } from './moves.js';
+import { dialAt, glowAt, placeAt, shownAt, tiltAt, turnAt } from './moves.js';
 import { cameraAt } from './shoot.js';
 import { anglesTo, lookPoint } from './act.js';
 
@@ -25,19 +25,21 @@ const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k,
 /** Where a camera's eye is. */
 export const eyeOf = (c) => { const ce = Math.cos(c.elevation); return [c.target[0] + c.distance * ce * Math.sin(c.azimuth), c.target[1] + c.distance * Math.sin(c.elevation), c.target[2] + c.distance * ce * Math.cos(c.azimuth)]; };
 
+const dialsAt = (track, t) => Object.fromEntries(Object.keys(track.dials).map((d) => [d, place(dialAt(track, d, t))]));
+
 function castPose(plan, c, t, eye) {
-  const track = plan.moves[c.name], face = plan.faces[c.name], { at, lean, squash } = placeAt(track, t), phase = seeded(`idle:${c.name}`)() * TAU;
-  const look = gazeAt(face.looks.map((l) => ({ at: l.at, to: (s) => anglesTo(plan, c, lookPoint(plan, l.to, s, eye), s) })), t), dart = dartAt(c.name, t), mood = moodNumbersAt(face.moods, t), arms = gestureAt(face.gestures, t), sway = c.idle * IDLE.swayDeg * Math.sin(TAU * t / IDLE.sway + phase);
-  return { at: at.map(place), turn: angle(turnAt(track, t)), lean: lean.map(angle), sway: angle(sway), squash: place(squash), breath: place(c.idle * 0.5 * (1 - Math.cos(TAU * t / IDLE.breath + phase))),
+  const track = plan.moves[c.name], face = plan.faces[c.name], { at, ground, lean, squash, air } = placeAt(track, t), phase = seeded(`idle:${c.name}`)() * TAU;
+  const look = gazeAt(face.looks.map((l) => ({ at: l.at, to: (s) => anglesTo(plan, c, lookPoint(plan, l.to, s, eye), s) })), t), dart = dartAt(c.name, t), mood = moodNumbersAt(face.moods, t), arms = gestureAt(face.gestures, t, c.rest), sway = c.idle * IDLE.swayDeg * Math.sin(TAU * t / IDLE.sway + phase);
+  return { at: at.map(place), ground: ground.map(place), air: place(air), turn: angle(turnAt(track, t)), tilt: angle(tiltAt(track, t)), lean: lean.map(angle), sway: angle(sway), squash: place(squash), breath: place(c.idle * 0.5 * (1 - Math.cos(TAU * t / IDLE.breath + phase))),
     head: { yaw: angle(look.head.yaw + arms.head.yaw), pitch: angle(look.head.pitch + arms.head.pitch - nodAt(face.nods, t)), roll: angle(arms.head.roll - sway * 0.6) },
     eyes: { yaw: angle(look.eyes.yaw + c.idle * dart.yaw), pitch: angle(look.eyes.pitch + c.idle * dart.pitch) },
     lids: place(mood.lids * (1 - lidsAt(face.blinks, t))), brow: place(mood.brow), frown: place(mood.frown), smile: place(mood.smile), mouth: each(mouthShapeAt(face.mouth, t), place),
-    arms: { left: each(arms.left, angle), right: each(arms.right, angle) } };
+    arms: { left: each(arms.left, angle), right: each(arms.right, angle) }, dials: dialsAt(track, t) };
 }
 
 function propPose(plan, p, t) {
   const track = plan.moves[p.name], { at, lean } = placeAt(track, t);
-  return { at: at.map(place), turn: angle(turnAt(track, t)), lean: lean.map(angle), scale: place(shownAt(track, t)), glow: place(glowAt(track, t)) };
+  return { at: at.map(place), turn: angle(turnAt(track, t)), tilt: angle(tiltAt(track, t)), lean: lean.map(angle), scale: place(shownAt(track, t)), glow: place(glowAt(track, t)), dials: dialsAt(track, t) };
 }
 
 /** The scene at t seconds: frozen plain numbers. Angles are degrees, but the camera's, which are the shot door's radians. */

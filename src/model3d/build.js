@@ -1,0 +1,74 @@
+/**
+ * A model built: its parts as three plain solids a renderer can draw without knowing what they are, each on the node it moves with.
+ *
+ *   block    {m, size, round}          a box with round edges; a ball is one that is all edge, a rod one that is long
+ *   turned   {m, outline, sides}       an outline [radius, y] spun about y
+ *   letters  {m, text, size, align}    text facing +z, its middle line on y = 0
+ *
+ * `m` places the solid in its node (matrix.js: twelve numbers). WHY nodes: a board of four thousand parts is one thing that
+ * never moves, so a renderer builds it once; only what a dial moves gets a node of its own.
+ */
+import { MODEL_LIMITS } from './parts.js';
+import { NOWHERE, alongFrom, inside, placed, pointIn } from './matrix.js';
+
+const middle = (a, b) => a.map((v, i) => (v + b[i]) / 2), far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+const HOOP = 12;
+
+/** One shape as solids in the space `m`. */
+function solidsOf(part, m) {
+  const { kind } = part;
+  if (kind === 'box') return [{ kind: 'block', m, size: part.size, round: Math.min(part.round, Math.min(...part.size) / 2) }];
+  if (kind === 'ball') return [{ kind: 'block', m: inside(m, placed([0, 0, 0], [0, 0, 0], part.size)), size: [2, 2, 2], round: 1 }];
+  if (kind === 'ring') return [{ kind: 'turned', m, sides: 96, outline: Array.from({ length: HOOP + 1 }, (_, i) => [part.r + part.thick / 2 * Math.cos(Math.PI * 2 * i / HOOP), part.thick / 2 * Math.sin(Math.PI * 2 * i / HOOP)]) }];
+  if (kind === 'turned') return [{ kind: 'turned', m, sides: part.sides, outline: part.outline }];
+  if (kind === 'text') return [{ kind: 'letters', m, text: part.text, size: part.size, align: part.align }];
+  const flat = Array.isArray(part.thick), [across, up] = flat ? part.thick : [part.thick, part.thick], out = [];
+  for (let i = 1; i < part.points.length; i++) {
+    const a = part.points[i - 1], b = part.points[i], long = far(a, b);
+    // a flat strip lies with its thin side up; each run laps the next a little, so a bend has no gap
+    if (long > 0) out.push({ kind: 'block', m: inside(m, alongFrom(middle(a, b), b, flat ? [0, 1, 0] : [0, 0, 1])), size: [across, long + (flat ? across * 0.3 : across), up], round: Math.min(across, up) / 2 * (flat ? 0.7 : 1) });
+  }
+  return out;
+}
+
+function reachOf(solid) {
+  if (solid.kind === 'turned') { const r = Math.max(...solid.outline.map((p) => p[0])), ys = solid.outline.map((p) => p[1]); return [[-r, Math.min(...ys), -r], [r, Math.max(...ys), r]]; }
+  if (solid.kind === 'letters') { const w = solid.text.length * solid.size * 0.32; return [[-w, -solid.size / 2, 0], [w, solid.size / 2, 0]]; }
+  return [solid.size.map((v) => -v / 2), solid.size.map((v) => v / 2)];
+}
+
+/** Read parts as nodes and solids: {nodes: [{name, parent, at, turn, grow, show, moves}], solids: [{node, paint, …}]}. Node 0 is the model itself. */
+export function buildParts(parts, f = null) {
+  const nodes = [{ name: null, parent: -1, at: [0, 0, 0], turn: [0, 0, 0], grow: [1, 1, 1], show: 1, moves: [] }], solids = [];
+  const add = (list, node, m) => {
+    for (const part of list) {
+      const n = part.repeat?.count ?? 1;
+      for (let i = 0; i < n; i++) {
+        if (solids.length >= MODEL_LIMITS.parts) { f?.say('parts', `make more than ${MODEL_LIMITS.parts} shapes with their repeats`); return; }
+        const copy = i ? inside(m, placed(part.repeat.step.map((v) => v * i), part.repeat.turn.map((v) => v * i))) : m;
+        let here = node, place;
+        if (part.moves.length || part.show < 1 || part.name) {
+          // a part that moves is a node of its own; where its copy stands is a still one round it
+          let parent = node;
+          if (copy.some((v, j) => v !== NOWHERE[j])) { nodes.push({ name: null, parent: node, m: copy }); parent = nodes.length - 1; }
+          nodes.push({ name: part.name, parent, at: part.at, turn: part.turn, grow: part.grow, show: part.show, moves: part.moves }); here = nodes.length - 1; place = NOWHERE;
+        } else place = inside(copy, placed(part.at, part.turn, part.grow));
+        if (part.kind === 'parts') add(part.parts, here, place);
+        else for (const s of solidsOf(part, place)) solids.push({ node: here, paint: part.paint, ...s });
+      }
+    }
+  };
+  add(parts, 0, NOWHERE);
+  return { nodes, solids };
+}
+
+/** The box round everything as it is written, no dial turned: [[least x, y, z], [most x, y, z]]. */
+export function boundsOf({ nodes, solids }) {
+  const world = [], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  nodes.forEach((n, i) => { const m = n.m ?? placed(n.at, n.turn, n.grow); world[i] = n.parent < 0 ? m : inside(world[n.parent], m); });
+  for (const s of solids) {
+    const m = inside(world[s.node], s.m), [a, b] = reachOf(s);
+    for (let c = 0; c < 8; c++) { const p = pointIn(m, [c & 1 ? b[0] : a[0], c & 2 ? b[1] : a[1], c & 4 ? b[2] : a[2]]); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+  }
+  return solids.length ? [lo, hi] : [[0, 0, 0], [0, 0, 0]];
+}
