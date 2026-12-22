@@ -117,3 +117,12 @@ export function stepped(cloth, state, dt, { held, heldBefore, weight, wind, airy
     for (let i = 0; i < n * 3; i++) v[i] = (x[i] - before[i]) / h;
   }
 }
+
+/**
+ * Where a cloth's points come to when its threads take the lengths `spread` now gives them and nothing else moves it: x, changed in
+ * place. It lies on what it lies on all the while (`keepsOut`, `floor`, `thick`, as in a step). WHY apart from a step: threads that
+ * are suddenly too short for themselves open like springs, and in a step that is speed.
+ */
+export function eased(cloth, x, dt, { held, bends, keepsOut, floor, thick, spread }) {
+  stepped(cloth, { x, v: new Float64Array(x.length) }, dt, { held, heldBefore: held, weight: 0, wind: [0, 0, 0], airy: 0, bends, calm: 60, keepsOut, floor, thick, rub: 0.3, spread });
+}

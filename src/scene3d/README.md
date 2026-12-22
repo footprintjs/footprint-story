@@ -98,6 +98,7 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
 | `softly.js` | what hangs and swings in each thing, at a moment: who wears which cloth, and what it stays out of |
+| `carried.js` | a cloth taken along when what wears it is stretched: a curtain that opens stays on its rail |
 | `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |
 
 Not here yet: a run, a floor that is not flat, hands that hold things, things that push one another, a cloth on one thing that lies on another.

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { clothOf, stepped } from '../src/soft/cloth.js';
+import { clothOf, eased, stepped } from '../src/soft/cloth.js';
 import { swung, turnedTo } from '../src/soft/swing.js';
 import { replayed } from '../src/soft/replay.js';
 import { distanceTo, outAt, ownBlock } from '../src/model3d/skin/field.js';
@@ -108,6 +108,16 @@ test('what lies in something as it begins is put out of it and gets no speed fro
     return [state.x[37], state.v[37]];
   };
   const [y, v] = run(0); near(y, 0.51, 1e-9, 'out'); near(v, 0, 1e-9, 'and still'); near(run(1, 6)[1], 1, 1e-6, 'as fast as what pushes it');
+});
+
+test('a cloth whose threads take new lengths is as long as they are, stays off the floor, and is not thrown', () => {
+  const cloth = clothOf({ size: [1, 1], across: 8, down: 8, held: Array.from({ length: 8 }, (_, i) => i) }), held = [...cloth.held].flatMap((p) => [cloth.flat[p][0] * 0.5, 0.6, 0]);
+  // squashed to half its width and half its height, though its threads are whole down: it has to fold, and the floor is in the way
+  const x = Float64Array.from(cloth.flat.flatMap(([a, b], i) => [a * 0.5, 0.35 + b * 0.5, 0.01 * Math.sin(i)])), was = x.slice(), spread = [0.25, 0, 1];
+  eased(cloth, x, 1 / 60, { held, bends: 1, keepsOut: () => [], floor: 0, thick: 0.01, spread });
+  assert.deepEqual([...x.slice(0, 24)], held, 'what is held stays'); let low = Infinity, far = 0, long = 0;
+  for (let i = 0; i < x.length; i += 3) { low = Math.min(low, x[i + 1]); far = Math.max(far, Math.hypot(x[i] - was[i], x[i + 1] - was[i + 1], x[i + 2] - was[i + 2])); if (i >= 24) long = Math.max(long, Math.abs(Math.hypot(x[i] - x[i - 24], x[i + 1] - x[i - 23], x[i + 2] - x[i - 22]) * 7 - 1)); }
+  assert.ok(low > 0.0099, `through the floor: ${low}`); assert.ok(far < 0.6, `it went ${far}`); assert.ok(long < 0.25, `threads ${long} off their length`);
 });
 
 test('a part with no length has no way to be turned to', () => {

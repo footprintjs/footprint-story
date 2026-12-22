@@ -32,7 +32,7 @@ export function nodeAt(node, state) {
 }
 
 /** What rests at less than this share of the size its dials take it to is brought out by them: it is next to nothing until then. */
-const BROUGHT_OUT = 0.25;
+export const BROUGHT_OUT = 0.25;
 /** The nodes with what their dials bring out at its full size, each way, and everything else as it rests. WHY: what is worked out once,
  *  as a skin is, has to have a horn that will grow from nothing; but a chest that may swell a little must not cover what is on it. */
 export const broughtOut = (nodes, dials) => nodes.map((n) => {

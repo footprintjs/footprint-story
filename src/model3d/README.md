@@ -71,7 +71,8 @@ a part flattened to nothing has none. Nothing is cut: a thick part shows it is h
 **A skin.** Balls, bars, pipes, boxes and turned outlines, and groups of them, run into one another like drops of water and
 bend as one: an animal, a person, a plush toy. Write the shapes as if they were on their own; what a dial, a body or a `loose`
 part moves carries the skin near it, a little of each where they meet, so an elbow has no gap. Its paints run into one another too.
-It is made once, with its dials at rest, so a part that swells carries what is on it. A part that rests at less than a quarter of the
+It is made once, with its dials at rest. What sits on a part that swells goes in one group with it, with the `moves` on the group: a part that
+swells by itself comes through what is on it. A part that rests at less than a quarter of the
 size its dials take it to is made at that size, so a horn can grow out of it from nothing; whatever that size covers is not seen.
 
 ```js
@@ -114,7 +115,8 @@ of it stays with its part: its `top`, its `corners`, its `left` or `right` side,
 `airy` is how much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the
 floor; it knows nothing of other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out
 of the largest. Written inside what it should stay out of, it is pushed out by the nearest side as the scene begins: write it on the side it is worn.
-It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang.
+It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang; on a part, it begins to
+swing once that is a quarter open.
 
 **Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. It swings about its `at`,
 so draw it from there: a ball or a box, which is all round its `at`, goes in a group. Put one in another for a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).
@@ -124,7 +126,8 @@ they are (`arm left upper`, `foot right`). The feet stay where they stand and th
 tuck. A scene walks the body on its legs (src/scene3d/README.md): give each foot a sole that is flat, for it rolls on the edge
 of the one that is drawn. `robotLimbs` makes the pieces of a plain robot, `softLimbs` an animal's for a skin, and `faceScreen` a screen with two eyes: take them, change them, or
 write others. With a `neck`, the part named `head` turns there as the scene's looks and nods say, and its own dials move it
-too. The neck is a point of the model, whatever the head is in. A head with no `at` is drawn from the neck's own zero; one that says its
+too. The neck is a point of the model, whatever the head is in; if that is a group that rests at less than a quarter of the size
+its dials take it to, the head comes to the neck as the group grows. A head with no `at` is drawn from the neck's own zero; one that says its
 `at` is there, as any part is, and one with a `repeat` has to say it.
 
 **Counted before it is built.** Repeats inside repeats multiply, so a model says how many shapes it makes before one is
