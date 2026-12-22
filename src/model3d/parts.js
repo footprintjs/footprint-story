@@ -9,23 +9,25 @@
  *   {ring: r, thick}                  a hoop lying flat
  *   {turned: [[r, y], …], sides?}     an outline spun about y, as a lathe cuts it
  *   {text: 'CPU', size, align?, font?} letters, standing, facing +z; `size` as type is measured, font 'plain' or 'mono'
+ *   {sheet: [w, h], round?}           a flat sheet, standing, facing +z: a screen, a poster, a label. Only it takes a picture
  *   {parts: […]}                      a group
  *
  * and with any of them: `at`, `turn` [x, y, z] in degrees, `grow`, `paint`, `repeat: {count, step?, turn?}` (the same part
- * again and again, each copy a step and a turn further on), `moves` (see nodes.js) and `show`.
+ * again and again, each copy a step and a turn further on), `moves` (see nodes.js), `show` and `hole`: {at?, r, edge?, wide?},
+ * a ball of nothing, so what lies behind the part is seen through it, its rim painted `edge`.
  */
 import { pointOf } from '../shot/fields.js';
 
 /** The most a model may hold: bounds, so no data can make a picture that never ends. */
-export const MODEL_LIMITS = Object.freeze({ parts: 40000, listed: 20000, deep: 12, paints: 256, dials: 64, points: 512, text: 200, copies: 2000 });
-export const SHAPES = Object.freeze(['box', 'ball', 'bar', 'pipe', 'ring', 'turned', 'text', 'parts']);
+export const MODEL_LIMITS = Object.freeze({ parts: 40000, listed: 20000, deep: 12, paints: 256, dials: 64, points: 512, text: 200, copies: 2000, pictures: 2000 });
+export const SHAPES = Object.freeze(['box', 'ball', 'bar', 'pipe', 'ring', 'turned', 'text', 'sheet', 'parts']);
 /** What a surface may be patterned with. */
 export const PATTERNS = Object.freeze(['wood', 'brushed', 'speckle']);
 
 /** The two kinds of type a renderer is asked for; which font each is, is the renderer's to say. */
 export const FONTS = Object.freeze(['plain', 'mono']);
-const PART = [...SHAPES, 'at', 'turn', 'grow', 'paint', 'round', 'thick', 'size', 'align', 'font', 'sides', 'repeat', 'moves', 'show', 'name'];
-const PAINT = ['colour', 'metal', 'rough', 'glow', 'show', 'glass', 'pattern', 'lit'], PATTERN = ['kind', 'colour', 'size', 'turn'], REPEAT = ['count', 'step', 'turn'], MOVE = ['by', 'from', 'to', 'at', 'turn', 'grow', 'show'];
+const PART = [...SHAPES, 'at', 'turn', 'grow', 'paint', 'round', 'thick', 'size', 'align', 'font', 'sides', 'repeat', 'moves', 'show', 'name', 'hole'];
+const PAINT = ['colour', 'metal', 'rough', 'glow', 'show', 'glass', 'pattern', 'lit', 'picture'], PATTERN = ['kind', 'colour', 'size', 'turn'], REPEAT = ['count', 'step', 'turn'], MOVE = ['by', 'from', 'to', 'at', 'turn', 'grow', 'show', 'hole'], HOLE = ['at', 'r', 'edge', 'wide'], PICTURE = ['of', 'by', 'rate'];
 const HEX = /^#[0-9a-f]{6}$/i, NAME = /^[\w. -]{1,48}$/, ALIGN = ['left', 'middle', 'right'];
 const share = { least: 0, most: 1 }, above = { least: 0, above: true };
 
@@ -47,7 +49,17 @@ function litOf(f, raw, at, dials) {
   return out;
 }
 
-/** The paints by name. A paint is a colour and how light takes to it: `glow` is light of its own, `show` below 1 is see-through, `glass` bends what is behind it. */
+/** Which picture a paint shows: one by its name, or the one a dial has come to. A name is all a model says of a picture: the file it is, is for whoever draws. */
+function pictureOf(f, raw, at, dials) {
+  const own = typeof raw === 'string' ? { of: [raw] } : f.object(raw, at, PICTURE);
+  if (!own) return null;
+  if (!Array.isArray(own.of) || !own.of.length || own.of.length > MODEL_LIMITS.pictures) return f.say(at, `must be a picture's name, or {of: 1 to ${MODEL_LIMITS.pictures} names, by, rate}`);
+  const by = optional(own.by, 'time', (v) => wordOf(f, v, `${at}.by`));
+  if (by && !dials(by)) f.say(`${at}.by`, `"${by}" is not a dial of this model: use one, or 'time'`);
+  return { of: own.of.map((v, i) => wordOf(f, v, typeof raw === 'string' ? at : `${at}.of[${i}]`)), by, rate: optional(own.rate, 1, (v) => f.number(v, `${at}.rate`, { least: 0, above: true, most: 1000 })) };
+}
+
+/** The paints by name. A paint is a colour and how light takes to it: `glow` is light of its own, `show` below 1 is see-through, `glass` bends what is behind it. A `picture` takes the colour's place, and white shows where it is clear unless a colour is given. */
 export function paintsFrom(f, raw, at, dials) {
   if (raw === undefined) return {};
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return f.say(at, "must be paints by name, such as {gold: {colour: '#fbb655', metal: 0.8}}") ?? {};
@@ -56,9 +68,10 @@ export function paintsFrom(f, raw, at, dials) {
   for (const [key, value] of entries.slice(0, MODEL_LIMITS.paints)) {
     const here = `${at}.${key.slice(0, 48)}`, name = wordOf(f, key, here), own = f.object(typeof value === 'string' ? { colour: value } : value, here, PAINT);
     if (!name || !own) continue;
-    out[name] = { colour: colourOf(f, own.colour, `${here}.colour`), metal: optional(own.metal, 0, (v) => f.number(v, `${here}.metal`, share)), rough: optional(own.rough, 0.45, (v) => f.number(v, `${here}.rough`, share)),
+    if (own.picture !== undefined && own.pattern !== undefined) f.say(`${here}.pattern`, 'is given with a picture: a surface has one or the other');
+    out[name] = { colour: own.picture !== undefined && own.colour === undefined ? '#ffffff' : colourOf(f, own.colour, `${here}.colour`), metal: optional(own.metal, 0, (v) => f.number(v, `${here}.metal`, share)), rough: optional(own.rough, 0.45, (v) => f.number(v, `${here}.rough`, share)),
       glow: optional(own.glow, 0, (v) => f.number(v, `${here}.glow`, { least: 0, most: 1000 })), show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), glass: optional(own.glass, false, (v) => (typeof v === 'boolean' ? v : f.say(`${here}.glass`, 'must be true or false'))),
-      pattern: optional(own.pattern, null, (v) => patternOf(f, v, `${here}.pattern`)), lit: optional(own.lit, null, (v) => litOf(f, v, `${here}.lit`, dials)) };
+      pattern: optional(own.pattern, null, (v) => patternOf(f, v, `${here}.pattern`)), lit: optional(own.lit, null, (v) => litOf(f, v, `${here}.lit`, dials)), picture: optional(own.picture, null, (v) => pictureOf(f, v, `${here}.picture`, dials)) };
   }
   return out;
 }
@@ -74,6 +87,7 @@ function shapeOf(f, kind, own, at) {
   const v = own[kind], here = `${at}.${kind}`;
   if (kind === 'box') { const size = f.numbers(v, here, 3, above, 'three sizes [width, height, depth], above 0'); return size && { size, round: optional(own.round, 0, (r) => f.number(r, `${at}.round`, { least: 0 })) }; }
   if (kind === 'ball') { const r = typeof v === 'number' ? [v, v, v] : v, size = f.numbers(r, here, 3, above, 'a radius, or three'); return size && { size }; }
+  if (kind === 'sheet') { const size = f.numbers(v, here, 2, above, 'two sizes [width, height], above 0'); return size && { size, round: optional(own.round, 0, (r) => f.number(r, `${at}.round`, { least: 0 })) }; }
   if (kind === 'ring') return { r: f.number(v, here, above), thick: f.number(own.thick, `${at}.thick`, above) };
   if (kind === 'turned') return { outline: pointsOf(f, v, here, 2, 'points [radius, y]'), sides: optional(own.sides, 48, (n) => f.number(n, `${at}.sides`, { least: 3, most: 128 })) };
   if (kind === 'text') return { text: typeof v === 'string' && v.length <= MODEL_LIMITS.text ? v : f.say(here, `must be text, at most ${MODEL_LIMITS.text} characters`), size: f.number(own.size, `${at}.size`, above), align: optional(own.align, 'middle', (a) => (ALIGN.includes(a) ? a : f.say(`${at}.align`, `must be ${ALIGN.join(', ')}`))), font: optional(own.font, 'plain', (n) => (FONTS.includes(n) ? n : f.say(`${at}.font`, `must be ${FONTS.join(' or ')}`))) };
@@ -83,21 +97,31 @@ function shapeOf(f, kind, own, at) {
   return kind === 'bar' && points && points.length !== 2 ? f.say(here, 'must run between two points: more is a pipe') : { points, thick };
 }
 
+/** A ball of nothing in a part, `r` across from its middle outwards; `edge` is the paint of its rim, `wide` of it. */
+function holeOf(f, raw, at, paints) {
+  const own = f.object(raw, at, HOLE);
+  if (!own) return null;
+  const edge = own.edge === undefined ? null : typeof own.edge === 'string' && Object.hasOwn(paints, own.edge) ? own.edge : f.say(`${at}.edge`, `"${String(own.edge).slice(0, 48)}" is not one of the model's paints`);
+  if ((own.edge === undefined) !== (own.wide === undefined)) f.say(at, 'has a rim when it has both an edge (a paint) and how wide it is');
+  return { at: optional(own.at, [0, 0, 0], (v) => pointOf(f, v, `${at}.at`)), r: f.number(own.r, `${at}.r`, { least: 0 }), edge, wide: optional(own.wide, 0, (v) => f.number(v, `${at}.wide`, above)) };
+}
+
 /** A move by a dial: as it goes `from` … `to`, the part goes from how it is written to this. */
-function moveOf(f, raw, at, dials) {
+function moveOf(f, raw, at, dials, holed) {
   const own = f.object(raw, at, MOVE);
   if (!own) return null;
   const by = wordOf(f, own.by, `${at}.by`), from = optional(own.from, 0, (v) => f.number(v, `${at}.from`)), to = optional(own.to, 1, (v) => f.number(v, `${at}.to`));
   if (by && !dials(by)) f.say(`${at}.by`, `"${by}" is not a dial of this model: give it one in \`dials\`, or use one a body has (${SIGNALS.join(', ')})`);
+  if (own.hole !== undefined && !holed) f.say(`${at}.hole`, 'moves a hole the part does not have: give it one, {r: 0} for none yet');
   if (from === to) f.say(`${at}.to`, 'is the same as its from: a dial has to go somewhere');
-  return { by, from, to, at: optional(own.at, null, (v) => pointOf(f, v, `${at}.at`)), turn: optional(own.turn, null, (v) => f.numbers(v, `${at}.turn`, 3, {}, 'three turns [x, y, z] in degrees')), grow: optional(own.grow, null, (v) => growOf(f, v, `${at}.grow`)), show: optional(own.show, null, (v) => f.number(v, `${at}.show`, { least: -1, most: 1 })) };
+  return { by, from, to, at: optional(own.at, null, (v) => pointOf(f, v, `${at}.at`)), turn: optional(own.turn, null, (v) => f.numbers(v, `${at}.turn`, 3, {}, 'three turns [x, y, z] in degrees')), grow: optional(own.grow, null, (v) => growOf(f, v, `${at}.grow`)), show: optional(own.show, null, (v) => f.number(v, `${at}.show`, { least: -1, most: 1 })), hole: optional(own.hole, null, (v) => f.number(v, `${at}.hole`, { least: 0 })) };
 }
 
 /** Dials every body has, set by its acting: seconds, how far the mouth is open, the lids, the smile, where the eyes look and how open each hand is. */
 export const SIGNALS = Object.freeze(['time', 'talk', 'lids', 'smile', 'look x', 'look y', 'hand left', 'hand right', 'shown', 'glow']);
 
 /** A list of parts read into `f`: plain data, every default filled in. */
-export function partsFrom(f, raw, at, { paints, dials }, deep = 0, count = { n: 0 }) {
+export function partsFrom(f, raw, at, { paints, dials, holed = false }, deep = 0, count = { n: 0 }) {
   if (!Array.isArray(raw)) return f.say(at, 'must be a list of parts') ?? [];
   if (deep > MODEL_LIMITS.deep) return f.say(at, `is more than ${MODEL_LIMITS.deep} groups deep`) ?? [];
   const out = [];
@@ -110,15 +134,16 @@ export function partsFrom(f, raw, at, { paints, dials }, deep = 0, count = { n: 
     if (kinds.length !== 1) { f.say(here, `must be exactly one of ${SHAPES.join(', ')}${kinds.length ? `, not ${kinds.join(' and ')}` : ''}`); continue; }
     const [kind] = kinds, group = kind === 'parts';
     const part = { kind, at: optional(own.at, [0, 0, 0], (v) => pointOf(f, v, `${here}.at`)), turn: optional(own.turn, [0, 0, 0], (v) => f.numbers(v, `${here}.turn`, 3, {}, 'three turns [x, y, z] in degrees')), grow: optional(own.grow, [1, 1, 1], (v) => growOf(f, v, `${here}.grow`)),
-      show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), name: optional(own.name, null, (v) => wordOf(f, v, `${here}.name`)), moves: optional(own.moves, [], (v) => (Array.isArray(v) && v.length <= 32 ? v.map((m, j) => moveOf(f, m, `${here}.moves[${j}]`, dials)).filter(Boolean) : f.say(`${here}.moves`, 'must be a list of at most 32 moves') ?? [])), repeat: null };
+      show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), name: optional(own.name, null, (v) => wordOf(f, v, `${here}.name`)), moves: optional(own.moves, [], (v) => (Array.isArray(v) && v.length <= 32 ? v.map((m, j) => moveOf(f, m, `${here}.moves[${j}]`, dials, own.hole !== undefined)).filter(Boolean) : f.say(`${here}.moves`, 'must be a list of at most 32 moves') ?? [])), hole: optional(own.hole, null, (v) => (holed ? f.say(`${here}.hole`, 'is in a group that has a hole already: one part has one hole') : holeOf(f, v, `${here}.hole`, paints))), repeat: null };
     if (own.repeat !== undefined) {
       const r = f.object(own.repeat, `${here}.repeat`, REPEAT);
       if (r) part.repeat = { count: f.number(r.count, `${here}.repeat.count`, { least: 1, most: MODEL_LIMITS.copies }), step: optional(r.step, [0, 0, 0], (v) => pointOf(f, v, `${here}.repeat.step`)), turn: optional(r.turn, [0, 0, 0], (v) => f.numbers(v, `${here}.repeat.turn`, 3, {}, 'three turns [x, y, z] in degrees')) };
       if (r && !Number.isInteger(r.count)) f.say(`${here}.repeat.count`, 'must be a whole number');
     }
-    if (group) part.parts = partsFrom(f, own.parts, `${here}.parts`, { paints, dials }, deep + 1, count);
+    if (group) part.parts = partsFrom(f, own.parts, `${here}.parts`, { paints, dials, holed: holed || own.hole !== undefined }, deep + 1, count);
     else {
       part.paint = typeof own.paint === 'string' && Object.hasOwn(paints, own.paint) ? own.paint : f.say(`${here}.paint`, own.paint === undefined ? 'is missing: name one of the model\'s paints' : `"${String(own.paint).slice(0, 48)}" is not one of the model's paints`);
+      if (part.paint && kind !== 'sheet' && paints[part.paint].picture) f.say(`${here}.paint`, `"${part.paint}" is a picture, and a picture goes on a sheet: {sheet: [width, height], paint: '${part.paint}'}`);
       Object.assign(part, shapeOf(f, kind, own, here) ?? {});
     }
     out.push(part);

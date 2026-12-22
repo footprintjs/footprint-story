@@ -90,14 +90,16 @@ export interface Scene3dPose { readonly t: number; readonly camera: ReadCamera; 
 export function planScene3d(intent: Scene3dIntent): Scene3dPlan;
 /** Everything a renderer needs to draw the scene at t seconds. The camera's angles are radians, as the shot door's are. */
 export function poseAt(plan: Scene3dPlan, t: number): Scene3dPose;
-/** Every solid of one paint on one part of a thing that moves: a renderer makes one mesh of it. */
-export interface SceneObject { readonly name: string; readonly thing: string; readonly node: number; readonly paint: string; readonly solids: readonly Solid3d[] }
-/** A scene's shapes, built once. `things` is the drawing's own; a renderer reads `objects`, `paints`, `look` and `frame`. */
-export interface BuiltScene3d { readonly version: 1; readonly seconds: number; readonly fps: number; readonly frame: Frame; readonly look: Scene3dPlan['look']; readonly plan: Scene3dPlan; readonly things: readonly unknown[]; readonly paints: Readonly<Record<string, PaintRead>>; readonly objects: readonly SceneObject[] }
+/** Every solid of one paint on one part of a thing that moves: a renderer makes one mesh of it. `hole` when its part has one: the paint of the rim, or null. */
+export interface SceneObject { readonly name: string; readonly thing: string; readonly node: number; readonly paint: string; readonly solids: readonly Solid3d[]; readonly hole?: { readonly edge: string | null } }
+/** A scene's shapes, built once. `things` is the drawing's own; a renderer reads `objects`, `paints`, `look` and `frame`. `pictures` names every picture it may show. */
+export interface BuiltScene3d { readonly version: 1; readonly seconds: number; readonly fps: number; readonly frame: Frame; readonly look: Scene3dPlan['look']; readonly plan: Scene3dPlan; readonly things: readonly unknown[]; readonly paints: Readonly<Record<string, PaintRead>>; readonly objects: readonly SceneObject[]; readonly pictures: readonly string[] }
 /** Twelve numbers that place an object: where its x, y and z go, three each, then where its zero is. */
 export type Placing = readonly number[];
-/** One frame: where each object is (one not in `at` is not there), and for those not as painted, their glow and how much of them shows. */
-export interface DrawnScene3d { readonly t: number; readonly camera: ReadCamera; readonly eye: Vector; readonly at: Readonly<Record<string, Placing>>; readonly lit: Readonly<Record<string, number>>; readonly shown: Readonly<Record<string, number>> }
+/** A ball of nothing in an object, in the scene's space: its rim is `wide` beyond `r`, and as bright as `glow`. */
+export interface HoleNow { readonly at: Vector; readonly r: number; readonly wide: number; readonly glow: number }
+/** One frame: where each object is (one not in `at` is not there), and for those not as painted, their glow and how much of them shows; the hole in each that has one now; and the name of the picture each picture paint shows. */
+export interface DrawnScene3d { readonly t: number; readonly camera: ReadCamera; readonly eye: Vector; readonly at: Readonly<Record<string, Placing>>; readonly lit: Readonly<Record<string, number>>; readonly shown: Readonly<Record<string, number>>; readonly holes: Readonly<Record<string, HoleNow>>; readonly pictured: Readonly<Record<string, string>> }
 /** The scene's shapes for a renderer, from the plan and the models it was planned with. A thing with no model is a plain block of its size. */
 export function buildScene3d(plan: Scene3dPlan, models?: Readonly<Record<string, Model3d>>): BuiltScene3d;
 /** What moved, at t: knees, blinks, drawers and all, so a renderer only places what it is told to. */

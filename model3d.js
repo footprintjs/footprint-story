@@ -1,5 +1,5 @@
-// footprint-story/model3d — a drawing in 3D as plain data: boxes, balls, bars, rings, turned outlines and letters, each with a
-// paint, and the dials that open, fold, light or slide them. A scene stands it, poses it and hands a renderer its solids.
+// footprint-story/model3d — a drawing in 3D as plain data: boxes, balls, bars, rings, turned outlines, letters and sheets, each
+// with a paint, and the dials that open, fold, light or slide them. A scene stands it, poses it and hands a renderer its solids.
 // Pure: runs anywhere, no dependency, draws nothing. See src/model3d/README.md.
 //
 //   const lamp = { paints: { brass: { colour: '#b68249', metal: 0.8 }, light: { colour: '#ffcb83', lit: { glow: 4 } } },
