@@ -3,7 +3,7 @@
  * time and at a pace an eye follows, does the eye stay above the floor. Each finding says what, when, and the fix.
  */
 import { checkCameraMove } from '../shot/moveCheck.js';
-import { cameraAt, eyeHeight, restsAt, SHOOTING } from './shoot.js';
+import { cameraAt, eyeHeight, pathOf, restsAt, SHOOTING } from './shoot.js';
 import { faultsAt, namedBy } from './seen.js';
 import { sceneAt } from './things.js';
 
@@ -32,7 +32,7 @@ export function checkShooting(plan, segments) {
     const say = (critic, level, at, message, fix, more = {}) => out.push({ critic, level, shot: i, on, at: +at.toFixed(3), message, fix, ...more });
     if (s.move && s.landed > s.until - (last ? 0 : LEAST_HOLD) + NEARLY) say('lands-late', 'error', s.at, `${who}: its flight takes ${secs(s.move.seconds)}, and ${last ? 'the scene ends' : 'the next view begins'} ${secs(s.until - s.at)} after it starts`, 'start it earlier, or cut', { room: last ? room + LEAST_HOLD : room, comfort: s.move.basis.comfortSeconds });
     if (asked.asked && asked.do === 'fly' && s.do === 'cut') say('became-a-cut', 'note', s.at, `${who}: a cut, not the flight asked for: ${s.reason}`, "say do: 'cut', or move the views closer together");
-    if (s.move) for (const x of checkCameraMove(s.move, { scene: sceneAt(plan, plan.moves, s.landed, namedBy(asked)), frame: plan.frame, on: s.on, rate: 12, who }).findings) say(x.critic, x.level, s.at, x.message, x.fix);
+    if (s.move) for (const x of checkCameraMove(pathOf(segments, plan.moves, s), { scene: sceneAt(plan, plan.moves, s.landed, namedBy(asked)), frame: plan.frame, on: s.on, rate: 12, who }).findings) say(x.critic, x.level, s.at, x.message, x.fix);
     // the view itself, not a moment of it: a shot that never holds still shows where it was going
     if (eyeHeight(s.camera) < SHOOTING.floor * s.camera.distance * 0.99) say('under-the-floor', 'error', s.landed, `${who}: the camera would stand ${eyeHeight(s.camera).toFixed(2)} high, and the floor is at 0`, 'stand higher: level instead of low');
     const rests = restsAt(plan.moves, s.on, s.landed, s.until), seen = new Set();

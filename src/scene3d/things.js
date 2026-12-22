@@ -12,14 +12,24 @@ export const faceName = (name) => `${name}${FACE}`;
 
 /** Where the middle of a head is, for a body standing at `at`. */
 export const headAt = (c, at) => [at[0], at[1] + c.height * c.head.at, at[2]];
-/** The middle of a prop standing at `at`. */
-export const middleOf = (p, at) => [at[0], at[1] + p.size[1] / 2, at[2]];
+/** The middle of a prop standing at `at`, turned by `turn` degrees: over its foot, or where its model's own middle is. */
+export function middleOf(p, at, turn) {
+  const [x, y, z] = p.middle ?? [0, p.size[1] / 2, 0], c = Math.cos(turn * DEG), s = Math.sin(turn * DEG);
+  return [at[0] + x * c + z * s, at[1] + y, at[2] - x * s + z * c];
+}
 
 const front = (deg) => [Math.sin(deg * DEG), 0, Math.cos(deg * DEG)];
 const smaller = ([w, h, d]) => Math.max(w, h, d) / 2;
 
+/** Whether a prop stands round a point: a board in its case, a chip in its board, everyone in the room. */
+function holds(p, middle, turn, point) {
+  const [x, y, z] = point.map((v, i) => v - middle[i]), c = Math.cos(turn * DEG), s = Math.sin(turn * DEG);
+  return Math.abs(x * c - z * s) <= p.size[0] / 2 && Math.abs(y) <= p.size[1] / 2 && Math.abs(x * s + z * c) <= p.size[2] / 2;
+}
+
 /** The shot door's scene at t. `named` is what a shot names (all of it when null): a face stands inside its body, so a shot on
- *  the face is read without the body round it, and any other without the face. A thing not on screen yet blocks nothing. */
+ *  the face is read without the body round it, and any other without the face. A thing not on screen yet blocks nothing.
+ *  Nor does a prop the subject stands in: its box is what is known of it, and what holds a thing is open where the thing is. */
 export function sceneAt({ cast, props }, moves, t, named) {
   const things = [];
   for (const c of cast) {
@@ -28,9 +38,9 @@ export function sceneAt({ cast, props }, moves, t, named) {
     if (wanted) things.push({ name: face, at: headAt(c, at), r: c.height * c.head.r });
   }
   for (const p of props) {
-    const at = moves ? placeAt(moves[p.name], t).at : p.at, middle = middleOf(p, at);
-    if (moves && named !== null && !named.includes(p.name) && shownAt(moves[p.name], t) < HIDDEN) continue;
-    things.push(p.round ? { name: p.name, at: middle, r: smaller(p.size) } : { name: p.name, at: middle, size: [p.size[0], p.size[1]], normal: front(moves ? turnAt(moves[p.name], t) : p.turn), back: true });
+    const turn = moves ? turnAt(moves[p.name], t) : p.turn, middle = middleOf(p, moves ? placeAt(moves[p.name], t).at : p.at, turn);
+    if (named !== null && !named.includes(p.name) && ((moves && shownAt(moves[p.name], t) < HIDDEN) || things.some((x) => named.includes(x.name) && holds(p, middle, turn, x.at)))) continue;
+    things.push(p.round ? { name: p.name, at: middle, r: smaller(p.size) } : { name: p.name, at: middle, size: [p.size[0], p.size[1]], normal: front(turn), back: true });
   }
   return { up: 'y', things };
 }

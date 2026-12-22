@@ -2,7 +2,7 @@
 import fc from 'fast-check';
 
 export const RUNS = { seed: 20261221, numRuns: Number(process.env.FC_RUNS ?? 40) };
-export const VIEWS = ['front', 'front-left', 'right low', 'back', 'front high', 'front-right low', 'left'];
+export const VIEWS = [{ azimuth: 18, elevation: 46 }, 'front', 'front-left', 'right low', 'back', 'front high', 'front-right low', 'left'];
 const place = fc.tuple(fc.integer({ min: -30, max: 30 }), fc.constant(0), fc.integer({ min: -30, max: 30 })).map((p) => p.map((v) => v / 10));
 const pick = (list) => fc.constantFrom(...list), tenths = (min, max) => fc.integer({ min: min * 10, max: max * 10 }).map((v) => v / 10);
 const names = ['robo', 'ana', 'card', 'ball'], cast = ['robo', 'ana'], props = ['card', 'ball'];
@@ -11,7 +11,8 @@ const act = fc.oneof(
   fc.record({ who: pick(cast), at: tenths(0, 20), look: fc.oneof(pick(['card', 'ball', 'camera', 'ahead']), place) }),
   fc.record({ who: pick(cast), at: tenths(0, 20), mood: pick(['happy', 'sad', 'curious']) }),
   fc.record({ who: pick(cast), at: tenths(0, 20), gesture: pick(['wave', 'point', 'nod', 'think']) }),
-  fc.record({ who: pick(names), at: tenths(0, 20), to: place, by: pick(['glide', 'hop']) }),
+  fc.record({ who: pick(names), at: tenths(0, 20), to: place, by: pick(['glide', 'hop', 'leap']) }),
+  fc.record({ who: pick(names), at: tenths(0, 20), tilt: fc.integer({ min: -90, max: 90 }) }),
   fc.record({ who: pick(names), at: tenths(0, 20), turn: fc.integer({ min: -180, max: 180 }) }),
   fc.record({ who: pick(props), at: tenths(0, 20), show: fc.boolean() }),
   fc.record({ who: pick(props), at: tenths(0, 20), glow: tenths(0, 1) }),

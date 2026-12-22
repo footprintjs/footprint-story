@@ -3,7 +3,7 @@
  *
  *   block    {m, size, round}          a box with round edges; a ball is one that is all edge, a rod one that is long
  *   turned   {m, outline, sides}       an outline [radius, y] spun about y
- *   letters  {m, text, size, align}    text facing +z, its middle line on y = 0
+ *   letters  {m, text, size, align, font}  text facing +z, its middle line on y = 0
  *
  * `m` places the solid in its node (matrix.js: twelve numbers). WHY nodes: a board of four thousand parts is one thing that
  * never moves, so a renderer builds it once; only what a dial moves gets a node of its own.
@@ -21,7 +21,7 @@ function solidsOf(part, m) {
   if (kind === 'ball') return [{ kind: 'block', m: inside(m, placed([0, 0, 0], [0, 0, 0], part.size)), size: [2, 2, 2], round: 1 }];
   if (kind === 'ring') return [{ kind: 'turned', m, sides: 96, outline: Array.from({ length: HOOP + 1 }, (_, i) => [part.r + part.thick / 2 * Math.cos(Math.PI * 2 * i / HOOP), part.thick / 2 * Math.sin(Math.PI * 2 * i / HOOP)]) }];
   if (kind === 'turned') return [{ kind: 'turned', m, sides: part.sides, outline: part.outline }];
-  if (kind === 'text') return [{ kind: 'letters', m, text: part.text, size: part.size, align: part.align }];
+  if (kind === 'text') return [{ kind: 'letters', m, text: part.text, size: part.size, align: part.align, font: part.font }];
   const flat = Array.isArray(part.thick), [across, up] = flat ? part.thick : [part.thick, part.thick], out = [];
   for (let i = 1; i < part.points.length; i++) {
     const a = part.points[i - 1], b = part.points[i], long = far(a, b);
@@ -37,14 +37,18 @@ function reachOf(solid) {
   return [solid.size.map((v) => -v / 2), solid.size.map((v) => v / 2)];
 }
 
+/** How many shapes and groups a list makes, every repeat counted. WHY counted before anything is made: repeats inside repeats
+ *  multiply, and a few lines, empty groups too, could ask for more than any machine holds. */
+export const countOf = (parts) => parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.kind === 'parts' ? 1 + countOf(p.parts) : p.points ? p.points.length - 1 : 1), 0);
+
 /** Read parts as nodes and solids: {nodes: [{name, parent, at, turn, grow, show, moves}], solids: [{node, paint, …}]}. Node 0 is the model itself. */
 export function buildParts(parts, f = null) {
-  const nodes = [{ name: null, parent: -1, at: [0, 0, 0], turn: [0, 0, 0], grow: [1, 1, 1], show: 1, moves: [] }], solids = [];
+  const nodes = [{ name: null, parent: -1, at: [0, 0, 0], turn: [0, 0, 0], grow: [1, 1, 1], show: 1, moves: [] }], solids = [], whole = countOf(parts);
+  if (whole > MODEL_LIMITS.parts) { f?.say('parts', `make ${whole.toPrecision(3)} shapes and groups with their repeats, and ${MODEL_LIMITS.parts} is the most`); return { nodes, solids }; }
   const add = (list, node, m) => {
     for (const part of list) {
       const n = part.repeat?.count ?? 1;
       for (let i = 0; i < n; i++) {
-        if (solids.length >= MODEL_LIMITS.parts) { f?.say('parts', `make more than ${MODEL_LIMITS.parts} shapes with their repeats`); return; }
         const copy = i ? inside(m, placed(part.repeat.step.map((v) => v * i), part.repeat.turn.map((v) => v * i))) : m;
         let here = node, place;
         if (part.moves.length || part.show < 1 || part.name) {

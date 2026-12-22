@@ -8,6 +8,12 @@
   door's, so each view, flight and hold is checked before a frame exists, and `plan.findings` says in words what is wrong
   and the fix. A flight with no time to land is flown faster or cut, and a view from below stops at the floor; `plan.fixes`
   says so.
+- **A drawing in 3D as data** (`footprint-story/model3d`, new door). A thing is boxes, balls, bars, pipes, rings, turned
+  outlines and letters, each with a paint, and dials that open, fold, slide or light them. A scene takes them as `models`;
+  `buildScene3d(plan, models)` gives any renderer plain solids once and `drawScene3d(built, t)` where each is at a moment, with
+  arms, knees, blinks and the camera already worked out. `faceScreen` and `robotLimbs` are a face and a robot's limbs as parts.
+- **More the camera can be told.** A shot's `from` may be `{azimuth, elevation}` in degrees, its `size` a share of the frame,
+  and `blur` says how soft what is out of focus goes. Every named view, size word and default gives what it gave before.
 - **Acting for a face** (`footprint-story/face`, new door). Mouth shapes from a voice's word timings (or Rhubarb Lip Sync
   cues), blinks that fall between words, eyes that lead the head, moods, gestures, and nods on the words that carry a line.
   Words not in Latin letters open and shut the mouth by the syllable.

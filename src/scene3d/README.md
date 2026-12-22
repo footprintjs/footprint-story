@@ -24,22 +24,31 @@ poseAt(plan, 2.5);       // { camera, eye, cast: { robo: { at, turn, head, eyes,
 middle of a thing's foot. Angles are degrees, but the camera's, which are the shot door's radians. A `turn` of 0 faces the viewer.
 
 **The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
-and `<name>.face` is a thing a shot can be on. `model`, `colours` and `look.light` are names for the renderer: this door
-passes them on and reads nothing from them.
+and `<name>.face` is a thing a shot can be on.
 
-**Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'` or `'hop'`),
-`turn`, and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
+**Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
+`model: name`, its size with it, and its dials start where `set` says. With no models, `model` is a name for the renderer.
+`look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down; `look.light` and
+`colours` are the renderer's own words.
+
+**To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
+blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
+
+**Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`, or
+`'leap'` with how `high`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
 worked out: the mouth from the words, blinks and nods, breathing; someone with no looks of their own looks at whoever is
 speaking, and at the viewer when it is their turn; a `point` goes to what they look at, with the arm on that side.
 
 **The camera** is the shot door's (`src/shot/`): its words, its flights, its limits.
-- With no `from`, a shot takes the first view, from the front round, in which its subject is clear.
+- With no `from`, a shot takes the first view, from the front round, in which its subject is clear. `from` may be a name or
+  `{azimuth, elevation}` in degrees; `size` a word or a share of the frame; `blur` how soft what is out of focus goes.
 - With no `do`, it flies there if there is time and cuts if there is not. `drift` creeps while it holds; `follow` keeps a
-  moving subject in the same place; otherwise a held camera waits where the action arrives.
+  moving subject in the same place, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
 - What the camera can put right by itself it does: a flight with no time to land is flown faster or cut, a view from
   below stops at the floor. What an author asked for is changed only when it cannot be; the rest is a finding with its fix.
 
-**Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball).
+**Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A prop
+the subject stands in (a chip in its board, everyone in the room) hides nothing.
 That is enough to know whether a face is hidden or a view is cut off, and needs no mesh and no renderer. It is an estimate:
 a renderer whose model is wider than its height says can still cross the edge of the frame.
 
@@ -53,6 +62,7 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `check.js` | what is wrong with them, and what can be put right |
 | `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
 | `pose.js` | one moment of the plan, as numbers |
+| `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
 | `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |
 
-Not here yet: bodies that walk on legs, hands that hold things, hair and fur, things that push one another.
+Not here yet: legs that step as a body walks, hands that hold things, hair and fur, things that push one another.

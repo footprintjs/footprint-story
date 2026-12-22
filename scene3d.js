@@ -5,9 +5,11 @@
 //   const plan = planScene3d({ seconds: 6, cast: [{ name: 'robo', speaks: true }], shots: [{ at: 0, on: 'robo' }], words });
 //   plan.findings                      → [{critic, message, fix, …}]
 //   poseAt(plan, 1.5)                  → { camera, eye, cast: { robo: { at, turn, head, eyes, lids, mouth, arms, … } }, props }
-export { SCENE3D_LIMITS, ACT_VERBS, SHOT_DOS, DRIFTS, TRAVELS } from './src/scene3d/read.js';
+//   const built = buildScene3d(plan, models);  drawScene3d(built, 1.5)   → where every shape is, for a renderer
+export { SCENE3D_LIMITS, ACT_VERBS, SHOT_DOS, DRIFTS, TRAVELS, LIGHTS_3D } from './src/scene3d/read.js';
 export { MOVES_3D } from './src/scene3d/moves.js';
 export { SHOOTING } from './src/scene3d/shoot.js';
 export { IDLE, poseAt } from './src/scene3d/pose.js';
 export { sceneAt } from './src/scene3d/things.js';
 export { planScene3d } from './src/scene3d/steps.js';
+export { buildScene3d, drawScene3d } from './src/scene3d/draw.js';

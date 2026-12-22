@@ -1,6 +1,6 @@
 /**
  * Gestures: what the arms and the head do for a moment, as angles any body can take.
- *   an arm    {raise, out, bend} in degrees: raise 0 hangs, 90 points ahead, 180 is straight up; out is away from the body;
+ *   an arm    {raise, out, bend, twist, open} in degrees: raise 0 hangs, 90 points ahead, 180 is straight up; out is away from the body;
  *             bend is the elbow; twist turns what the elbow bends towards: 0 forward, 90 out and up; open is the hand, 0 … 1
  *   the head  {pitch, yaw, roll} in degrees, added to where the face looks
  *
@@ -25,8 +25,8 @@ const NONE = Object.freeze({ left: DOWN, right: DOWN, head: Object.freeze({ pitc
 
 const unknown = (name) => { throw new TypeError(`"${String(name).slice(0, 40)}" is not a gesture (${Object.keys(GESTURES).join(', ')})`); };
 
-/** The arms and the head at t from [{at, name, seconds, hand?, aim?}] in time order: {left, right, head}. A left-handed one is mirrored. */
-/** `rest` is how the arms hang when nothing asks them to do more: a wide body holds them out. */
+/** The arms and the head at t from [{at, name, seconds, hand?, aim?}] in time order: {left, right, head}. A left-handed one is mirrored.
+ *  `rest` is how the arms hang when nothing asks them to do more: a wide body holds them out. */
 export function gestureAt(gestures, t, rest = null) {
   const hang = { ...DOWN, ...rest }, out = { left: { ...hang }, right: { ...hang }, head: { ...NONE.head } };
   for (const g of gestures) {

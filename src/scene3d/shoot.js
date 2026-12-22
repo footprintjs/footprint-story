@@ -16,7 +16,7 @@ import { sceneAt } from './things.js';
  *  a share of the distance. `views` are tried in this order when a shot names none. Starting choices, ours. */
 export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: 0.02, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
 
-const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.focus ? { focus: s.focus } : {}) });
+const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
 export const eyeHeight = (c) => c.target[1] + c.distance * Math.sin(c.elevation);
 
 const bodyOf = (name) => name.replace(/\.face$/, '');
@@ -49,23 +49,43 @@ function driftedAt(segment, t) {
   return { ...camera, target: [camera.target[0] + side * Math.cos(camera.azimuth), camera.target[1], camera.target[2] - side * Math.sin(camera.azimuth)] };
 }
 
-/** The camera at t: flying, or held with its creep, and carried along with what it follows. */
+/** How far the named thing has come from a moment to t. */
+const goneBy = (moves, name, from, t) => { const a = placeAt(moves[name], from).way, b = placeAt(moves[name], t).way; return b.map((v, i) => v - a[i]); };
+const shifted = (camera, by, share = 1) => ({ ...camera, target: camera.target.map((v, i) => v + share * by[i]) });
+
+/** The camera at t: flying, or held with its creep, and carried along with what it follows. WHY a flight is carried at both
+ *  ends: one that leaves a moving thing lets go of it as it goes, and one that lands on a moving thing is taken up by it, so
+ *  the camera has no sudden start and its subject stays in sight. */
 export function cameraAt(segments, moves, t) {
   let now = segments[0];
   for (const s of segments) { if (s.at > t) break; now = s; }
-  if (now.move && t < now.landed) return sampleCameraMove(now.move, t - now.at).camera;
+  if (now.move && t < now.landed) {
+    const { camera, progress } = sampleCameraMove(now.move, t - now.at);
+    const left = now.leaves ? shifted(camera, goneBy(moves, now.leaves, now.at, t), 1 - progress) : camera;
+    return now.follow ? shifted(left, goneBy(moves, now.follow, now.landed, t), progress) : left;
+  }
   const camera = driftedAt(now, Math.min(t, now.until));
-  if (!now.follow) return camera;
-  const track = moves[now.follow], a = placeAt(track, now.landed).ground, b = placeAt(track, t).ground;
-  return { ...camera, target: camera.target.map((v, i) => v + b[i] - a[i]) };
+  return now.follow ? shifted(camera, goneBy(moves, now.follow, now.landed, t)) : camera;
 }
 
-/** The shots as segments, end to end: [{at, landed, until, do, on, from, camera, move, drift, follow, reason}]. `fixes` are what a check asked for. */
+/** A flight as the eye judges it: the planned move, or, when it is carried, its path beside what it follows, which then stands
+ *  still where it lands. WHY beside it: a camera that keeps up with a runner does not rush past anything it is looking at. */
+export function pathOf(segments, moves, s, rate = 12) {
+  if (!s.follow && !s.leaves) return s.move;
+  const n = Math.max(2, Math.ceil(s.move.seconds * rate));
+  return { samples: Array.from({ length: n + 1 }, (_, i) => {
+    // the last look is a hair before it lands, so it is the flight's and not the hold's
+    const t = i === n ? s.landed - 1e-6 : s.at + (s.move.seconds * i) / n, camera = cameraAt(segments, moves, t);
+    return { t: t - s.at, progress: sampleCameraMove(s.move, t - s.at).progress, camera: s.follow ? shifted(camera, goneBy(moves, s.follow, s.landed, t), -1) : camera };
+  }) };
+}
+
+/** The shots as segments, end to end: [{at, landed, until, do, on, from, camera, move, drift, follow, leaves, reason}]. `fixes` are what a check asked for. */
 export function planShooting(plan, fixes = []) {
   const segments = [];
   plan.shots.forEach((s, i) => {
     const until = plan.shots[i + 1]?.at ?? plan.seconds, mine = fixes.filter((x) => x.shot === i), raise = mine.some((x) => x.do === 'raise'), squeeze = mine.find((x) => x.do === 'seconds'), cut = mine.some((x) => x.do === 'cut');
-    const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? bodyOf(s.on[0]) : null };
+    const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? bodyOf(s.on[0]) : null, leaves: segments.at(-1)?.follow ?? null };
     if (s.do === 'fly' && !cut) {
       const from = cameraAt(segments, plan.moves, s.at), seconds = squeeze?.to ?? s.seconds;
       const fly = (landed) => { const view = viewOf3d(plan, s, landed, raise, until); return { ...view, move: planCameraMove({ do: 'fly', from, to: view.camera, who: `shot ${i + 1}`, ...(seconds ? { seconds } : {}) }) }; };

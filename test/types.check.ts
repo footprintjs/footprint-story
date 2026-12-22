@@ -540,3 +540,13 @@ export const scene3d: unknown[] = [faceMouth.open, FACE_MOUTHS.closed.letter, sh
 runScene3dFlow(scene3dIntent, { recorders: [] }).then(({ plan, snapshot }) => plan.fixes.length + Object.keys(snapshot.sharedState).length);
 // @ts-expect-error an act does one thing
 export const twoVerbs: Act3d = { who: 'robo', at: 1, look: 'card', mood: 'happy' };
+// a model as data, stood in a scene and handed to a renderer; a view in degrees, a size as a share, and blur
+import { modelProblems, readModel, faceScreen, robotLimbs, MODEL_LIMITS } from 'footprint-story/model3d';
+import type { Model3d, Part3d } from 'footprint-story/model3d';
+import { buildScene3d, drawScene3d } from 'footprint-story/scene3d';
+const chestModel: Model3d = { unit: 0.01, paints: { wood: { colour: '#6d4336', pattern: { kind: 'wood', size: 20 } }, gold: '#fbb655' }, dials: { lid: 0 }, parts: [{ box: [60, 30, 40], round: 1, paint: 'wood' }, { parts: [{ text: 'IN', size: 4, font: 'mono', paint: 'gold' }], moves: [{ by: 'lid', turn: [-90, 0, 0] }] }, faceScreen({ size: [10, 5], eye: [2, 2], rim: 'gold', screen: 'wood', paint: 'gold' })] };
+const chestPlan: Scene3dPlan = planScene3d({ seconds: 2, models: { chest: chestModel }, props: [{ name: 'chest', model: 'chest', tilt: 5 }], look: { lights: [{ kind: 'panel', at: [0, 4, 4], power: 200 }], sky: '#0a1424' }, acts: [{ who: 'chest', at: 1, set: { lid: 1 } }, { who: 'chest', at: 1, to: [1, 0, 0], by: 'leap', high: 1 }], shots: [{ at: 0, on: 'chest', from: { azimuth: 20 }, size: 0.6, blur: 2 }] });
+const chestBuilt = buildScene3d(chestPlan, { chest: chestModel });
+export const model3d: unknown[] = [modelProblems(7)[0]?.message, readModel(chestModel).middle[1], chestBuilt.objects[0]?.solids[0]?.kind, drawScene3d(chestBuilt, 1).at.x?.[0], MODEL_LIMITS.parts, robotLimbs({ paints: { shell: 'a', trim: 'a', joint: 'a', inset: 'a' } }).parts.length, chestPlan.models.chest?.middle];
+// @ts-expect-error a part is one shape
+export const twoShapes: Part3d = { box: [1, 1, 1], ball: 1, paint: 'gold' };

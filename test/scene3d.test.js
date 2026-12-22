@@ -18,7 +18,7 @@ test('the smallest scene plans with nothing wrong, and its pose holds every numb
   assert.deepEqual(plan.findings, []);
   assert.ok(Object.isFrozen(plan.camera[0].camera));
   const pose = poseAt(plan, 1);
-  assert.deepEqual(Object.keys(pose.cast.robo).sort(), ['arms', 'at', 'breath', 'brow', 'eyes', 'frown', 'head', 'lean', 'lids', 'mouth', 'smile', 'squash', 'sway', 'turn']);
+  assert.deepEqual(Object.keys(pose.cast.robo).sort(), ['air', 'arms', 'at', 'breath', 'brow', 'dials', 'eyes', 'frown', 'ground', 'head', 'lean', 'lids', 'mouth', 'smile', 'squash', 'sway', 'tilt', 'turn']);
   assert.ok(pose.eye[2] > 0 && pose.camera.distance > 0);
   assert.deepEqual(pose, poseAt(JSON.parse(JSON.stringify(plan)), 1), 'a plan kept as JSON gives the same moment');
 });
@@ -95,6 +95,26 @@ test('a held camera waits where the action arrives; one that follows keeps its s
   const follows = planScene3d(scene({ seconds: 5, cast: from, props: [], acts, shots: [{ at: 0, on: 'robo', follow: true }] }));
   for (const t of [0, 1, 1.5, 4]) { const p = poseAt(follows, t); assert.ok(Math.abs(p.camera.target[0] - p.cast.robo.at[0]) < 1e-3, `at ${t}`); }
   assert.deepEqual(follows.findings, []);
+});
+
+test('a flight that lands on a moving subject is carried by it: it starts from rest, never jumps, and keeps the subject in sight', () => {
+  const plan = planScene3d({ seconds: 6, cast: [{ name: 'robo' }, { name: 'ana', at: [-3, 0, 0] }], acts: [{ who: 'robo', at: 0.6, to: [4, 0, 1], by: 'leap', high: 3, seconds: 3 }],
+    shots: [{ at: 0, on: 'ana' }, { at: 0.5, on: 'robo', do: 'fly', from: { azimuth: 20, elevation: 30 }, seconds: 1.5, follow: true }, { at: 2.6, on: 'robo', do: 'fly', from: 'front', seconds: 1, follow: true }] });
+  assert.deepEqual(plan.camera.map((c) => c.do), ['cut', 'fly', 'fly']);
+  assert.deepEqual(plan.findings.filter((x) => ['in-sight', 'off-frame'].includes(x.critic)), [], 'a camera that keeps up loses nothing');
+  const step = 1 / 120, eye = (t) => poseAt(plan, t).eye, pace = (t) => Math.hypot(...eye(t + step).map((v, i) => v - eye(t)[i])) / step;
+  let was = 0;
+  for (let t = 0.5; t < 5.9; t += step) { const now = pace(t); assert.ok(Math.abs(now - was) < 1.2, `its pace jumps from ${was.toFixed(2)} to ${now.toFixed(2)} at ${t.toFixed(2)}`); was = now; }
+  // held on it, the subject stays where the view put it across the frame, and rises in it by no more than a quarter of its leap
+  const seen = (t) => { const p = poseAt(plan, t); return p.cast.robo.at.map((v, i) => v - p.camera.target[i]); }, first = seen(2.1);
+  for (const t of [2.2, 2.4, 2.59]) seen(t).forEach((v, i) => assert.ok(Math.abs(v - first[i]) < (i === 1 ? 0.75 : 1e-9)));
+});
+
+test('a thing stands where its model does, and what holds a subject does not hide it', () => {
+  const paints = { grey: { colour: '#888888' } }, models = { laptop: { paints, parts: [{ box: [3, 2, 2], at: [0, 1, -4], paint: 'grey' }] }, chip: { paints, parts: [{ box: [0.4, 0.4, 0.4], at: [0, 0.2, 0], paint: 'grey' }] } };
+  const plan = (z) => planScene3d({ seconds: 2, models, props: [{ name: 'laptop', model: 'laptop' }, { name: 'chip', model: 'chip', at: [0, 0.8, z] }], shots: [{ at: 0, on: 'chip', from: 'front', size: 'wide' }] }), blocked = (z) => plan(z).findings.filter((x) => x.critic === 'blocked').length;
+  assert.deepEqual(sceneAt(plan(0), null, 0, null).things.find((t) => t.name === 'laptop').at, [0, 1, -4]);
+  assert.deepEqual([blocked(0), blocked(-4), blocked(-5.5)], [0, 0, 1], 'before it, in it, behind it');
 });
 
 test('someone with no looks of their own looks at whoever is speaking, and at the viewer when it is their turn', () => {

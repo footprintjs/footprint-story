@@ -113,6 +113,10 @@
       "types": "./face.d.ts",
       "default": "./face.js"
     },
+    "./model3d": {
+      "types": "./model3d.d.ts",
+      "default": "./model3d.js"
+    },
     "./scene3d": {
       "types": "./scene3d.d.ts",
       "default": "./scene3d.js"
@@ -156,6 +160,8 @@
     "choreographyflow.d.ts",
     "face.js",
     "face.d.ts",
+    "model3d.js",
+    "model3d.d.ts",
     "scene3d.js",
     "scene3d.d.ts",
     "scene3dflow.js",
@@ -167,7 +173,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include=index.js --test-coverage-include=voice.js --test-coverage-include=motion.js --test-coverage-include=storyboard.js --test-coverage-include=shot.js --test-coverage-include=isometric.js --test-coverage-include=layout.js --test-coverage-include=record.js --test-coverage-include=mapflow.js --test-coverage-include=human.js --test-coverage-include=geometry.js --test-coverage-include=humanflow.js --test-coverage-include=body.js --test-coverage-include=choreography.js --test-coverage-include=choreographyflow.js --test-coverage-include=face.js --test-coverage-include=scene3d.js --test-coverage-include=scene3dflow.js --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=90 test/*.test.js"
+    "test": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include=index.js --test-coverage-include=voice.js --test-coverage-include=motion.js --test-coverage-include=storyboard.js --test-coverage-include=shot.js --test-coverage-include=isometric.js --test-coverage-include=layout.js --test-coverage-include=record.js --test-coverage-include=mapflow.js --test-coverage-include=human.js --test-coverage-include=geometry.js --test-coverage-include=humanflow.js --test-coverage-include=body.js --test-coverage-include=choreography.js --test-coverage-include=choreographyflow.js --test-coverage-include=face.js --test-coverage-include=model3d.js --test-coverage-include=scene3d.js --test-coverage-include=scene3dflow.js --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=90 test/*.test.js"
   },
   "devDependencies": {
     "fast-check": "^4.10.2",

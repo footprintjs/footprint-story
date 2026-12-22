@@ -50,7 +50,7 @@ test('an orbit names what it circles, how far, and a view to start from that nam
   ]);
   assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 721 })), [`by is 721: it must be at least -${MOST_ORBIT} and at most ${MOST_ORBIT}`, 'around names things in the scene: pass it, planCameraMove(intent, scene)']);
   assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 30, from: { on: 'cache', from: 'front' } }, scene)), ['from is the view the orbit starts from ({from, size?, lens?}): around names what it circles']);
-  assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 30, from: 'sideways' }, scene)), ["from.from must be a named view such as 'front-left high': one of the eight round the subject, one of high, level, low, or both"]);
+  assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 30, from: 'sideways' }, scene)), ["from.from must be a named view such as 'front-left high': one of the eight round the subject, one of high, level, low, or both; or its angles in degrees, { azimuth: 20, elevation: 45 }"]);
   assert.equal(planCameraMove({ do: 'orbit', around: 'db', by: 30, from: { from: 'back', lens: 'long' } }, scene).from.focal, 2.2);
 });
 

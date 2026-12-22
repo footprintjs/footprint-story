@@ -40,14 +40,14 @@ export const DARTS: { readonly seconds: number; readonly yaw: number; readonly p
 /** The eyes' own small jump at t, the same for the same seed. */
 export function dartAt(seed: string, t: number): Gaze;
 
-/** An arm in degrees: `raise` 0 hangs, 90 ahead, 180 up; `out` away from the body; `bend` the elbow. */
-export interface ArmNumbers { readonly raise: number; readonly out: number; readonly bend: number }
+/** An arm in degrees: `raise` 0 hangs, 90 ahead, 180 up; `out` away from the body; `bend` the elbow; `twist` what it bends towards, 0 forward and 90 out and up. `open` is the hand, 0 … 1. */
+export interface ArmNumbers { readonly raise: number; readonly out: number; readonly bend: number; readonly twist: number; readonly open: number }
 export interface HeadNumbers { readonly pitch: number; readonly yaw: number; readonly roll: number }
-export type GestureName = 'wave' | 'point' | 'cheer' | 'shrug' | 'think' | 'nod' | 'shake';
+export type GestureName = 'wave' | 'offer' | 'point' | 'cheer' | 'shrug' | 'think' | 'nod' | 'shake';
 export interface GestureGiven { readonly whole: number; readonly aim?: number }
-export const GESTURES: Readonly<Record<GestureName, { readonly seconds: number; left?(s: number, given: GestureGiven): ArmNumbers; right?(s: number, given: GestureGiven): ArmNumbers; head?(s: number, given: GestureGiven): HeadNumbers }>>;
-/** The arms, and what the head adds to where it looks, at t. */
-export function gestureAt(gestures: readonly { readonly at: number; readonly name: GestureName; readonly seconds: number; readonly hand?: 'left' | 'right'; readonly aim?: number }[], t: number): { left: ArmNumbers; right: ArmNumbers; head: HeadNumbers };
+export const GESTURES: Readonly<Record<GestureName, { readonly seconds: number; left?(s: number, given: GestureGiven): Partial<ArmNumbers>; right?(s: number, given: GestureGiven): Partial<ArmNumbers>; head?(s: number, given: GestureGiven): HeadNumbers }>>;
+/** The arms, and what the head adds to where it looks, at t. `rest` is how the arms hang when nothing asks more of them. */
+export function gestureAt(gestures: readonly { readonly at: number; readonly name: GestureName; readonly seconds: number; readonly hand?: 'left' | 'right'; readonly aim?: number }[], t: number, rest?: Partial<ArmNumbers> | null): { left: ArmNumbers; right: ArmNumbers; head: HeadNumbers };
 
 export const NODS: { readonly least: number; readonly most: number; readonly apart: number; readonly long: number; readonly letters: number; readonly pause: number; readonly down: number; readonly up: number };
 /** The nods of what is said: on the first word after a pause, and on long ones. */

@@ -24,7 +24,7 @@ export function lookPoint(plan, to, t, eye) {
   if (to === 'camera') return eye;
   if (Array.isArray(to)) return to;
   const c = plan.cast.find((x) => x.name === to), at = placeAt(plan.moves[to], t).at;
-  return c ? headAt(c, at) : middleOf(plan.props.find((x) => x.name === to), at);
+  return c ? headAt(c, at) : middleOf(plan.props.find((x) => x.name === to), at, turnAt(plan.moves[to], t));
 }
 
 /** The angles from a face to a point, in degrees from the way its body faces: yaw to its own left, pitch up. */

@@ -1,7 +1,9 @@
 /**
  * A model as data, read and built once: `readModel(spec)` gives what a planner needs to know of it and what a renderer draws.
  *
- *   { unit, size, height, foot, dials, paints, nodes, solids, body, pivot, looks }
+ *   { unit, size, middle, dials, paints, nodes, solids, body, pivot, looks }
+ *
+ * `size` and `middle` are the box it fills and where that box's middle is from the model's own zero, in the scene's units.
  *
  * The spec: {parts, paints, dials?, unit?, body?, pivot?, looks?}. `unit` is how many of the scene's units one of the model's
  * is, so a drawing made in centimetres stands in a scene of metres. `dials` are numbers by name, each with where it rests: what
@@ -57,8 +59,10 @@ export function modelFrom(raw, f, at = '') {
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));
   const [lo, hi] = boundsOf({ nodes, solids: body ? solids.filter((s) => !inLimb(s.node)) : solids }), bottom = body?.legs ? 0 : lo[1];
-  return { unit, dials, paints, nodes, solids, body, looks, size: [hi[0] - lo[0], hi[1] - bottom, hi[2] - lo[2]].map((v) => Math.max(1e-6, v * unit)), pivot: pivot ?? [0, (bottom + hi[1]) / 2, 0] };
+  return { unit, dials, paints, nodes, solids, body, looks, size: [hi[0] - lo[0], hi[1] - bottom, hi[2] - lo[2]].map((v) => Math.max(1e-6, v * unit)), middle: [(lo[0] + hi[0]) / 2, (bottom + hi[1]) / 2, (lo[2] + hi[2]) / 2].map((v) => v * unit), pivot: pivot ?? [0, (bottom + hi[1]) / 2, 0] };
 }
 
 /** A model read and built: frozen plain data. Throws, listing every problem at once. */
 export const readModel = (spec) => deepFreeze(orRefuse(readAll((f) => modelFrom(spec, f)), 'model'));
+/** Every problem in a model, [{at, message}]; [] when it can be read. Never throws on what it is given. */
+export const modelProblems = (spec) => readAll((f) => modelFrom(spec, f)).problems;

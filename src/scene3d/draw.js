@@ -1,8 +1,8 @@
 /**
  * What a renderer draws: the scene's shapes once, and for each moment only what moved.
  *
- *   buildScene3d(plan, models)  → { frame, look, paints, objects, nodes }         once
- *   drawScene3d(built, t)       → { t, camera, eye, moved: {object: [12 numbers]}, lit, shown }   each frame
+ *   buildScene3d(plan, models)  → { frame, look, paints, objects, … }                          once
+ *   drawScene3d(built, t)       → { t, camera, eye, at: {object: [12 numbers]}, lit, shown }    each frame
  *
  * An object is every solid of one paint on one node: a renderer makes a mesh of it and never opens it again. WHY the whole
  * of a pose is worked out here: a knee, a blink or a drawer is the same maths whoever draws it, so a renderer is told where
@@ -34,7 +34,7 @@ export function buildScene3d(plan, models = {}) {
   for (const [kind, list] of [['cast', plan.cast], ['props', plan.props]]) for (const thing of list) {
     const size = thing.size ?? [thing.height * 0.6, thing.height, thing.height * 0.4], model = modelOf(thing, size), byKey = new Map();
     for (const s of model.solids) {
-      const paint = `${thing.model}/${s.paint}`, key = `${thing.name}/${s.node}/${s.paint}`;
+      const paint = `${thing.model}/${s.paint}`, part = model.nodes[s.node].name, key = `${thing.name}/${s.node}${part ? ` ${part}` : ''}/${s.paint}`;
       const own = Object.hasOwn(thing.colours, s.paint) ? { ...model.paints[s.paint], colour: thing.colours[s.paint] } : model.paints[s.paint], name = own === model.paints[s.paint] ? paint : `${thing.name}:${paint}`;
       paints[name] ??= own;
       if (!byKey.has(key)) byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: name, solids: [] });

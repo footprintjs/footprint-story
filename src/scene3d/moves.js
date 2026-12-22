@@ -41,24 +41,26 @@ export function planMoves({ cast, props, acts }) {
   return out;
 }
 
-/** Where a thing is at t: {at, ground, lean: [toward +x, toward +z] in degrees, squash: 1 is its own height, air: 1 off the ground}. `ground` leaves a hop out. */
+/** Where a thing is at t: {at, ground, way, lean: [toward +x, toward +z] in degrees, squash: 1 is its own height, air: 1 off the ground}. `ground` leaves the air out, and `way`
+ *  is what a camera follows: no bounce of hops, and a leap's arc taken up and let go softly, so the knock of a landing is the body's and
+ *  not the picture's. */
 export function placeAt(track, t) {
   const m = current(track.places, t);
-  if (!m) return { at: track.start.at, ground: track.start.at, lean: [0, 0], squash: 1, air: 0 };
+  if (!m) return { at: track.start.at, ground: track.start.at, way: track.start.at, lean: [0, 0], squash: 1, air: 0 };
   const u = share(m, t), s = minJerk(u), ground = m.from.map((v, i) => v + (m.to[i] - v) * s);
-  if (u >= 1) return { at: m.to, ground: m.to, lean: [0, 0], squash: m.leap ? settled(t - m.at - m.seconds) : 1, air: 0 };
+  if (u >= 1) return { at: m.to, ground: m.to, way: m.to, lean: [0, 0], squash: m.leap ? settled(t - m.at - m.seconds) : 1, air: 0 };
   if (m.leap) {
     // one arc, up before it is across; the body rocks as it flies and gives as it lands
     const up = 4 * u * (1 - u), rock = Math.sin(TAU * u);
-    return { at: [ground[0], ground[1] + m.high * up, ground[2]], ground, lean: [MOVES_3D.rock * rock, MOVES_3D.rock * 0.6 * rock], squash: 1, air: minJerk(Math.min(1, u / 0.12, (1 - u) / 0.1)) };
+    return { at: [ground[0], ground[1] + m.high * up, ground[2]], ground, way: [ground[0], ground[1] + m.high * up * up, ground[2]], lean: [MOVES_3D.rock * rock, MOVES_3D.rock * 0.6 * rock], squash: 1, air: minJerk(Math.min(1, u / 0.12, (1 - u) / 0.1)) };
   }
   if (m.hops) {
     const p = (u * m.hops) % 1, near = Math.min(1, u / 0.08, (1 - u) / 0.08), up = 4 * p * (1 - p);
-    return { at: [ground[0], ground[1] + m.high * up, ground[2]], ground, lean: [0, 0], squash: 1 + near * MOVES_3D.squash * (0.35 * up - (1 - up) ** 6), air: near * Math.min(1, up * 3) };
+    return { at: [ground[0], ground[1] + m.high * up, ground[2]], ground, way: ground, lean: [0, 0], squash: 1 + near * MOVES_3D.squash * (0.35 * up - (1 - up) ** 6), air: near * Math.min(1, up * 3) };
   }
   // the top of a body lags what drives its foot: back as it starts, forward as it stops
   const push = -MOVES_3D.lean * minJerkAccel(u) / (m.seconds * m.seconds), held = (v) => Math.max(-MOVES_3D.mostLean, Math.min(MOVES_3D.mostLean, v));
-  return { at: ground, ground, lean: [held((m.to[0] - m.from[0]) * push), held((m.to[2] - m.from[2]) * push)], squash: 1, air: 0 };
+  return { at: ground, ground, way: ground, lean: [held((m.to[0] - m.from[0]) * push), held((m.to[2] - m.from[2]) * push)], squash: 1, air: 0 };
 }
 
 /** Which way a thing faces at t, in degrees. */

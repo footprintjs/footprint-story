@@ -27,7 +27,8 @@ const INTENT = ['seconds', 'fps', 'frame', 'words', 'models', 'cast', 'props', '
 const CAST = ['name', 'model', 'at', 'height', 'turn', 'speaks', 'tilt', 'head', 'idle', 'set', 'colours'], HEAD = ['at', 'r'];
 const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 'set', 'colours', 'text'], LOOK = ['light', 'colours', 'lights', 'sky', 'bright'];
 const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
-const SHOT = ['at', 'on', 'from', 'size', 'lens', 'focus', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
+const SHOT = ['at', 'on', 'from', 'size', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
+const PLAIN = ['robot', 'box', 'ball'];
 const KEPT = new Set(['camera', 'ahead', 'all']), HEX = /^#[0-9a-f]{6}$/i, FACE = '.face';
 
 const oneOf = (f, v, words, at) => (typeof v === 'string' && words.includes(v) ? v : f.say(at, `must be ${words.map((w) => `'${w}'`).join(' or ')}`));
@@ -81,9 +82,16 @@ function modelsFrom(f, raw) {
   if (entries.length > SCENE3D_LIMITS.models) f.say('models', `has ${entries.length}, and ${SCENE3D_LIMITS.models} is the most`);
   for (const [key, spec] of entries.slice(0, SCENE3D_LIMITS.models)) {
     const at = `models.${key.slice(0, 40)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(spec, f, at);
-    if (model) out[name] = { size: model.size, dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: Boolean(model.body?.legs), looks: model.looks, pivot: model.pivot.map((v) => v * model.unit) };
+    if (model) out[name] = { size: model.size, middle: model.middle, dials: model.dials, rest: model.body?.arms?.rest ?? null };
   }
   return out;
+}
+
+/** The model a thing names. WHY refused when the scene brings its models and this is not one: a slip in a name would be drawn as a plain block. */
+function modelNamed(f, v, otherwise, at, models) {
+  const name = v === undefined ? otherwise : f.name(v, at, { most: 40 }), known = Object.keys(models);
+  if (name && known.length && !Object.hasOwn(models, name) && !PLAIN.includes(name)) f.say(at, `"${name}" is not one of the scene's models (${known.map((k) => `"${k}"`).slice(0, 8).join(', ')})`);
+  return name;
 }
 
 function castFrom(f, raw, at, seen, models) {
@@ -91,7 +99,7 @@ function castFrom(f, raw, at, seen, models) {
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const head = own.head === undefined ? {} : f.object(own.head, `${at}.head`, HEAD) ?? {}, part = { least: 0, most: 1, above: true };
-  return { name: nameOf(f, own.name, `${at}.name`, seen), model: own.model === undefined ? 'robot' : f.name(own.model, `${at}.model`, { most: 40 }),
+  return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'robot', `${at}.model`, models),
     at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), height: own.height === undefined ? model?.size[1] ?? 1.6 : f.length(own.height, `${at}.height`, { least: 0, above: true }),
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), speaks: flag(f, own.speaks, false, `${at}.speaks`),
     // where the head's middle is, and its radius, as shares of the height: a model draws its head there, and the camera frames it
@@ -104,8 +112,8 @@ function propFrom(f, raw, at, seen, models) {
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const text = own.text === undefined ? null : typeof own.text === 'string' && own.text.length <= SCENE3D_LIMITS.text ? own.text : f.say(`${at}.text`, `must be text, at most ${SCENE3D_LIMITS.text} characters`);
-  return { name: nameOf(f, own.name, `${at}.name`, seen), model: own.model === undefined ? 'box' : f.name(own.model, `${at}.model`, { most: 40 }),
-    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), size: own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0'),
+  return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'box', `${at}.model`, models),
+    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), size: own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0'), middle: own.size === undefined ? model?.middle ?? null : null,
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), round: flag(f, own.round, own.model === 'ball', `${at}.round`),
     glow: own.glow === undefined ? 0 : f.number(own.glow, `${at}.glow`, { least: 0, most: 1 }), dials: dialsOf(f, own.set, model, `${at}.set`), colours: coloursFrom(f, own.colours, `${at}.colours`), text };
 }
@@ -157,7 +165,7 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
 function shotFrom3d(f, raw, at, { seconds, scene }) {
   const own = f.object(raw, at, SHOT);
   if (!own) return null;
-  const words = Object.fromEntries(['on', 'from', 'size', 'lens', 'focus'].filter((k) => own[k] !== undefined).map((k) => [k, own[k]]));
+  const words = Object.fromEntries(['on', 'from', 'size', 'lens', 'focus', 'blur'].filter((k) => own[k] !== undefined).map((k) => [k, own[k]]));
   const read = scene && shotFrom({ from: 'front', ...words }, scene, f, at), when = timeOf(f, own.at, seconds, `${at}.at`);
   const shot = { at: when, do: own.do === undefined ? null : oneOf(f, own.do, SHOT_DOS, `${at}.do`), ...(read ?? {}), chosen: own.from === undefined, asked: own.do !== undefined };
   if (own.seconds !== undefined) shot.seconds = f.number(own.seconds, `${at}.seconds`, { least: 0, most: SCENE3D_LIMITS.seconds, above: true });

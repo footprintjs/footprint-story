@@ -8,7 +8,7 @@
  *   {pipe: [[x, y, z], …], thick: n | [across, up]}     rods end to end, or a flat strip bent at each point
  *   {ring: r, thick}                  a hoop lying flat
  *   {turned: [[r, y], …], sides?}     an outline spun about y, as a lathe cuts it
- *   {text: 'CPU', size, align?}       letters, standing, facing +z
+ *   {text: 'CPU', size, align?, font?} letters, standing, facing +z; `size` as type is measured, font 'plain' or 'mono'
  *   {parts: […]}                      a group
  *
  * and with any of them: `at`, `turn` [x, y, z] in degrees, `grow`, `paint`, `repeat: {count, step?, turn?}` (the same part
@@ -22,7 +22,9 @@ export const SHAPES = Object.freeze(['box', 'ball', 'bar', 'pipe', 'ring', 'turn
 /** What a surface may be patterned with. */
 export const PATTERNS = Object.freeze(['wood', 'brushed', 'speckle']);
 
-const PART = [...SHAPES, 'at', 'turn', 'grow', 'paint', 'round', 'thick', 'size', 'align', 'sides', 'repeat', 'moves', 'show', 'name'];
+/** The two kinds of type a renderer is asked for; which font each is, is the renderer's to say. */
+export const FONTS = Object.freeze(['plain', 'mono']);
+const PART = [...SHAPES, 'at', 'turn', 'grow', 'paint', 'round', 'thick', 'size', 'align', 'font', 'sides', 'repeat', 'moves', 'show', 'name'];
 const PAINT = ['colour', 'metal', 'rough', 'glow', 'show', 'glass', 'pattern', 'lit'], PATTERN = ['kind', 'colour', 'size', 'turn'], REPEAT = ['count', 'step', 'turn'], MOVE = ['by', 'from', 'to', 'at', 'turn', 'grow', 'show'];
 const HEX = /^#[0-9a-f]{6}$/i, NAME = /^[\w. -]{1,48}$/, ALIGN = ['left', 'middle', 'right'];
 const share = { least: 0, most: 1 }, above = { least: 0, above: true };
@@ -74,7 +76,7 @@ function shapeOf(f, kind, own, at) {
   if (kind === 'ball') { const r = typeof v === 'number' ? [v, v, v] : v, size = f.numbers(r, here, 3, above, 'a radius, or three'); return size && { size }; }
   if (kind === 'ring') return { r: f.number(v, here, above), thick: f.number(own.thick, `${at}.thick`, above) };
   if (kind === 'turned') return { outline: pointsOf(f, v, here, 2, 'points [radius, y]'), sides: optional(own.sides, 48, (n) => f.number(n, `${at}.sides`, { least: 3, most: 128 })) };
-  if (kind === 'text') return { text: typeof v === 'string' && v.length <= MODEL_LIMITS.text ? v : f.say(here, `must be text, at most ${MODEL_LIMITS.text} characters`), size: f.number(own.size, `${at}.size`, above), align: optional(own.align, 'middle', (a) => (ALIGN.includes(a) ? a : f.say(`${at}.align`, `must be ${ALIGN.join(', ')}`))) };
+  if (kind === 'text') return { text: typeof v === 'string' && v.length <= MODEL_LIMITS.text ? v : f.say(here, `must be text, at most ${MODEL_LIMITS.text} characters`), size: f.number(own.size, `${at}.size`, above), align: optional(own.align, 'middle', (a) => (ALIGN.includes(a) ? a : f.say(`${at}.align`, `must be ${ALIGN.join(', ')}`))), font: optional(own.font, 'plain', (n) => (FONTS.includes(n) ? n : f.say(`${at}.font`, `must be ${FONTS.join(' or ')}`))) };
   const flat = Array.isArray(own.thick), thick = flat ? f.numbers(own.thick, `${at}.thick`, 2, above, 'a number, or two [across, up]') : f.number(own.thick, `${at}.thick`, above);
   if (flat && kind === 'bar') return f.say(`${at}.thick`, 'must be one number: a flat strip is a pipe');
   const points = pointsOf(f, v, here, 3, 'points [x, y, z]');
