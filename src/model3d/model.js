@@ -16,6 +16,8 @@ import { boundsOf, buildParts } from './build.js';
 
 const SPEC = ['parts', 'paints', 'dials', 'unit', 'body', 'pivot', 'looks'], BODY = ['arms', 'legs', 'folds'], ARMS = ['at', 'long', 'rest'], LEGS = ['at', 'long', 'foot', 'toes'], REST = ['raise', 'out', 'bend', 'twist'];
 const above = { least: 0, above: true };
+/** The size a model is said to have in a way it has none, as letters have no depth: above 0, so it can be divided by. */
+const FLAT = 1e-6;
 
 function dialsFrom(f, raw, at) {
   if (raw === undefined) return {};
@@ -59,8 +61,11 @@ export function modelFrom(raw, f, at = '') {
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));
   const [lo, hi] = boundsOf({ nodes, solids: body ? solids.filter((s) => !inLimb(s.node)) : solids }), bottom = body?.legs ? 0 : lo[1];
-  return { unit, dials, paints, nodes, solids, body, looks, size: [hi[0] - lo[0], hi[1] - bottom, hi[2] - lo[2]].map((v) => Math.max(1e-6, v * unit)), middle: [(lo[0] + hi[0]) / 2, (bottom + hi[1]) / 2, (lo[2] + hi[2]) / 2].map((v) => v * unit), pivot: pivot ?? [0, (bottom + hi[1]) / 2, 0] };
+  return { unit, dials, paints, nodes, solids, body, looks, size: [hi[0] - lo[0], hi[1] - bottom, hi[2] - lo[2]].map((v) => Math.max(FLAT, v * unit)), middle: [(lo[0] + hi[0]) / 2, (bottom + hi[1]) / 2, (lo[2] + hi[2]) / 2].map((v) => v * unit), pivot: pivot ?? [0, (bottom + hi[1]) / 2, 0] };
 }
+
+/** How much a model of its own size, [w, h, d], is stretched each way to be another. A way it is flat in stays flat. */
+export const stretchOf = (wanted, own) => wanted.map((v, i) => (own[i] > FLAT ? v / own[i] : 1));
 
 /** A model read and built: frozen plain data. Throws, listing every problem at once. */
 export const readModel = (spec) => deepFreeze(orRefuse(readAll((f) => modelFrom(spec, f)), 'model'));

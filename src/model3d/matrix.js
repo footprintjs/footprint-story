@@ -20,9 +20,6 @@ export function placed([x, y, z] = [0, 0, 0], [tx, ty, tz] = [0, 0, 0], grow = 1
   ];
 }
 
-/** How much a thing of one size, [w, h, d], is stretched each way to be another. A way it has no size in is left as it is. */
-export const stretchOf = (wanted, own) => wanted.map((v, i) => (own[i] > 0 ? v / own[i] : 1));
-
 /** b inside a. */
 export function inside(a, b) {
   const out = new Array(12);

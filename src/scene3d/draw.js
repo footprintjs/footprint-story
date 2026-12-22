@@ -9,8 +9,8 @@
  * things are and never why, and two of them agree.
  */
 import { deepFreeze } from '../shot/fields.js';
-import { readModel } from '../model3d/model.js';
-import { inside, placed, stretchOf } from '../model3d/matrix.js';
+import { readModel, stretchOf } from '../model3d/model.js';
+import { inside, placed } from '../model3d/matrix.js';
 import { nodesAt } from '../model3d/nodes.js';
 import { limbsAt } from '../model3d/body.js';
 import { poseAt } from './pose.js';

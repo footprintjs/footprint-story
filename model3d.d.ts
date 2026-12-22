@@ -42,7 +42,7 @@ export interface Model3d {
   /** How many of the scene's units one of the model's is: 0.01 stands centimetres in metres. */
   readonly unit?: number;
   readonly body?: Body3d;
-  /** What it tips and leans about; its middle unless given. */
+  /** What it tips and leans about, in its own units: over its zero, half way up, unless given. */
   readonly pivot?: Vector;
   /** How much of a look the whole body turns with, 0 … 1: a body that is its own head has some. */
   readonly looks?: number;

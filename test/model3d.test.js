@@ -67,6 +67,27 @@ test('a prop given a size is drawn at that size, where the camera framed it, and
   for (const pair of [[x, y], [y, z], [z, x]]) assert.ok(Math.abs(dot(...pair)) < 1e-3, 'no lean between its sides');
 });
 
+test('the camera knows where a tipped thing really is: a prop about any pivot, and a face when its body lies down', () => {
+  const block = box([60, 30, 40], [10, 15, 20]), models = { off: { paints, unit: 0.01, parts: [block] }, own: { paints, unit: 0.01, pivot: [0, 0, -30], parts: [block] }, body: { paints, pivot: [0, 1.1, 0.1], parts: [box([1, 2, 0.6], [0, 1, 0]), { ball: 0.3, at: [0, 1.6, 0], paint: 'light' }] } };
+  const middleDrawn = (plan, paint) => { const built = buildScene3d(plan, models), o = built.objects.find((x) => x.paint.includes(paint)), m = inside(drawScene3d(built, 1).at[o.name], o.solids[0].m); return [m[9], m[10], m[11]]; };
+  const close = (a, b, why) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, `${why}: ${a} is not ${b}`));
+  for (const model of ['off', 'own']) for (const more of [{}, { size: [1.2, 0.6, 0.2] }, { turn: 70 }]) for (const tilt of [0, 40, 90, -130]) {
+    const plan = planScene3d({ seconds: 2, models, props: [{ name: 'it', model, at: [0.3, 0.5, 1], tilt, ...more }], shots: [{ at: 0, on: 'it', from: 'front' }] }), drawn = middleDrawn(plan, 'shell');
+    close(sceneAt(plan, plan.moves, 1, ['it']).things[0].at, drawn, `${model} ${JSON.stringify(more)} tipped ${tilt}`);
+    close(plan.camera[0].camera.target, drawn, 'and the shot is on it');
+  }
+  const cast = [{ name: 'bo', model: 'body', height: 1, at: [2, 0, 0], turn: 30, idle: 0, head: { at: 0.8, r: 0.15 } }], lies = planScene3d({ seconds: 2, models, cast, acts: [{ who: 'bo', at: 0, tilt: -90, seconds: 0.5 }], shots: [{ at: 0, on: 'bo.face', from: 'front high' }] });
+  close(sceneAt(lies, lies.moves, 1, ['bo.face']).things[0].at, middleDrawn(lies, 'light'), 'a face where the head lies');
+});
+
+test('a model flat in a way stays flat in it, whatever size it is given', () => {
+  const models = { word: { paints, unit: 0.01, parts: [{ text: 'CPU', size: 20, paint: 'light' }] } }, deep = (more) => {
+    const plan = planScene3d({ seconds: 1, models, props: [{ name: 'word', model: 'word', ...more }], shots: [{ at: 0, on: 'word', from: 'front' }] }), [m] = Object.values(at(plan, models, 0).at);
+    return [Math.hypot(...m.slice(6, 9)), plan.props[0].size[2]];
+  };
+  assert.deepEqual(deep({ size: [1, 0.5, 0.05] }), deep({}));
+});
+
 test('a plan kept as JSON stays its owner\'s to edit once it is built', () => {
   const plan = JSON.parse(JSON.stringify(planScene3d({ seconds: 1, props: [{ name: 'card', size: [1, 1, 1] }], shots: [{ at: 0, on: 'card' }] })));
   const built = buildScene3d(plan);

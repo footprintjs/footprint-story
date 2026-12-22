@@ -58,7 +58,7 @@ a renderer whose model is wider than its height says can still cross the edge of
 |---|---|
 | `read.js` | the intent read, every problem at once |
 | `moves.js` | travels, turns, what appears and lights up |
-| `things.js` | the scene as the camera knows it at a moment |
+| `things.js` | the scene as the camera knows it at a moment, and where a thing is however it stands |
 | `seen.js` | what the camera sees of a shot's subjects |
 | `shoot.js` | the shots put end to end |
 | `mend.js` | what the camera puts right by itself, a shot at a time |

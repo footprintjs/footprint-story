@@ -118,9 +118,20 @@ test('a view its focus cannot be seen from is passed over when the camera choose
   assert.match(problems(scene({ props: [vast], shots: [{ at: 0, on: 'vast', size: 0.02 }] }))[0], /^shots\[0\]\.on: would need the camera/, 'refused when no view can be had');
 });
 
+test('a subject no view can stand above is the author\'s to lift: nothing says the camera put it right', () => {
+  const plan = planScene3d(scene({ props: [{ ...card, at: [0, -10, 0] }], shots: [{ at: 0, on: 'card', from: 'front' }] })), row = plan.findings.find((x) => x.critic === 'under-the-floor');
+  assert.deepEqual(plan.fixes, []);
+  assert.match(row.message, /would stand -\d/);
+  assert.match(row.fix, /it lies under the floor/);
+});
+
 test('a shot on what never shows while it holds is said; one it shows in is not', () => {
   const plan = (at) => planScene3d(scene({ shots: [{ at: 0, on: 'robo' }, { at: 3, on: 'card', do: 'cut' }, { at: 6, on: 'robo' }], acts: [{ who: 'card', at, show: true }] })).findings.filter((x) => x.critic === 'not-there').map((x) => x.shot);
   assert.deepEqual([plan(8), plan(4), plan(1)], [[1], [], []]);
+  // however short a while, and whether or not its subject has come to rest by then
+  const shown = (seconds, acts) => !critics(planScene3d(scene({ seconds, acts: acts.map((a) => ({ who: 'card', ...a })), shots: [{ at: 0, on: 'card', from: 'front' }] }))).includes('not-there');
+  assert.ok(shown(6, [{ at: 1, to: [1, 0.8, 0], seconds: 3.5 }, { at: 4, show: false }]));
+  assert.ok(shown(3, [{ at: 0.52, show: true }, { at: 0.9, show: false }]));
 });
 
 test('a hop on the spot is a hop, and the shortest change is still a number at every moment', () => {

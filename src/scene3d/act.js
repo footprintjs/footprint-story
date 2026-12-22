@@ -9,8 +9,8 @@ import { planBlinks } from '../face/blinks.js';
 import { planMouth } from '../face/mouth.js';
 import { planNods } from '../face/nods.js';
 import { GESTURES } from '../face/gestures.js';
-import { placeAt, turnAt } from './moves.js';
-import { headAt, middleOf } from './things.js';
+import { turnAt } from './moves.js';
+import { headOf, middleOf, standsAt } from './things.js';
 
 const DEG = Math.PI / 180, BEFORE = -10, TURN_GAP = 0.8, REACTS = 0.22, SEES = 0.6;
 const held = (deg) => { const d = ((deg + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; };
@@ -23,14 +23,14 @@ export function lookPoint(plan, to, t, eye) {
   if (to === 'ahead') return null;
   if (to === 'camera') return eye;
   if (Array.isArray(to)) return to;
-  const c = plan.cast.find((x) => x.name === to), at = placeAt(plan.moves[to], t).at;
-  return c ? headAt(c, at) : middleOf(plan.props.find((x) => x.name === to), at, turnAt(plan.moves[to], t));
+  const c = plan.cast.find((x) => x.name === to), thing = c ?? plan.props.find((x) => x.name === to);
+  return (c ? headOf : middleOf)(thing, standsAt(thing, plan.moves, t));
 }
 
 /** The angles from a face to a point, in degrees from the way its body faces: yaw to its own left, pitch up. */
 export function anglesTo(plan, c, point, t) {
   if (!point) return { yaw: 0, pitch: 0 };
-  const track = plan.moves[c.name], from = headAt(c, placeAt(track, t).at), [x, y, z] = point.map((v, i) => v - from[i]), flat = Math.hypot(x, z);
+  const track = plan.moves[c.name], from = headOf(c, standsAt(c, plan.moves, t)), [x, y, z] = point.map((v, i) => v - from[i]), flat = Math.hypot(x, z);
   if (flat < 1e-6 && Math.abs(y) < 1e-6) return { yaw: 0, pitch: 0 };
   return { yaw: flat < 1e-6 ? 0 : held(Math.atan2(x, z) / DEG - turnAt(track, t)), pitch: Math.atan2(y, flat) / DEG };
 }

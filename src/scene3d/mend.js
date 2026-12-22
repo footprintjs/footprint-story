@@ -28,7 +28,8 @@ export const landsShort = (s, last) => Boolean(s.move) && !last && s.until - s.l
  *  takes each kind of fix once, and one that cuts is never late. */
 export function mendFor({ shots }, segments, taken) {
   const i = segments.length - 1, s = segments[i], last = i === shots.length - 1, who = `shot ${i + 1}`, has = (what) => taken.some((x) => x.shot === i && x.do === what);
-  if (isUnderFloor(s.camera) && !has('raise')) return { shot: i, do: 'raise', why: `${who} stands as low as the floor lets it` };
+  // a subject so far under the floor that no view of it stands above is the author's to lift
+  if (isUnderFloor(s.camera) && !has('raise') && !isUnderFloor(raised(s.camera))) return { shot: i, do: 'raise', why: `${who} stands as low as the floor lets it` };
   // the seconds an author gave are theirs when they fit: views passed through without a rest are one long move
   const over = Boolean(s.move) && s.until - s.landed < -NEARLY;
   if (!over && !(landsShort(s, last) && shots[i].seconds === undefined)) return null;

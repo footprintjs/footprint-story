@@ -10,9 +10,8 @@ import { sceneFrom } from '../shot/scene.js';
 import { shotFrom } from '../shot/readShot.js';
 import { MOODS } from '../face/moods.js';
 import { GESTURES } from '../face/gestures.js';
-import { modelFrom } from '../model3d/model.js';
+import { modelFrom, stretchOf } from '../model3d/model.js';
 import { colourOf } from '../model3d/parts.js';
-import { stretchOf } from '../model3d/matrix.js';
 import { bodyOf, isFace, sceneAt } from './things.js';
 
 /** The most a scene may hold: bounds, so no input can make a plan that never ends. */
@@ -86,7 +85,7 @@ function modelsFrom(f, raw) {
   if (entries.length > SCENE3D_LIMITS.models) f.say('models', `has ${entries.length}, and ${SCENE3D_LIMITS.models} is the most`);
   for (const [key, spec] of entries.slice(0, SCENE3D_LIMITS.models)) {
     const at = `models.${key.slice(0, 40)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(spec, f, at);
-    if (model) out[name] = { size: model.size, middle: model.middle, dials: model.dials, rest: model.body?.arms?.rest ?? null };
+    if (model) out[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null };
   }
   return out;
 }
@@ -103,12 +102,21 @@ function castFrom(f, raw, at, seen, models) {
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const head = own.head === undefined ? {} : f.object(own.head, `${at}.head`, HEAD) ?? {}, part = { least: 0, most: 1, above: true };
+  const height = own.height === undefined ? model?.size[1] ?? 1.6 : f.length(own.height, `${at}.height`, { least: 0, above: true });
   return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'robot', `${at}.model`, models),
-    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), height: own.height === undefined ? model?.size[1] ?? 1.6 : f.length(own.height, `${at}.height`, { least: 0, above: true }),
+    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), height, pivot: model ? model.pivot.map((v) => v * height / model.size[1]) : [0, height / 2, 0],
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), speaks: flag(f, own.speaks, false, `${at}.speaks`),
     // where the head's middle is, and its radius, as shares of the height: a model draws its head there, and the camera frames it
     head: { at: head.at === undefined ? 0.72 : f.number(head.at, `${at}.head.at`, part), r: head.r === undefined ? 0.24 : f.number(head.r, `${at}.head.r`, part) },
     idle: own.idle === undefined ? 1 : f.number(own.idle, `${at}.idle`, { least: 0, most: 3 }), dials: dialsOf(f, own.set, model, `${at}.set`), rest: model?.rest ?? null, colours: coloursFrom(f, own.colours, `${at}.colours`) };
+}
+
+/** A prop's box in its own space: how big, where its middle is, and what it tips about. Its model's, stretched to the size asked for. */
+function boxFrom(size, model) {
+  if (!size) return { size, middle: null, pivot: null };
+  if (!model) return { size, middle: [0, size[1] / 2, 0], pivot: [0, size[1] / 2, 0] };
+  const grow = stretchOf(size, model.size);
+  return { size: size.map((v, i) => (grow[i] === 1 ? model.size[i] : v)), middle: model.middle.map((v, i) => v * grow[i]), pivot: model.pivot.map((v, i) => v * grow[i]) };
 }
 
 function propFrom(f, raw, at, seen, models) {
@@ -116,9 +124,9 @@ function propFrom(f, raw, at, seen, models) {
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const text = own.text === undefined ? null : typeof own.text === 'string' && own.text.length <= SCENE3D_LIMITS.text ? own.text : f.say(`${at}.text`, `must be text, at most ${SCENE3D_LIMITS.text} characters`);
-  const size = own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0');
+  const asked = own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0');
   return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'box', `${at}.model`, models),
-    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), size, middle: model && size ? stretchOf(size, model.size).map((k, i) => k * model.middle[i]) : null,
+    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), ...boxFrom(asked, model),
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), round: flag(f, own.round, own.model === 'ball', `${at}.round`),
     glow: own.glow === undefined ? 0 : f.number(own.glow, `${at}.glow`, { least: 0, most: 1 }), dials: dialsOf(f, own.set, model, `${at}.set`), colours: coloursFrom(f, own.colours, `${at}.colours`), text };
 }

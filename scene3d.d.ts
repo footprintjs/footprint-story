@@ -59,10 +59,10 @@ export interface Scene3dPlan {
   readonly version: 1;
   readonly seconds: number; readonly fps: number; readonly frame: Frame;
   readonly look: { readonly light: string; readonly colours: PartColours; readonly lights: readonly Required<Light3d>[] | null; readonly sky: string | null; readonly bright: number };
-  /** What the planner knows of each model: its box, where that box's middle is, its dials, and how its arms hang. */
-  readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null }>>;
-  readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set'>> & { readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null } & { readonly head: { readonly at: number; readonly r: number } })[];
-  readonly props: readonly (Required<Omit<Prop3d, 'text' | 'set'>> & { readonly dials: Dials; readonly middle: Vector | null; readonly text: string | null })[];
+  /** What the planner knows of each model: its box, where that box's middle is, what it tips about, its dials, and how its arms hang. */
+  readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly pivot: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null }>>;
+  readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set'>> & { readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; readonly pivot: Vector } & { readonly head: { readonly at: number; readonly r: number } })[];
+  readonly props: readonly (Required<Omit<Prop3d, 'text' | 'set'>> & { readonly dials: Dials; readonly middle: Vector; readonly pivot: Vector; readonly text: string | null })[];
   readonly moves: Readonly<Record<string, MoveTrack>>;
   readonly camera: readonly CameraSegment[];
   readonly faces: Readonly<Record<string, FacePlan>>;
