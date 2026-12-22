@@ -10,10 +10,10 @@
 - **A turn on the spot is stepped**, past 12 degrees, for a body with legs: its feet no longer swivel on the floor.
 - **What is said of a walk**, each with its fix: `faster-than-a-walk`, `legs-away`, `still-walking`, `goes-nowhere`.
 - `poseAt(…).cast[name].feet` says where each foot is; the plan's `moves[name].feet` and `cast[].legs` hold the steps and the legs.
-  `readModel(…).body.legs.sole` is the edge a foot rolls on. `gestureAt` takes how the arms `swing`. A plan kept from 0.48 is
-  drawn as it was.
+  `readModel(…).body.legs.sole` is the edge a foot rolls on. `gestureAt` takes how the arms `swing`.
 - **Fixed**: something turned that glides now leans along its way, not along its own front. A hop or a leap that another travel
-  cuts short lets go of its height and its lean in 0.22 s (`MOVES_3D.gather`), where it dropped in one frame.
+  cuts short lets go of its height and its lean in 0.22 s (`MOVES_3D.gather`), where it dropped in one frame. A plan kept from
+  0.48 is drawn as it was, but for these two.
 
 ## 0.48.0 — a 3D scene as data
 

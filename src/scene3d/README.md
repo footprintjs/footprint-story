@@ -47,11 +47,13 @@ speaking, and at the viewer when it is their turn; a `point` goes to what they l
 - **A foot on the floor stays where it was put** until it is lifted. It lands on its heel and leaves from its toes, about the
   edge of its own sole; the knees take up the rest, and the body comes down when a foot is out of its leg's reach.
 - **It turns the way it goes**, opening a foot first when that is far round, looks there, and turns back when it has
-  arrived, unless something else comes within 0.6 s. A `turn` of its own at the same moment says which way it faces all the
+  arrived, unless it turns or walks on within 0.6 s. A `turn` of its own at the same moment says which way it faces all the
   way (backwards, sideways); one on the way says how it ends.
+- **Sent somewhere else on the way**, it goes from where it is, and a foot that is up goes on first. On a body whose feet stand
+  further apart than its legs are long, a sharp turn half way can stretch a leg for a moment: let it arrive first.
 - A turn on the spot is stepped too, past 12 degrees. A gesture takes its arm from the swing. A hop, a glide and a leap carry
   the feet along.
-- What is said of it: `faster-than-a-walk` (with the seconds it needs), `legs-away`, `still-walking` as the scene or its next
+- What is said of it: `faster-than-a-walk` (with the seconds it needs), `legs-away` at any time of the walk, `still-walking` as the scene or its next
   travel comes, `goes-nowhere`.
 
 `poseAt(…).cast[name].feet` is `{left: {at, turn, roll}, right}`: the ground a body would stand on for that foot to be there,

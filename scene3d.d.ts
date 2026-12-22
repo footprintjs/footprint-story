@@ -27,7 +27,7 @@ type OnlyVerb<V extends ActVerb, T> = ActCommon & { readonly [K in V]: T } & { r
  *  gestures; anything goes `to` a place, turns, tilts, and sets its model's dials; a prop shows, hides and glows. */
 export type Act3d =
   | OnlyVerb<'look', string | Vector> | OnlyVerb<'mood', MoodName> | (OnlyVerb<'gesture', GestureName> & { readonly hand?: 'left' | 'right' })
-  | (OnlyVerb<'to', Vector> & { readonly by?: Travel; /** How high a leap or a hop goes. */ readonly high?: number }) | OnlyVerb<'turn', number> | OnlyVerb<'tilt', number> | OnlyVerb<'set', Dials> | OnlyVerb<'show', boolean> | OnlyVerb<'glow', number>;
+  | (OnlyVerb<'to', Vector> & { readonly by?: Travel; /** How high a leap goes. */ readonly high?: number }) | OnlyVerb<'turn', number> | OnlyVerb<'tilt', number> | OnlyVerb<'set', Dials> | OnlyVerb<'show', boolean> | OnlyVerb<'glow', number>;
 /** One light. `power` is in watts where the scene's unit is a metre, and grows with the square of the unit; `size` is how wide it is, so how soft; `cone` is a spot's, in degrees. */
 export interface Light3d { readonly kind?: LightKind; readonly at: Vector; readonly to?: Vector; readonly size?: number; readonly power: number; readonly colour?: string; readonly cone?: number }
 export interface Scene3dIntent {

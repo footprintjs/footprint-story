@@ -54,7 +54,7 @@ export type Solid3d =
   | { readonly kind: 'turned'; readonly m: readonly number[]; readonly outline: readonly (readonly [number, number])[]; readonly sides: number }
   | { readonly kind: 'letters'; readonly m: readonly number[]; readonly text: string; readonly size: number; readonly align: 'left' | 'middle' | 'right'; readonly font: 'plain' | 'mono' };
 /** A body as read. Its legs have the sole a foot rolls on, from the left foot as it is drawn: how far it goes under the ankle, before it and behind it, in the model's units. */
-export interface ReadBody3d extends Omit<Body3d, 'legs'> { readonly legs?: NonNullable<Body3d['legs']> & { readonly sole: { readonly down: number; readonly toe: number; readonly heel: number } } }
+export interface ReadBody3d { readonly arms: NonNullable<Body3d['arms']> | null; readonly legs: (NonNullable<Body3d['legs']> & { readonly sole: { readonly down: number; readonly toe: number; readonly heel: number } }) | null; readonly folds: string | null }
 export interface ReadModel3d {
   /** The box it fills, and where that box's middle is from the model's zero, in the scene's units. */
   readonly size: Vector; readonly middle: Vector;

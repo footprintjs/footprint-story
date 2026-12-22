@@ -70,6 +70,34 @@ test('any acts: no foot and no hip jumps, whatever cuts what short', () => {
   }), RUNS);
 });
 
+test('a walk that cuts a walk, a turn, a hop or a leap keeps a foot on the floor, and lets none hang in the air', () => {
+  const first = fc.record({ by: fc.constantFrom('walk', 'walk', 'hop', 'leap', 'turn'), to: place, turn: fc.integer({ min: -180, max: 180 }) });
+  fc.assert(fc.property(first, place, fc.integer({ min: 5, max: 350 }), ({ by, to, turn }, next, cut) => {
+    const it = film(walker(), [by === 'turn' ? { at: 1, turn } : { at: 1, to, by }, { at: 1 + cut / 100, to: next, by: 'walk' }]), long = 2 * it.model.body.legs.long[0];
+    for (let t = 1; t < 9; t += 1 / 50) {
+      const { air, at } = poseAt(it.plan, t).cast.ana, now = Object.values(feetOf(it, t));
+      if (air > 0 || at[1] > 1e-3) continue;   // off the ground, or a hair before it lands
+      assert.ok(now.some((f) => Math.min(f.toe[1], f.heel[1]) < 4e-3), `no foot is down at ${t}`);
+      for (const f of now) { assert.ok(f.ankle[1] < at[1] + 0.4, `a foot hangs ${f.ankle[1]} up at ${t}`); assert.ok(far(f.hip, f.ankle) < long * 1.06, `a leg stretches to ${far(f.hip, f.ankle) / long} at ${t}`); }
+    }
+  }), RUNS);
+  // the leap the review found: down by 2.25 s, and its feet with it
+  const it = film(walker(), [{ at: 1, to: [0, 0, 3], by: 'leap' }, { at: 2, to: [0, 0, 0], by: 'walk' }]);
+  for (const f of Object.values(feetOf(it, 2.25))) assert.ok(f.ankle[1] < 0.3, `${f.ankle[1]}`);
+});
+
+test('the hips never jump as a hop or a leap cuts a walk, on a wide body too', () => {
+  const it = film(walker({ hip: 0.765, bent: 0.016, apart: 0.299 }), [{ at: 1, to: [-0.2, 0, -2.9], by: 'walk' }, { at: 1.45, to: [0.9, 0, 2.1], by: 'hop', seconds: 1.23 }]), hip = (t) => feetOf(it, t).left.hip[1];
+  for (let t = 1.4; t < 2.9; t += 1e-3) assert.ok(Math.abs(hip(t + 1e-3) - hip(t)) < 0.012, `${hip(t + 1e-3) - hip(t)} in a thousandth of a second at ${t}`);
+});
+
+test('legs that are folded away hold nothing up: a body turns over them as it did', () => {
+  const folded = walker({ hip: 0.5, bent: 0.005, apart: 0.3, more: { dials: { out: 0 } } }), hipAt = (model, t) => feetOf(film(model, [{ at: 1, turn: 170 }]), t).left.hip[1];
+  folded.body.folds = 'out';
+  assert.ok(Math.abs(hipAt(folded, 1.5) - hipAt(folded, 0.5)) < 1e-6);
+  assert.ok(Math.min(...[1.2, 1.4, 1.6, 1.8, 2].map((t) => hipAt(walker({ hip: 0.5, bent: 0.005, apart: 0.3 }), t))) < 0.49, 'on its legs it comes down');
+});
+
 test('it faces the way it goes and turns back when it is there; its own turn says otherwise', () => {
   const turnAfter = (acts, t) => poseAt(film(walker(), acts).plan, t).cast.ana.turn, go = { at: 1, to: [3, 0, 0], by: 'walk' };
   assert.equal(turnAfter([go], 2.5), 90);
@@ -82,6 +110,15 @@ test('it faces the way it goes and turns back when it is there; its own turn say
   const twice = film(walker(), [go, { at: 4.5, to: [0, 0, 0], by: 'walk' }]).plan;
   assert.equal(twice.moves.ana.turns.length, 3, 'off again at once, it does not turn to the front in between');
   assert.equal(poseAt(twice, 11).cast.ana.turn % 360, 0);
+  // sent on the same way, before it is there or just after: it goes on facing its way, and turns back when it is done
+  for (const at of [2.5, 4.7]) { const on = [go, { at, to: [6, 0, 0], by: 'walk' }]; for (const t of [at, at + 1, at + 1.9]) assert.equal(turnAfter(on, t), 90, `sent on at ${at}, at ${t}`); assert.equal(turnAfter(on, 11.9), 0); }
+  // what it goes back to is how it was told to stand, not how far round it was as it set off
+  assert.equal(turnAfter([{ at: 1, turn: 90 }, { at: 1.2, to: [0, 0, 3], by: 'walk' }], 11), 90);
+  assert.equal(turnAfter([{ at: 1, to: [0, 0, -3], by: 'walk' }, { at: 5.05, to: [3, 0, -3], by: 'walk' }], 11.9) % 360, 0);
+  assert.equal(turnAfter([go, { at: 2, to: [2.2, 0, 0], by: 'walk' }], 11), 0, 'one step on the way');
+  // and always the short way
+  const round = film(walker(), [[-2, 0, 0], [-2, 0, 2], [0, 0, 2], [0, 0, 0]].map((to, i) => ({ at: 0.5 + i * 2.75, to, by: 'walk' })), { turn: 270 }).plan.moves.ana.turns;
+  for (const m of round) assert.ok(Math.abs(m.to - m.from) <= 180.0001, `${m.from} to ${m.to}`);
 });
 
 test('a turn on the spot is stepped, and a small one is not', () => {
@@ -108,6 +145,11 @@ test('it looks where it is going while it walks, unless it is told where to look
   assert.ok(poseAt(told, 2.8).cast.ana.head.yaw < -40, 'it keeps its eyes on the viewer');
   const talk = planScene3d({ seconds: 9, words: [{ word: 'over', start: 0.2, end: 0.6, speaker: 'bo' }, { word: 'here', start: 5.5, end: 6, speaker: 'bo' }], cast: [{ name: 'ana' }, { name: 'bo', at: [4, 0, 2] }], acts: [{ who: 'ana', ...go, to: [2, 0, 0] }], shots: [{ at: 0, on: 'ana' }] });
   assert.deepEqual(talk.faces.ana.looks.map((l) => l.to).slice(0, 4), ['camera', 'bo', 'ahead', 'bo'], 'and after, at whoever spoke');
+  const facing = film(walker(), [{ at: 0.5, turn: 90 }, { ...go, at: 3 }]).plan;
+  assert.ok(Math.abs(poseAt(facing, 5).cast.ana.head.yaw) < 1, 'also when it faced that way already');
+  assert.deepEqual(film(walker(), [{ at: 1, turn: 0 }, go]).plan.faces.ana.looks.map((l) => l.to), ['camera'], 'not when it goes sideways');
+  // nobody asked it to look at the viewer again, so nobody is told that it cannot
+  for (const acts of [[{ at: 1, to: [0, 0, -3], by: 'walk' }, { at: 3, turn: 180 }], [{ at: 1, turn: 120 }, { at: 3, to: [2, 0, -2], by: 'walk' }], [{ at: 1, turn: 180 }]]) assert.deepEqual(critics(film(walker(), acts).plan), []);
 });
 
 test('the same body at any size walks the same steps in the same time', () => {
@@ -140,12 +182,17 @@ test('a walk that is cut short, goes nowhere, or has its legs folded away is sai
   folding.body.folds = 'out';
   assert.deepEqual(says([go], folding), ['legs-away: "ana" walks with its legs folded away']);
   assert.deepEqual(says([{ at: 0, set: { out: 1 } }, go], folding), []);
+  assert.deepEqual(says([{ at: 0, set: { out: 1 } }, go, { at: 2.5, set: { out: 0 } }, { at: 3.2, set: { out: 1 } }], folding), ['legs-away: "ana" walks with its legs folded away'], 'also on the way');
+  assert.deepEqual(says([{ at: 1, to: [0, 1, 0], by: 'walk' }]), ['goes-nowhere: "ana" is told to walk straight up or down, and glides']);
 });
 
 test('only what has legs walks: a prop and a body without any are refused, with what to do', () => {
   assert.deepEqual(problems([{ who: 'box1', at: 1, to: [1, 0, 0], by: 'walk' }]), ['acts[0].by: "box1" is a prop: only the cast can walk']);
   const legless = { paints, parts: [{ ball: 0.5, at: [0, 0.5, 0], paint: 'shell' }] };
   assert.deepEqual(problems([{ who: 'ana', at: 1, to: [1, 0, 0], by: 'walk' }], { models: { ghost: legless }, cast: [{ name: 'ana', model: 'ghost' }] }), ["acts[0].by: \"ana\" has no legs to walk on: give its model `body: {legs}`, or say how else it goes ('glide', 'hop', 'leap')"]);
+  const low = (at) => { const model = walker(); model.body.legs.at = at; return problems([{ who: 'ana', at: 1, to: [1, 0, 0], by: 'walk' }], { models: { low: model }, cast: [{ name: 'ana', model: 'low' }] }); };
+  for (const at of [[0.1, 0, 0], [0.1, -0.3, 0], [0.1, 0.08, 0]]) assert.deepEqual(low(at), ['acts[0].by: "ana" cannot walk: its legs start no higher than its ankles. Put its model\'s body.legs.at above its body.legs.foot']);
+  assert.deepEqual(low([0.1, 0.5, 0]), []);
   const blob = planScene3d({ seconds: 3, models: { ghost: legless }, cast: [{ name: 'ana', model: 'ghost' }], acts: [{ who: 'ana', at: 1, turn: 90 }], shots: [{ at: 0, on: 'ana' }] });
   assert.equal(poseAt(blob, 1).cast.ana.feet, null);
 });
@@ -155,6 +202,16 @@ test('a plan kept from before feet were planned is drawn as it was', () => {
   delete kept.moves.ana.feet; delete kept.cast[0].legs;
   const old = buildScene3d(kept, { it: model });
   for (const t of [0, 1.3, 1.7, 5]) assert.deepEqual(drawScene3d(old, t).at, drawScene3d(built, t).at, `at ${t}`);
+});
+
+test('legs drawn a little short for their body do not make it bob', () => {
+  const dip = (bent) => walkOf(film(walker({ bent }), [{ at: 1, to: [3, 0, 0], by: 'walk' }]).plan).walk.dip;
+  assert.ok(dip(-0.1) < dip(0) * 1.05, `${dip(-0.1)} and ${dip(0)}`);
+});
+
+test('a leap leans the body its own way, however it is turned', () => {
+  const up = (turn) => { const to = [2 * Math.cos(turn * Math.PI / 180), 0, -2 * Math.sin(turn * Math.PI / 180)], { built } = film(walker(), [{ at: 1, to, by: 'leap', seconds: 1 }], { turn }), m = drawScene3d(built, 1.2).at[built.objects.find((o) => o.name.startsWith('ana/0/')).name], a = turn * Math.PI / 180, [x, y, z] = m.slice(3, 6); return [x * Math.cos(a) - z * Math.sin(a), y, x * Math.sin(a) + z * Math.cos(a)]; };
+  for (const turn of [90, -135]) up(turn).forEach((v, i) => assert.ok(Math.abs(v - up(0)[i]) < 1e-3, `turned ${turn}: ${up(turn)} is not ${up(0)}`));
 });
 
 test('a wide body comes down as it turns on its feet, and its legs keep their length', () => {

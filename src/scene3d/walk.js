@@ -41,7 +41,8 @@ function stepsIn(far, seconds, opening, legs, height) {
 
 /** How far the body comes down as each foot lands, so that both feet reach the ground, as a share of the height. */
 function dipOf(step, legs, height) {
-  const high = legs.hip - legs.ankle, apart = step / 2 + legs.apart, need = high - Math.sqrt(Math.max(0, legs.long ** 2 - apart ** 2));
+  // legs drawn too short for their body reach as far as they do when it just stands (model3d/body.js says the same)
+  const high = legs.hip - legs.ankle, apart = step / 2 + legs.apart, long = Math.max(legs.long, Math.hypot(high, legs.apart)), need = high - Math.sqrt(Math.max(0, long ** 2 - apart ** 2));
   return Math.min(high * 0.3, Math.max(0, need) + high * 0.02) / height;
 }
 

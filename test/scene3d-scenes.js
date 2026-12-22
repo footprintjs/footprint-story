@@ -1,7 +1,7 @@
 // Random 3D scenes for the planner's property tests: small casts, props, words, acts and shots, always readable.
 import fc from 'fast-check';
 
-export const RUNS = { seed: 20261221, numRuns: Number(process.env.FC_RUNS ?? 40) };
+export const RUNS = { seed: Number(process.env.FC_SEED ?? 20261221), numRuns: Number(process.env.FC_RUNS ?? 40) };
 export const VIEWS = [{ azimuth: 18, elevation: 46 }, 'front', 'front-left', 'right low', 'back', 'front high', 'front-right low', 'left'];
 const place = fc.tuple(fc.integer({ min: -30, max: 30 }), fc.constant(0), fc.integer({ min: -30, max: 30 })).map((p) => p.map((v) => v / 10));
 const pick = (list) => fc.constantFrom(...list), tenths = (min, max) => fc.integer({ min: min * 10, max: max * 10 }).map((v) => v / 10);

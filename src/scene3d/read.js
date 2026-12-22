@@ -168,6 +168,7 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
   if (own.by !== undefined && verb !== 'to') f.say(`${at}.by`, 'says how a thing travels: it belongs to a `to`');
   if (act.by === 'walk' && verb === 'to' && !actor) f.say(`${at}.by`, `"${who}" is a prop: only the cast can walk`);
   if (act.by === 'walk' && actor && !actor.legs) f.say(`${at}.by`, `"${who}" has no legs to walk on: give its model \`body: {legs}\`, or say how else it goes (${TRAVELS.filter((x) => x !== 'walk').map((x) => `'${x}'`).join(', ')})`);
+  else if (act.by === 'walk' && actor && !(actor.legs.hip > actor.legs.ankle * 1.01 && actor.legs.hip > 0)) f.say(`${at}.by`, `"${who}" cannot walk: its legs start no higher than its ankles. Put its model's body.legs.at above its body.legs.foot`);
   if (own.high !== undefined) { act.high = f.number(own.high, `${at}.high`, { least: 0, above: true }); if (own.by !== 'leap') f.say(`${at}.high`, 'is how high a leap goes: it belongs to `by: \'leap\'`'); }
   if (['look', 'mood', 'gesture'].includes(verb) && !actor) return f.say(`${at}.who`, `"${who}" is a prop: only the cast can ${verb === 'look' ? 'look' : `have a ${verb}`}`);
   if (['show', 'glow'].includes(verb) && !prop) return f.say(`${at}.who`, `"${who}" is in the cast: only a prop can ${verb}`);

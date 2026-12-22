@@ -11,10 +11,10 @@ export const MOVES_3D = Object.freeze({ pace: 1.1, least: 0.5, turnPace: 160, sh
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 /** A landing: the body goes down as its legs take it, comes a little past where it stands, and rests. */
 const settled = (s) => { const M = MOVES_3D; return s >= M.settle ? 1 : 1 - M.squash * Math.sin(Math.PI * Math.min(1, s / (M.settle * 0.45))) * (1 - s / M.settle) + (s > M.settle * 0.45 ? M.squash * 0.2 * Math.sin(Math.PI * (s / M.settle - 0.45) / 0.55) : 0); };
-/** The last change that has begun by t. */
-export const current = (list, t) => { let now = null; for (const m of list) { if (m.at > t) break; now = m; } return now; };
-/** Which change that is: its place in the list, -1 before the first. */
-const indexAt = (list, t) => { let i = -1; while (i + 1 < list.length && list[i + 1].at <= t) i++; return i; };
+/** Which change has begun last by t: its place in the list, -1 before the first. A long walk is hundreds of them, so they are halved, not counted. */
+const indexAt = (list, t) => { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].at <= t) lo = mid + 1; else hi = mid; } return lo - 1; };
+/** That change; null before the first. */
+export const current = (list, t) => list[indexAt(list, t)] ?? null;
 /** How much is left, at t, of what a thing was doing as a change began. */
 const left = (m, t) => 1 - minJerk((t - m.at) / MOVES_3D.gather);
 const share = (m, t) => Math.min(1, (t - m.at) / m.seconds);
@@ -26,14 +26,14 @@ function steppingAt(m, t) {
   return { at: ground, ground, way: ground, lean: [lean * way[0] / flat, lean * way[2] / flat], squash: 1 - m.walk.dip * pace * (1 + Math.cos(TAU * x)) / 2, air: 0 };
 }
 
-/** One travel at t, with nothing before it. */
+/** One travel at t, with nothing before it. `rock` is a leap's own lean, toward the body's side and the way it faces. */
 function travelAt(m, t) {
   const u = share(m, t), s = minJerk(u), ground = m.from.map((v, i) => v + (m.to[i] - v) * s);
   if (u >= 1) return { at: m.to, ground: m.to, way: m.to, lean: [0, 0], squash: m.leap ? settled(t - m.at - m.seconds) : 1, air: 0 };
   if (m.leap) {
     // one arc, up before it is across; the body rocks as it flies and gives as it lands
     const up = 4 * u * (1 - u), rock = Math.sin(TAU * u);
-    return { at: [ground[0], ground[1] + m.high * up, ground[2]], ground, way: [ground[0], ground[1] + m.high * up * up, ground[2]], lean: [MOVES_3D.rock * rock, MOVES_3D.rock * 0.6 * rock], squash: 1, air: minJerk(Math.min(1, u / 0.12, (1 - u) / 0.1)) };
+    return { at: [ground[0], ground[1] + m.high * up, ground[2]], ground, way: [ground[0], ground[1] + m.high * up * up, ground[2]], lean: [0, 0], rock: [MOVES_3D.rock * rock, MOVES_3D.rock * 0.6 * rock], squash: 1, air: minJerk(Math.min(1, u / 0.12, (1 - u) / 0.1)) };
   }
   if (m.hops) {
     const p = (u * m.hops) % 1, near = Math.min(1, u / 0.08, (1 - u) / 0.08), up = 4 * p * (1 - p);
@@ -46,13 +46,20 @@ function travelAt(m, t) {
 }
 
 const higher = (p, by) => [p[0], p[1] + by, p[2]];
+/** A travel at t with its whole lean told as the scene sees it. */
+function leaningAt(track, m, t) {
+  const { rock, ...now } = travelAt(m, t);
+  if (!rock) return now;
+  const a = turnAt(track, t) * DEG, [aside, ahead] = rock;
+  return { ...now, lean: [aside * Math.cos(a) + ahead * Math.sin(a), ahead * Math.cos(a) - aside * Math.sin(a)] };
+}
 
 /** Where a thing is at t: {at, ground, way, lean: [toward +x, toward +z] in degrees, squash: 1 is its own height, air: 1 off the ground}. `ground` leaves the air out, and `way`
  *  is what a camera follows: no bounce of hops, and a leap's arc taken up and let go softly, so the knock of a landing is the body's and
  *  not the picture's. A travel cut short lets go of its height, its lean and its bend softly, whatever comes next. */
 export function placeAt(track, t, i = indexAt(track.places, t)) {
   if (i < 0) return { at: track.start.at, ground: track.start.at, way: track.start.at, lean: [0, 0], squash: 1, air: 0 };
-  const m = track.places[i], now = travelAt(m, t), k = i ? left(m, t) : 0;
+  const m = track.places[i], now = leaningAt(track, m, t), k = i ? left(m, t) : 0;
   if (!k) return now;
   const was = placeAt(track, m.at, i - 1), up = (p) => (p[1] - was.ground[1]) * k;
   return { at: higher(now.at, up(was.at)), ground: now.ground, way: higher(now.way, up(was.way)), lean: now.lean.map((v, j) => v + was.lean[j] * k), squash: now.squash + (was.squash - 1) * k, air: Math.max(now.air, was.air * k) };
