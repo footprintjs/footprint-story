@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { distanceTo, fieldOf, melted, mostStretch, outAt, undone } from '../src/model3d/skin/field.js';
+import { distanceTo, fieldOf, melted, mostStretch, outAt, ownBlock, undone } from '../src/model3d/skin/field.js';
 import { netOf } from '../src/model3d/skin/net.js';
 import { sharesOf } from '../src/model3d/skin/bind.js';
 import { BONES, MOST_POINTS, PAINTS, bentBy, boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../src/model3d/skin/skin.js';
@@ -163,6 +163,11 @@ test('a thin ear is whole, and shapes that swell past their own box as they melt
   for (const blocks of [flat(0.3, 0), flat(0.5, 0.11), flat(1, 0.23), [ball([0, 30, 0], 10), ear(1), ear(-1), ball([0, 12, 0], [8, 11, 7])]]) assert.equal(openEdges(skinned(blocks, { fine: 110 }).faces), 0);
   const swollen = skinned([ball([0, 12, 0], 10), ball([0, 12.2, 0], 10)], { melt: 6 });
   assert.equal(openEdges(swollen.faces), 0); assert.ok(Math.max(...swollen.points.filter((_, i) => i % 3 === 0)) > 11.4, 'it is as big as the two of them melted');
+});
+
+test('many shapes that melt far are found in a few looks, and not a box and a size at a time', () => {
+  const asked = (melt) => { let n = 0; const shapes = Array.from({ length: 12 }, (_, i) => { const m = placed([i * 0.05, i * 0.07, 0], [i * 7, i * 11, 0], [3, 1, 0.5]), s = distanceTo(own, m); return { ...s, melt, far: (...p) => { n++; return s.far(...p); } }; }); const net = netOf(shapes, [-4, -4, -4], [4, 4, 4], 8 / 60, { most: 6000 }); assert.equal(openEdges(net.faces), 0); assert.ok(net.nears.length > 3000 && net.nears.length <= 6000, `${net.nears.length} points`); return n / net.nears.length; }, own = ownBlock({ size: [2, 2, 2], round: 1 });
+  const usual = asked(0.3); for (const melt of [3, 30, 300]) { const far = asked(melt); assert.ok(far < usual * 3, `${far} looks a point, ${usual} when they hardly melt`); }
 });
 
 test('a skin is the same at any size, and as fine as it may be: one with too many points is cut coarser', () => {

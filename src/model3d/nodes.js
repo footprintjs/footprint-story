@@ -10,7 +10,7 @@ import { inside, placed, pointIn } from './matrix.js';
 
 const held = (v, a, b) => { const u = (v - a) / (b - a); return u < 0 ? 0 : u > 1 ? 1 : u; };
 
-/** A node's own place, how much of it is there, and how big the hole in it is: {m, show, r}. */
+/** A node's own place, how much of it is there, and how big the hole in it is: {m, show, r}; `grow` too when its dials may change it. */
 export function nodeAt(node, state) {
   if (node.m) return { m: node.m, show: 1, r: 0 };
   if (!node.moves.length) return { m: placed(node.at, node.turn, node.grow), show: node.show, r: node.hole?.r ?? 0 };
@@ -27,8 +27,19 @@ export function nodeAt(node, state) {
     if (move.show !== null) show += (move.show - node.show) * u;
     if (move.hole !== null) r += (move.hole - node.hole.r) * u;
   }
-  return { m: placed(at, turn, grow.map((v) => Math.max(0, v))), show: Math.max(0, Math.min(1, show)), r: Math.max(0, r) };
+  const big = grow.map((v) => Math.max(0, v));
+  return { m: placed(at, turn, big), grow: big, show: Math.max(0, Math.min(1, show)), r: Math.max(0, r) };
 }
+
+/** What rests at less than this share of the size its dials take it to is brought out by them: it is next to nothing until then. */
+const BROUGHT_OUT = 0.25;
+/** The nodes with what their dials bring out at its full size, each way, and everything else as it rests. WHY: what is worked out once,
+ *  as a skin is, has to have a horn that will grow from nothing; but a chest that may swell a little must not cover what is on it. */
+export const broughtOut = (nodes, dials) => nodes.map((n) => {
+  if (n.m || !n.moves.some((m) => m.grow)) return n;
+  const { grow } = nodeAt(n, dials), most = n.grow.map((v, k) => v + n.moves.reduce((sum, m) => sum + Math.max(0, (m.grow?.[k] ?? v) - v), 0));
+  return grow.some((v, k) => v < most[k] * BROUGHT_OUT) ? { ...n, grow: grow.map((v, k) => (v < most[k] * BROUGHT_OUT ? most[k] : v)), moves: n.moves.map((m) => ({ ...m, grow: null })) } : n;
+});
 
 /** How much bigger a place makes what is in it, all ways taken together. */
 const growthOf = (m) => Math.cbrt(Math.abs(m[0] * (m[4] * m[8] - m[5] * m[7]) - m[3] * (m[1] * m[8] - m[2] * m[7]) + m[6] * (m[1] * m[5] - m[2] * m[4])));
@@ -36,13 +47,13 @@ const growthOf = (m) => Math.cbrt(Math.abs(m[0] * (m[4] * m[8] - m[5] * m[7]) - 
  *  wider than the hole is round: one as wide as it will be would be there all at once, before there is a hole to see. */
 function holeIn(m, { at, wide }, r) { const k = growthOf(m); return r * k > 0 ? { at: pointIn(m, at), r: r * k, wide: Math.min(wide, r) * k } : null; }
 
-/** Every node in the scene: [{m, show, hole}] in the nodes' order. `rig` gives the place, in the scene, of the nodes a body moves by itself, and `own` for one that is moved from there by its dials; `swung` turns a loose one, given where it would be. */
+/** Every node in the scene: [{m, show, hole}] in the nodes' order. `rig` says how a body moves a node by itself: {m}, its place in the scene, or {turn}, how what it is in is turned under it; `swung` turns a loose one, given where it would be. */
 export function nodesAt(nodes, root, state, rig = null, swung = null) {
   const out = [];
   for (let i = 0; i < nodes.length; i++) {
     const own = nodeAt(nodes[i], state), above = nodes[i].parent < 0 ? { m: root, show: state.shown ?? 1, hole: null } : out[nodes[i].parent], from = rig?.(nodes[i], i, out);
-    const would = from && !from.own ? from.m : inside(from?.m ?? above.m, own.m), m = swung && nodes[i].loose ? swung(i, would) : would;
-    out.push({ m, show: above.show * (from && !from.own ? 1 : own.show), hole: nodes[i].hole ? holeIn(m, nodes[i].hole, own.r) : above.hole });
+    const would = from?.m ?? inside(from ? inside(above.m, from.turn) : above.m, own.m), m = swung && nodes[i].loose ? swung(i, would) : would;
+    out.push({ m, show: above.show * (from?.m ? 1 : own.show), hole: nodes[i].hole ? holeIn(m, nodes[i].hole, own.r) : above.hole });
   }
   return out;
 }

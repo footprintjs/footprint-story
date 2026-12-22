@@ -13,7 +13,9 @@
 import { deepFreeze, orRefuse, pointOf, readAll } from '../shot/fields.js';
 import { MODEL_LIMITS, SIGNALS, paintsFrom, partsFrom, wordOf } from './parts.js';
 import { boundsOf, buildParts, shapesOf } from './build.js';
-import { NOWHERE } from './matrix.js';
+import { NOWHERE, pointIn } from './matrix.js';
+import { broughtOut, nodesAt } from './nodes.js';
+import { undone } from './skin/field.js';
 
 const SPEC = ['parts', 'paints', 'dials', 'unit', 'body', 'pivot', 'looks'], BODY = ['arms', 'legs', 'folds', 'neck'], ARMS = ['at', 'long', 'rest'], LEGS = ['at', 'long', 'foot', 'toes'], REST = ['raise', 'out', 'bend', 'twist'];
 const above = { least: 0, above: true };
@@ -56,10 +58,19 @@ function soleOf(nodes, solids, ankle) {
   return { down: Math.max(0, -lo[1]), toe: Math.max(0, hi[2]), heel: Math.max(0, -lo[2]) };
 }
 
-/** A head drawn from the neck's own zero says no `at` of its own: it, and where its dials take it, are then counted from there. One that says where it is, is there. */
-function putOnNeck(heads, neck) {
-  const up = (at) => at.map((v, i) => v + neck[i]);
-  for (const n of heads) if (n.at.every((v) => v === 0)) { n.at = up(n.at); n.moves = n.moves.map((m) => (m.at ? { ...m, at: up(m.at) } : m)); }
+/**
+ * The parts named 'head' put on a neck: each is told where the neck is in what it is in, `neck: {from, back}`, that thing's place
+ * in the model and what undoes it. One drawn from the neck's own zero says no `at` of its own: it, and where its dials take it,
+ * are then counted from there. One that says where it is, is there. A head inside a head goes with it, as any part would.
+ */
+function putOnNeck(nodes, neck, dials) {
+  const places = nodesAt(broughtOut(nodes, dials), NOWHERE, dials), inHead = (i) => i > 0 && (nodes[i].name === 'head' || inHead(nodes[i].parent));
+  for (const n of nodes) {
+    if (n.name !== 'head' || inHead(n.parent)) continue;
+    const from = places[n.parent].m, back = undone(from), own = pointIn(back ?? NOWHERE, neck), up = (at) => at.map((v, i) => v + own[i]);
+    n.neck = back ? { from, back } : { from: NOWHERE, back: NOWHERE };
+    if (n.at.every((v) => v === 0)) { n.at = up(n.at); n.moves = n.moves.map((m) => (m.at ? { ...m, at: up(m.at) } : m)); }
+  }
 }
 
 /** A model read into `f`; null when it has a problem. */
@@ -74,7 +85,7 @@ export function modelFrom(raw, f, at = '') {
   const { nodes, solids } = buildParts(parts, f);
   if (f.problems.length > before) return null;
   if (!solids.length) return f.say(here('parts'), 'has no shape in it');
-  if (body?.neck) { const heads = nodes.filter((n) => n.name === 'head'); if (!heads.length) return f.say(`${here('body')}.neck`, "turns a part named 'head', and the model has none"); putOnNeck(heads, body.neck); }
+  if (body?.neck) { if (!nodes.some((n) => n.name === 'head')) return f.say(`${here('body')}.neck`, "turns a part named 'head', and the model has none"); putOnNeck(nodes, body.neck, dials); }
   if (body?.legs) body.legs.sole = soleOf(nodes, solids, body.legs.foot[1]);
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));

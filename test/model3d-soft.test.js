@@ -153,9 +153,17 @@ const post = { box: [0.1, 0.1, 0.1], at: [0, 0.05, 0], paint: 'dark' };
 
 test('a part that grows from nothing is in the skin from the start, and a skin of nothing is left out', () => {
   const body = { ball: 1, at: [0, 1, 0], paint: 'dark' }, horn = { bar: [[0, 0, 0], [0, 1, 0]], thick: 0.4, at: [0, 1.9, 0], grow: 0, moves: [{ by: 'up', grow: 1 }], paint: 'bib' }, tall = (up) => reach(pointsAt(onStage([{ skin: [body, horn], fine: 40 }], { dials: { up: 0 }, prop: { set: { up } } }), 1), 1)[1];
-  near(tall(1), 3.1, 0.03, 'grown'); near(tall(0), 2, 0.03, 'not yet'); near(tall(0.5), 2.5, 0.05, 'half');
+  near(tall(1), 3.1, 0.03, 'grown'); near(tall(0), 2, 0.04, 'not yet, but for the dent at its foot'); near(tall(0.5), 2.5, 0.05, 'half');
   for (const more of [{ grow: 0, moves: [{ by: 'up', grow: 1 }] }, {}]) { const pops = onStage([post, { skin: [more.moves ? body : { ...body, grow: 0, moves: [{ by: 'up', grow: 1 }] }], fine: 24, ...more }], { dials: { up: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.5 }] }); near(reach(pointsAt(pops, 0.5), 1).reduce((a, b) => b - a), 0, 1e-6); near(reach(pointsAt(pops, 3), 1).reduce((a, b) => b - a), 2, 0.02, 'a whole ball of it'); }
   const none = onStage([post, { skin: [{ ...body, grow: 0 }] }]); assert.deepEqual(none.objects.map((o) => o.solids[0].kind), ['block']); assert.equal(Object.keys(drawScene3d(none, 1).at).length, 1);
+});
+
+test('a dial that may make a part larger covers nothing beside it while it rests, and moves that add up are added up', () => {
+  const nose = (more, set = {}) => { const built = onStage([{ skin: [{ ball: 1, at: [0, 1, 0], paint: 'dark', ...more }, { ball: 0.22, at: [0, 1, 1.05], paint: 'bib' }], fine: 50 }], { dials: { puff: 0, more: 0 }, prop: { set } }), s = of(built, 'skin').solids[0], own = s.paints.findIndex((p) => p.endsWith('/bib')); return { points: s.painted.of.filter((p, i) => i % 3 === 0 && p === own).length, front: reach(pointsAt(built, 1), 2)[1] }; };
+  const still = nose({}); assert.ok(still.points > 50); near(still.front, 1.27, 0.01);
+  for (const grow of [1.05, 1.5, 3.9]) assert.deepEqual(nose({ moves: [{ by: 'puff', grow }] }), still);
+  assert.equal(nose({ grow: 0.2, moves: [{ by: 'puff', grow: 1 }] }).points, still.points, 'what rests at next to nothing is made as big as it will be');
+  const twice = { grow: 0, moves: [{ by: 'puff', grow: 0.6 }, { by: 'more', grow: 0.4 }] }; assert.equal(nose(twice).points, still.points, 'both dials together make it whole'); near(nose(twice, { puff: 1, more: 1 }).front, 1.27, 0.01);
 });
 
 test('a cloth is as big as what it is on: when that is stretched, when it comes in from nothing, and when a dial makes it grow', () => {
@@ -181,6 +189,15 @@ test('a flag with no wind falls, and one in the wind flies', () => {
   assert.ok(reach(flag([0, 0, 0]), 0)[1] < 0.6, 'it hangs by its pole'); assert.ok(reach(flag([14, 0, 1]), 0)[1] > 0.8, 'it stands out');
 });
 
+test('a cloth on a part that comes in from nothing has hung already, as if the part had been there', () => {
+  const flag = (grow, moves) => onStage([post, { at: [0, 2, 0], grow, moves, parts: [{ cloth: [1, 0.6], held: 'left', fine: 10, paint: 'wool' }] }], { seconds: 4, dials: { up: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.3 }] }), low = (built, t) => reach(clothAt(built, t), 1)[0];
+  const there = low(flag(1, []), 3); assert.ok(there < 1.35, 'it hangs down');
+  for (const grow of [0, 0.001]) { const comes = flag(grow, [{ by: 'up', grow: 1 }]); near(low(comes, 1.35), there, 0.08, 'as soon as it is there'); near(low(comes, 3.9), there, 0.03, 'and after'); assert.ok(reach(clothAt(comes, 0.5), 0).reduce((a, b) => b - a) < 0.002, 'not there yet'); }
+  near(low(onStage([post, { at: [0, 2, 0], grow: 0, moves: [{ by: 'up', grow: 1 }], parts: [{ name: 'pole', parts: [{ cloth: [1, 0.6], held: 'left', fine: 10, paint: 'wool' }] }] }], { seconds: 4, dials: { up: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.3 }] }), 1.35), there, 0.08, 'in a part of that part too');
+  const goes = onStage([post, { at: [0, 2, 0], moves: [{ by: 'gone', grow: 0 }], parts: [{ cloth: [1, 0.6], held: 'left', fine: 10, paint: 'wool' }] }], { seconds: 4, dials: { gone: 0 }, acts: [{ who: 'it', at: 1, set: { gone: 1 }, seconds: 0.3 }, { who: 'it', at: 2, set: { gone: 0 }, seconds: 0.3 }] });
+  near(low(goes, 2.35), there, 0.12, 'and one that went comes back as it was');
+});
+
 test('what is loose and all round its joint stands where it is written', () => {
   const beads = onStage([post, { at: [0, 2, 0], loose: true, parts: [-0.4, 0.4].map((x) => ({ ball: 0.3, at: [x, 0, 0], paint: 'bib' })) }]), name = beads.objects.find((o) => o.paint.endsWith('/bib')).name;
   for (const t of [0, 1, 2]) assert.deepEqual(drawScene3d(beads, t).at[name], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0]);
@@ -194,6 +211,18 @@ test('a head on a neck looks up at what is high, and its own dials move it too',
   const still = made({})(1).nose, set = { acts: [{ who: 'it', at: 0.5, set: { up: 1 }, seconds: 0.5 }] };
   made({ at: [0, 0.6, 0] })(1).nose.forEach((v, i) => near(v, still[i], 1e-6, 'said where it is, or drawn from the neck'));
   const rises = made({ moves: [{ by: 'up', at: [0, 0.4, 0], show: 0.5 }] }, set), a = rises(0.2), b = rises(2); near(b.nose[1] - a.nose[1], 0.4 * a.k, 0.02, 'it goes up'); near(b.shown, 0.5, 0.01, 'and fades');
+});
+
+test('a head is where the group or the skin it is in puts it, neck or no neck, and turns with it about the neck', () => {
+  const at = (neck, group, head, more = {}) => { const models = { it: { paints, dials: { up: 0 }, ...(neck ? { body: { neck } } : {}), parts: [{ ball: 0.2, at: [0, 0.2, 0], paint: 'bib' }, { ...group, parts: [{ name: 'head', ...head, parts: [{ ball: 0.1, at: [0, 0, 0.2], paint: 'dark' }] }] }] } }, built = buildScene3d(planScene3d({ seconds: 3, models, cast: [{ name: 'it', model: 'it' }], shots: [{ at: 0, on: 'it' }], ...more }), models), o = built.objects.find((x) => x.paint.endsWith('/dark')), k = built.things[0].scale; return (t) => { const m = drawScene3d(built, t).at[o.name]; return { m, eye: pointIn(m, o.solids[0].m.slice(9)).map((v) => v / k) }; }; };
+  for (const group of [{ at: [0, 1, 0] }, { at: [0.3, 1, 0], turn: [0, 0, 20], grow: 2 }, { repeat: { count: 2, step: [1, 0, 0] } }]) at([0, 1.2, 0], group, { at: [0, 0.3, 0] })(1).m.forEach((v, i) => near(v, at(null, group, { at: [0, 0.3, 0] })(1).m[i], 0.05, 'as with no neck, but for its idling'));
+  const plain = at([0, 1.2, 0], {}, {}), inGroup = at([0, 1.2, 0], { at: [0, 1, 0] }, {}), look = { acts: [{ who: 'it', at: 0.2, look: [0, 9, 3] }] };
+  near(plain(1).eye[1], 1.2, 0.02); inGroup(1).eye.forEach((v, i) => near(v, plain(1).eye[i], 1e-9, 'drawn from the neck, whatever it is in'));
+  const up = at([0, 1.2, 0], { at: [0, 1, 0] }, {}, look)(2), upPlain = at([0, 1.2, 0], {}, {}, look)(2); up.eye.forEach((v, i) => near(v, upPlain.eye[i], 1e-9)); assert.ok(up.eye[1] > 1.25, 'it looks up');
+  const nested = at([0, 1.2, 0], {}, {}, look), twice = (() => { const models = { it: { paints, body: { neck: [0, 1.2, 0] }, parts: [{ ball: 0.2, at: [0, 0.2, 0], paint: 'bib' }, { name: 'head', parts: [{ name: 'head', parts: [{ ball: 0.1, at: [0, 0, 0.2], paint: 'dark' }] }] }] } }, built = buildScene3d(planScene3d({ seconds: 3, models, cast: [{ name: 'it', model: 'it' }], shots: [{ at: 0, on: 'it' }], ...look }), models), o = built.objects.find((x) => x.paint.endsWith('/dark')); return pointIn(drawScene3d(built, 2).at[o.name], o.solids[0].m.slice(9)).map((v) => v / built.things[0].scale); })();
+  twice.forEach((v, i) => near(v, nested(2).eye[i], 1e-9, 'a head in a head is turned once'));
+  assert.ok(at([0, 1.2, 0], { grow: 0 }, {})(1).m.every(Number.isFinite), 'and one in nothing is nothing');
+  const lifted = at([0, 1.2, 0], { moves: [{ by: 'up', at: [0, 0.5, 0] }] }, {}, { acts: [{ who: 'it', at: 0.2, set: { up: 1 } }] }); near(lifted(2).eye[1] - lifted(0).eye[1], 0.5, 0.02, 'and goes up with its group');
 });
 
 test('an arm is held out from the side while its skin is made, and a skin made long ago is let go', () => {

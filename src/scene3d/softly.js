@@ -12,7 +12,7 @@ import { outAt, undone } from '../model3d/skin/field.js';
 import { boxOf, isFirm, standing } from '../model3d/skin/skin.js';
 import { shapesOf } from '../model3d/build.js';
 import { inside, pointIn } from '../model3d/matrix.js';
-import { nodeAt } from '../model3d/nodes.js';
+import { broughtOut, nodeAt } from '../model3d/nodes.js';
 
 const RATE = 60, SETTLES = 90;
 /** How many shapes a cloth keeps out of at once, the largest of those near it. WHY a most: each is asked about ten times a step. */
@@ -54,6 +54,8 @@ const dot = (m, i, j) => m[i] * m[j] + m[i + 1] * m[j + 1] + m[i + 2] * m[j + 2]
 function spreadIn(m) { const [xx, xy, yy] = [dot(m, 0, 0), dot(m, 0, 3), dot(m, 3, 3)]; return { spread: [xx, xy, yy], wide: Math.sqrt(Math.sqrt(Math.max(0, xx * yy - xy * xy))) }; }
 /** Points [x, y, z …] taken where `m` takes them, in place. */
 function taken(x, m) { for (let i = 0; i < x.length; i += 3) { const p = pointIn(m, [x[i], x[i + 1], x[i + 2]]); x[i] = p[0]; x[i + 1] = p[1]; x[i + 2] = p[2]; } }
+/** Points as the place `m` has them in its own space; null where it is flattened, and no space has them. */
+function shapeIn(m, x) { const back = undone(m), own = back && Array.from(x); if (own) taken(own, back); return own; }
 /** Everything made `by` times as big about a point. */
 const grownFrom = (at, by) => [by, 0, 0, 0, by, 0, 0, 0, by, ...at.map((v) => v * (1 - by))];
 
@@ -92,15 +94,17 @@ function tipsOf(model, shapes) {
 
 /**
  * One thing's soft parts: a reader (t) → {swung(node, m): the place m turned as it swings, cloths: Map(solid → its points)}, or
- * null when it has none. `standsAt(t, settling)` says how it stands: {root: {at, by}, nodes(swung)}, `by` how big it is, about `at`.
+ * null when it has none. `standsAt(t, settling, out)` says how it stands: {root: {at, by}, nodes(swung)}, `by` how big it is, about
+ * `at`; `out` with what its dials bring out of nothing there already.
  */
 export function softOf({ model, wind, tall }, standsAt) {
   const shapes = shapesOf(model.solids), tips = tipsOf(model, shapes), cloths = model.solids.flatMap((s, i) => (s.kind === 'cloth' ? [i] : []));
   if (!tips.size && !cloths.length) return null;
   const weight = WEIGHT * (tall || PERSON), dt = 1 / RATE;
   const cut = cloths.map((i) => { const s = model.solids[i]; return { solid: s, node: s.node, long: Math.max(...s.size), cloth: clothOf({ ...s, held: heldOf(s) }) }; });
+  const later = broughtOut(model.nodes, model.dials), comesLater = (i) => i >= 0 && (later[i] !== model.nodes[i] || comesLater(model.nodes[i].parent));
   const firm = cloths.length ? shapes.filter(isFirm).map((s) => ({ s, fluff: standsOf(model.paints[s.paint].fur) })) : [];
-  const pointsIn = ({ cloth }, m, some) => Array.from(some, (p) => pointIn(m, cloth.flat[p])).flat(), laid = (c, m) => Float64Array.from(pointsIn(c, m, c.cloth.flat.keys()));
+  const heldIn = ({ cloth }, m) => [...cloth.held].flatMap((p) => pointIn(m, cloth.flat[p]));
   const turnedBy = (i, m, x) => { const from = m.slice(9), to = pointIn(m, tips.get(i).end); return turnedTo(m, to.map((v, r) => v - from[r]), x.map((v, r) => v - from[r])); };
 
   /** One loose part on, and its place turned to where its far end has come. */
@@ -110,14 +114,18 @@ export function softOf({ model, wind, tall }, standsAt) {
     if (long > 0) swung(own, dt, { ...loose, calm: Math.max(calm, loose.calm), long, from, to: to.map((v, r) => v + air[r] * long * 0.05) });
     return turnedBy(i, m, own.x);
   };
-  /** One cloth on, from the places `before`. One that is smaller than it falls in a few steps goes with its thing as it is, and so does one with no width. */
+  /**
+   * One cloth on, from the places `before`. One that is smaller than it falls in a few steps, or that has no width, goes with its
+   * part as it is: `shape` is where its points are in that part's own space, kept until there is room for it to move.
+   */
   const hang = (own, c, before, after, by, air, calm) => {
-    const m = inside(after[c.node], c.solid.m), was = inside(before[c.node], c.solid.m), { spread, wide } = spreadIn(m), grew = wide / spreadIn(was).wide, held = pointsIn(c, m, c.cloth.held);
-    if (!own.x || !(grew > 0 && grew < Infinity)) { own.x = laid(c, m); own.v = new Float64Array(own.x.length); own.held = held; } else if (Math.max(...spread) * c.long ** 2 < (weight * dt * dt * 3) ** 2) {
-      const back = undone(was);
-      if (back) taken(own.x, inside(m, back)); else own.x = laid(c, m);
-      own.v.fill(0);
+    const m = inside(after[c.node], c.solid.m), was = inside(before[c.node], c.solid.m), { spread, wide } = spreadIn(m), held = heldIn(c, m), room = wide > 0 && Math.max(...spread) * c.long ** 2 >= (weight * dt * dt * 3) ** 2;
+    if (!own.x || !room) own.shape ??= (own.x && shapeIn(was, own.x)) ?? c.cloth.flat.flat();
+    if (own.shape) {
+      own.x = Float64Array.from(own.shape); own.v = new Float64Array(own.x.length); taken(own.x, m);
+      if (room) own.shape = null;
     } else {
+      const grew = wide / spreadIn(was).wide;
       if (Math.abs(grew - 1) > 1e-9) { const g = grownFrom(was.slice(9), grew); taken(own.x, g); taken(own.held, g); }
       const pad = Math.hypot(...own.v.reduce((n, v, k) => { n[k % 3] = Math.max(n[k % 3], Math.abs(v)); return n; }, [0, 0, 0])) * dt * 1.5 + weight * dt * dt * 4 + Math.max(0, ...held.map((v, k) => Math.abs(v - own.held[k]))), thick = c.solid.thick * wide / 2;
       stepped(c.cloth, own, dt, { held, heldBefore: own.held, weight, wind: air, airy: 0.4 + c.solid.airy * 6, bends: c.solid.limp * 2, calm: 0.3 + calm * 6, keepsOut: outsOf(firm, own.x, before, after, by, pad + thick), floor: 0, thick, rub: 0.3, spread });
@@ -141,16 +149,26 @@ export function softOf({ model, wind, tall }, standsAt) {
     cut.forEach((c, k) => hang(state.cloths[k], c, state.places ?? places, places, root.by, air, calm));
     Object.assign(state, { places: cut.length ? places : null, root });
   };
+  /** Everything at rest where it begins, as `stands` says; `shapes` are what cloths already have, by the cloth. */
+  const settled = (stands, shapes = []) => {
+    const state = { tips: new Map([...tips.keys()].map((i) => [i, { x: null, v: null }])), cloths: cut.map((_, k) => ({ x: null, shape: shapes[k] ?? null })), places: null, root: null };
+    for (let i = 0; i < SETTLES; i++) move(state, stands, 0, 1 - i / SETTLES);
+    return state;
+  };
+  /** The shape each cloth has hung into on a part that is not there yet, as if it were. WHY: it would else come in flat, as it was cut. */
+  const hungLater = () => {
+    if (!cut.some((c) => comesLater(c.node))) return [];
+    const { places, cloths: hung } = settled(standsAt(0, true, true));
+    return cut.map((c, k) => (comesLater(c.node) ? shapeIn(inside(places[c.node], c.solid.m), hung[k].x) : null));
+  };
   const read = replayed({
     begin: () => {
-      const first = standsAt(0, true), state = { tips: new Map([...tips.keys()].map((i) => [i, { x: null, v: null }])), cloths: cut.map(() => ({ x: null })), places: null, root: null };
-      for (let i = 0; i < SETTLES; i++) move(state, first, 0, 1 - i / SETTLES);
-      const { root } = standsAt(0);
+      const state = settled(standsAt(0, true), hungLater()), { root } = standsAt(0);
       regrown(state, root);
       return Object.assign(state, { root });
     },
     step: (state, k) => move(state, standsAt(k / RATE), k / RATE, 0),
-    copy: (s) => ({ ...s, tips: new Map([...s.tips].map(([i, p]) => [i, { x: [...p.x], v: [...p.v] }])), cloths: s.cloths.map((c) => ({ x: c.x.slice(), v: c.v.slice(), held: [...c.held] })) }),
+    copy: (s) => ({ ...s, tips: new Map([...s.tips].map(([i, p]) => [i, { x: [...p.x], v: [...p.v] }])), cloths: s.cloths.map((c) => ({ ...c, x: c.x.slice(), v: c.v.slice(), held: [...c.held] })) }),
   });
   return (t) => {
     const [a, b, u] = read(t * RATE);

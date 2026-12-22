@@ -14,7 +14,7 @@
 import { deepFreeze } from '../shot/fields.js';
 import { readModel, stretchOf } from '../model3d/model.js';
 import { NOWHERE, inside, placed } from '../model3d/matrix.js';
-import { nodesAt } from '../model3d/nodes.js';
+import { broughtOut, nodesAt } from '../model3d/nodes.js';
 import { limbsAsMade, limbsAt, rigOf, sinkOf } from '../model3d/body.js';
 import { SOFT_LIMITS } from '../model3d/softParts.js';
 import { boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../model3d/skin/skin.js';
@@ -71,10 +71,8 @@ export function buildScene3d(given, models = {}) {
   return deepFreeze({ version: 1, seconds: plan.seconds, fps: plan.fps, frame: plan.frame, look: plan.look, plan, things, paints, objects, pictures: [...pictures].sort() });
 }
 
-/** A node as large as any of its dials makes it. WHY: a horn that grows from nothing has to be in the skin it grows out of. */
-const grown = (n) => (n.m ? n : { ...n, grow: n.grow.map((v, k) => Math.max(v, ...n.moves.map((m) => m.grow?.[k] ?? 0))), moves: n.moves.map((m) => ({ ...m, grow: null })) });
-/** A model's nodes as its skins are made: every part grown, every other dial at rest, a body's arms out from its sides. */
-const asMade = (model) => nodesAt(model.nodes.map(grown), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
+/** A model's nodes as its skins are made: its dials at rest, what they bring out there already, a body's arms out from its sides. */
+const asMade = (model) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
 
 /** The skins made last, by all they are made from. WHY kept: one takes a second or two, and a film builds its scene to check it, to draw it, and again after each edit. */
 const MADE = new Map(), MOST_MADE = SOFT_LIMITS.skins + 4;
@@ -126,15 +124,17 @@ function propNodes({ model, scale, stretch }, pose, t, swung = null) {
 }
 
 const nodesOf = (thing, pose, swung = null) => (thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }, swung) : propNodes(thing, pose.props[thing.name], pose.t, swung));
-/** A thing at t as softly.js asks for it. While it settles, before the film begins, a prop that is not there yet stands as it will. */
-function standsAt(thing, plan, t, settling) {
+/** A thing at t as softly.js asks for it. While it settles, before the film begins, a prop that is not there yet stands as it will;
+ *  `out`, so does every part of it that its dials bring out of nothing. */
+function standsAt(whole, plan, t, settling, out) {
+  const thing = out ? { ...whole, model: { ...whole.model, nodes: broughtOut(whole.model.nodes, whole.model.dials) } } : whole;
   const pose = poseAt(plan, t), cast = thing.kind === 'cast', was = pose[thing.kind][thing.name], own = settling && !cast && was.scale <= 0.001 ? { ...was, scale: 1 } : was;
   return { root: { at: own.at, by: cast ? thing.scale : sizeOf(thing.scale, own) }, nodes: (swung) => nodesOf(thing, { ...pose, [thing.kind]: { ...pose[thing.kind], [thing.name]: own } }, swung).nodes };
 }
 /** What is loose in each built scene, worked out as far as it has been asked for. Beside the scene and not in it: a built scene is frozen. */
 const SOFT = new WeakMap();
 function softIn(built) {
-  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf(thing, (t, settling) => standsAt(thing, built.plan, t, settling))])));
+  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf(thing, (...at) => standsAt(thing, built.plan, ...at))])));
   return SOFT.get(built);
 }
 

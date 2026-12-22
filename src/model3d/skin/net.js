@@ -82,14 +82,24 @@ function cut(shapes, from, n, step, { reach, most }) {
   return { points, faces, nears, fields };
 }
 
+/** The cells along the longest side of the first look. */
+const LOOK = 32;
 /**
  * The surface of `shapes`, [{far, sure, uneven, melt}], melted into one: {points: [x, y, z, …], faces: [a, b, c, d, …], nears, fields}, faces
  * seen from outside. `lo` and `hi` are a box round the shapes, `step` a cell's size. `nears[p]` are the shapes that matter at
  * point p: any other is more than `reach(step)` farther from it than the nearest. `fields[p]` is the distance by those that shape the surface there. Past `most` points the cells are made larger.
+ *
+ * It is looked at in a few large cells first. WHY: many shapes that melt far swell to many times their own box, and to find that
+ * out in small cells, a box and a size at a time, takes as long again for each.
  */
 export function netOf(shapes, lo, hi, step, { reach = () => 0, most = Infinity } = {}) {
-  for (let room = 1.5, size = step; ;) {
-    const from = lo.map((v) => v - size * room), n = hi.map((v, i) => Math.ceil((v + size * room - from[i]) / size) + 1), made = cut(shapes, from, n, size, { reach: reach(size), most });
-    if (made.wrong === 'outgrown') room = room * 2 + 1; else if (made.wrong === 'fine') size *= 1.3; else return { ...made, step: size };
+  const long = Math.max(...hi.map((v, a) => v - lo[a])), tried = (size, room, given) => { const from = lo.map((v) => v - room); return cut(shapes, from, hi.map((v, a) => Math.ceil((v + room - from[a]) / size) + 1), size, given); };
+  let size = step, room = long / LOOK * 2, seen = null;
+  for (; !seen || seen.wrong; room = room * 2) { size = Math.max(step, (long + room * 2) / LOOK); seen = tried(size, Math.max(room, size * 1.5), { reach: 0, most: Infinity }); }
+  room = seen.points.reduce((far, v, i) => Math.max(far, v - hi[i % 3], lo[i % 3] - v), 0) + size;
+  // a surface seen in cells so much larger has as many points as it is larger, squared; a little over, as thin things were not seen
+  for (size = Math.max(step, size * Math.sqrt(seen.nears.length / most) * 1.05); ;) {
+    const made = tried(size, room + size * 1.5, { reach: reach(size), most });
+    if (made.wrong === 'outgrown') room = room * 2 + size; else if (made.wrong === 'fine') size *= 1.3; else return { ...made, step: size };
   }
 }
