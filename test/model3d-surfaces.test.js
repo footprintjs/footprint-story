@@ -35,7 +35,8 @@ test('a picture and a hole say what is wrong with them, where it is written', ()
     [one(box, { paints: { plain: { picture: { of: ['a', 7] } } } }), /^paints\.plain\.picture\.of\[1\]: must be a short name/],
     [one(box, { paints: { plain: { picture: { of: ['a'], by: 'lid', rate: 0 } } } }), /^paints\.plain\.picture\.by: "lid" is not a dial/],
     [one(box, { paints: { plain: { picture: { of: ['a'], rate: 0 } } } }), /^paints\.plain\.picture\.rate: /],
-    [one(box, { paints: { plain: { picture: 7 } } }), /^paints\.plain\.picture: /],
+    ...[7, null, ['a', 'b']].map((picture) => [one(box, { paints: { plain: { picture } } }), /^paints\.plain\.picture: must be a picture's name, or \{of: /]),
+    [one(box, { paints: { plain: { picture: { of: new Array(2) } } } }), /^paints\.plain\.picture\.of\[1\]: must be a short name/],
     [one(box, { paints: { plain: { picture: 'a', pattern: { kind: 'wood' } } } }), /^paints\.plain\.pattern: is given with a picture/],
     [one(box, { paints: { plain: { metal: 1 } } }), /^paints\.plain\.colour: must be a colour/],
     [one({ sheet: [1, 0], paint: 'p' }), /^parts\[0\]\.sheet\[1\]: /],
@@ -43,6 +44,7 @@ test('a picture and a hole say what is wrong with them, where it is written', ()
     [one({ ...box, hole: {} }), /^parts\[0\]\.hole\.r: /],
     [one({ ...box, hole: { r: -1 } }), /^parts\[0\]\.hole\.r: /],
     [one({ ...box, hole: { r: 1, edge: 'gold', wide: 1 } }), /^parts\[0\]\.hole\.edge: "gold" is not one of the model's paints/],
+    [one({ ...box, hole: { r: 1, edge: 'p', wide: 1 } }), /^parts\[0\]\.hole\.edge: "p" is a picture, and a rim is a colour/],
     [one({ ...box, hole: { r: 1, edge: 'plain' } }), /^parts\[0\]\.hole: has a rim when it has both/],
     [one({ ...box, hole: { r: 1, wide: 1 } }), /^parts\[0\]\.hole: has a rim when it has both/],
     [one({ ...box, moves: [{ by: 'a', hole: 2 }] }), /^parts\[0\]\.moves\[0\]\.hole: moves a hole the part does not have/],
@@ -63,6 +65,16 @@ test('a renderer is told which pictures a scene shows, and which one each sheet 
   assert.equal(Object.keys(drawScene3d(built, 0).pictured).length, 3, 'and nothing else is pictured');
 });
 
+test('a picture is on every frame it is for, though a pose rounds its numbers', () => {
+  const of = Array.from({ length: 50 }, (_, i) => `p${i}`), film = (rate, more = {}) => { const model = laptop({ parts: [{ sheet: [1, 1], paint: 'wave' }] }); model.paints.wave = { picture: { of, rate, ...more } }; return model; };
+  const shows = (built, t) => Object.values(drawScene3d(built, t).pictured)[0];
+  for (const [fps, rate] of [[24, 24], [30, 30], [60, 60], [30, 12], [24, 12], [60, 24], [30, 25]]) {
+    const built = filmed({ laptop: film(rate) });
+    for (let k = 0; k < 6 * fps; k++) assert.equal(shows(built, k / fps), of[Math.floor(k * rate / fps) % 50], `frame ${k} at ${fps} a second, ${rate} pictures a second`);
+  }
+  for (const rate of [3, 7, 12]) for (let i = 0; i <= rate; i++) assert.equal(shows(filmed({ laptop: film(rate, { by: 'open' }) }, { set: { open: i / rate } }), 0), of[i], `a dial resting at ${i}/${rate}`);
+});
+
 test('a hole is in everything of its part and in nothing else, and grows with its dial, a ball in the scene however it stands', () => {
   const models = { laptop: laptop() }, acts = [{ who: 'it', at: 1, set: { open: 1 }, seconds: 1 }], built = filmed(models, { at: [1, 0.5, 2], turn: 90, acts });
   const holed = built.objects.filter((o) => o.hole);
@@ -74,6 +86,8 @@ test('a hole is in everything of its part and in nothing else, and grows with it
   near([holes[deck].r, holes[deck].wide, holes[deck].glow], [0.12, 0.005, 6], 'in the scene\'s units, the rim lit by its own dials');
   assert.deepEqual(holes[key], holes[deck], 'one hole through both');
   near(pointIn(at[deck], [1, 0.5, 2]), holes[deck].at, 'the deck\'s own place');
+  const rims = Array.from({ length: 60 }, (_, k) => drawScene3d(built, 1 + k / 60).holes[deck]).filter(Boolean);
+  assert.ok(rims[0].r < 0.005 && rims.every((h) => Math.abs(h.wide - Math.min(0.005, h.r)) < 1e-5), 'the rim grows with the hole until it is as wide as it was asked');
   const wide = drawScene3d(filmed(models, { size: [0.6, 0.2, 0.2], acts }), 4).holes[deck], own = readModel(laptop()).size;
   near([wide.r], [0.12 * Math.cbrt(0.6 * 0.2 * 0.2 / (own[0] * own[1] * own[2]))], 'stretched: still a ball, as big as the stretch taken together');
   assert.deepEqual(filmed({ laptop: laptop({ parts: [{ box: [1, 1, 1], paint: 'deck', hole: { r: 1 } }] }) }).objects[0].hole, { edge: null }, 'a hole needs no rim');

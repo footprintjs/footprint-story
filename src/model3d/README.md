@@ -24,8 +24,8 @@ modelProblems(chest);                                         // [] or every pro
 const models = { chest };
 const plan = planScene3d({ seconds: 4, models, props: [{ name: 'chest', model: 'chest' }],
   acts: [{ who: 'chest', at: 1, set: { lid: 1 } }], shots: [{ at: 0, on: 'chest', from: { azimuth: 25, elevation: 20 } }] });
-const built = buildScene3d(plan, models);                     // { objects: [{ name, paint, solids }], paints, look, frame, … }: once
-drawScene3d(built, 1.5);                                      // { camera, eye, at: { object: twelve numbers }, lit, shown }: each frame
+const built = buildScene3d(plan, models);                     // { objects: [{ name, paint, solids, hole? }], pictures, paints, look, frame, … }: once
+drawScene3d(built, 1.5);                                      // { camera, eye, at: { object: twelve numbers }, lit, shown, holes, pictured }: each frame
 ```
 
 **The parts**, one shape each, y up and the front at +z:
@@ -51,18 +51,20 @@ turns dials of its own (`SIGNALS`): `talk`, `lids`, `smile`, `look x`, `hand lef
 **A picture on a sheet.** A paint may have a `picture` in the colour's place, and only a sheet takes it. The model says its
 name and no more: `{picture: 'poster'}`. Which file that is, is told to whoever draws. Several, and a dial turns them:
 `{picture: {of: ['wave 1', 'wave 2'], rate: 12}}` runs with the time, round and round; `{of: ['page 1', 'page 2'], by: 'page'}`
-goes to the page the dial says and stops at the last. It fills the sheet, so make the sheet the picture's shape. `glow` and
+goes to the page the dial says, 0 for the first, and stops at the last. It fills the sheet, so make the sheet the picture's shape. `glow` and
 `lit` light it as they do a colour: a screen is `{picture: 'desktop', colour: '#000000', lit: {on: 1.2}}`.
 
 **A hole.** `hole: {at?, r, edge?, wide?}` on a part (a group with all it holds, as a rule) is a ball of nothing: what lies
-behind is seen through it. A dial opens it, `moves: [{by: 'opened', hole: 14}]`, and `edge`, a paint, is its rim, `wide` of it.
+behind is seen through it. A dial opens it, `moves: [{by: 'opened', hole: 14}]`, and `edge`, a paint that is a colour, is its
+rim, `wide` of it once the hole is that big: the two grow together.
 On a flat lid a ball is a circle, so a lid can melt away from its middle and show what it covered:
 
 ```js
 { parts: lid, hole: { at: [0, 1, 0], r: 0, edge: 'light', wide: 0.4 }, moves: [{ by: 'opened', hole: 26 }] }
 ```
 
-One part has one hole. It stays a ball when the thing is stretched, and nothing is cut: a thick part shows it is hollow.
+One part has one hole. It stays a ball when the part or the thing is stretched, as big as the stretch all ways taken together, so
+a part flattened to nothing has none. Nothing is cut: a thick part shows it is hollow.
 
 **A body.** `body: {arms, legs, folds?}` says where limbs start and how long they are; the pieces are parts named for what
 they are (`arm left upper`, `foot right`). The feet stay where they stand and the knees take up the rest; off the ground they

@@ -6,7 +6,7 @@
   in the colour's place, for a screen, a poster or a label. A model says the picture's name; the file is told to whoever draws.
   Several run with the time, or go to the one a dial says: `{picture: {of: ['page 1', 'page 2'], by: 'page'}}`.
 - **A hole that opens in a part**: `hole: {at, r, edge, wide}`, a ball of nothing with a painted rim, and
-  `moves: [{by: 'opened', hole: 14}]` opens it. What lies behind is seen through it, so a lid can melt away from its middle.
+  `moves: [{by: 'opened', hole: 14}]` opens it, its rim growing with it. What lies behind is seen through it, so a lid can melt away from its middle.
 - **For a renderer**: a scene's objects may have the solid `sheet` and a `hole`, `buildScene3d(…).pictures` names every picture it
   may show, and each frame of `drawScene3d` has `holes` and `pictured`. A model without them is drawn as it was.
 

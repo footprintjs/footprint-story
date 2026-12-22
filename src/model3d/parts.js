@@ -51,12 +51,12 @@ function litOf(f, raw, at, dials) {
 
 /** Which picture a paint shows: one by its name, or the one a dial has come to. A name is all a model says of a picture: the file it is, is for whoever draws. */
 function pictureOf(f, raw, at, dials) {
-  const own = typeof raw === 'string' ? { of: [raw] } : f.object(raw, at, PICTURE);
+  const own = typeof raw === 'string' ? { of: [raw] } : raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? f.object(raw, at, PICTURE) : {};
   if (!own) return null;
   if (!Array.isArray(own.of) || !own.of.length || own.of.length > MODEL_LIMITS.pictures) return f.say(at, `must be a picture's name, or {of: 1 to ${MODEL_LIMITS.pictures} names, by, rate}`);
   const by = optional(own.by, 'time', (v) => wordOf(f, v, `${at}.by`));
   if (by && !dials(by)) f.say(`${at}.by`, `"${by}" is not a dial of this model: use one, or 'time'`);
-  return { of: own.of.map((v, i) => wordOf(f, v, typeof raw === 'string' ? at : `${at}.of[${i}]`)), by, rate: optional(own.rate, 1, (v) => f.number(v, `${at}.rate`, { least: 0, above: true, most: 1000 })) };
+  return { of: Array.from(own.of, (v, i) => wordOf(f, v, typeof raw === 'string' ? at : `${at}.of[${i}]`)), by, rate: optional(own.rate, 1, (v) => f.number(v, `${at}.rate`, { least: 0, above: true, most: 1000 })) };
 }
 
 /** The paints by name. A paint is a colour and how light takes to it: `glow` is light of its own, `show` below 1 is see-through, `glass` bends what is behind it. A `picture` takes the colour's place, and white shows where it is clear unless a colour is given. */
@@ -102,6 +102,7 @@ function holeOf(f, raw, at, paints) {
   const own = f.object(raw, at, HOLE);
   if (!own) return null;
   const edge = own.edge === undefined ? null : typeof own.edge === 'string' && Object.hasOwn(paints, own.edge) ? own.edge : f.say(`${at}.edge`, `"${String(own.edge).slice(0, 48)}" is not one of the model's paints`);
+  if (edge && paints[edge].picture) f.say(`${at}.edge`, `"${edge}" is a picture, and a rim is a colour: give it a paint that has one`);
   if ((own.edge === undefined) !== (own.wide === undefined)) f.say(at, 'has a rim when it has both an edge (a paint) and how wide it is');
   return { at: optional(own.at, [0, 0, 0], (v) => pointOf(f, v, `${at}.at`)), r: f.number(own.r, `${at}.r`, { least: 0 }), edge, wide: optional(own.wide, 0, (v) => f.number(v, `${at}.wide`, above)) };
 }

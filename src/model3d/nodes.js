@@ -32,8 +32,9 @@ export function nodeAt(node, state) {
 
 /** How much bigger a place makes what is in it, all ways taken together. */
 const growthOf = (m) => Math.cbrt(Math.abs(m[0] * (m[4] * m[8] - m[5] * m[7]) - m[3] * (m[1] * m[8] - m[2] * m[7]) + m[6] * (m[1] * m[5] - m[2] * m[4])));
-/** A node's hole in the scene: a ball there too, however the node is stretched. Null when there is none yet. */
-function holeIn(m, { at, edge, wide }, r) { const k = growthOf(m); return r * k > 0 ? { at: pointIn(m, at), r: r * k, wide: wide * k, edge } : null; }
+/** A node's hole in the scene: a ball there too, however the node is stretched. Null when there is none yet. WHY its rim is no
+ *  wider than the hole is round: one as wide as it will be would be there all at once, before there is a hole to see. */
+function holeIn(m, { at, wide }, r) { const k = growthOf(m); return r * k > 0 ? { at: pointIn(m, at), r: r * k, wide: Math.min(wide, r) * k } : null; }
 
 /** Every node in the scene: [{m, show, hole}] in the nodes' order. `rig` gives the place, in the scene, of the nodes a body moves by itself. */
 export function nodesAt(nodes, root, state, rig = null) {

@@ -41,8 +41,10 @@ export function buildScene3d(given, models = {}) {
     /** The scene's own name of one of the model's paints, as this thing has it. */
     const painted = (paint) => {
       const own = Object.hasOwn(thing.colours, paint), name = `${own ? `${thing.name}:` : ''}${thing.model}/${paint}`;
-      paints[name] ??= own ? { ...model.paints[paint], colour: thing.colours[paint] } : model.paints[paint];
-      for (const picture of paints[name].picture?.of ?? []) pictures.add(picture);
+      if (!Object.hasOwn(paints, name)) {
+        paints[name] = own ? { ...model.paints[paint], colour: thing.colours[paint] } : model.paints[paint];
+        for (const picture of paints[name].picture?.of ?? []) pictures.add(picture);
+      }
       return name;
     };
     for (const s of model.solids) {
@@ -86,8 +88,10 @@ function propNodes({ model, scale, stretch }, pose, t) {
 
 /** How bright a paint is with its dials as they are. */
 const litBy = (paint, state) => Math.max(0, paint.glow + Object.entries(paint.lit ?? {}).reduce((n, [dial, k]) => n + k * (state[dial] ?? 0), 0));
+/** How far under its step a dial may be and have come to it. WHY: a pose's numbers are rounded to 1e-4 (pose.js), so the frame at 2/24 s says 0.0833. */
+const NEARLY = 5.001e-5;
 /** The picture a paint has come to: time goes round and round them, any other dial stops at the last. */
-function pictureAt({ of, by, rate }, state) { const i = Math.floor((state[by] ?? 0) * rate + 1e-6), n = of.length; return of[by === 'time' ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))]; }
+function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?? 0) + NEARLY) * rate), n = of.length; return of[by === 'time' ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))]; }
 
 /**
  * One frame: where every object is, how lit and how much of it is there. `lit` and `shown` hold only what is not as painted;
