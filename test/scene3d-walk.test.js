@@ -112,6 +112,11 @@ test('it faces the way it goes and turns back when it is there; its own turn say
   assert.equal(poseAt(twice, 11).cast.ana.turn % 360, 0);
   // sent on the same way, before it is there or just after: it goes on facing its way, and turns back when it is done
   for (const at of [2.5, 4.7]) { const on = [go, { at, to: [6, 0, 0], by: 'walk' }]; for (const t of [at, at + 1, at + 1.9]) assert.equal(turnAfter(on, t), 90, `sent on at ${at}, at ${t}`); assert.equal(turnAfter(on, 11.9), 0); }
+  // also when its way is on a slant, where the turn left to make is nothing but the rounding of one
+  for (let deg = 5; deg < 360; deg += 5) for (const at of [2, 2.5, 4.6]) {
+    const way = [Math.sin(deg * Math.PI / 180), Math.cos(deg * Math.PI / 180)], on = [{ at: 1, to: [2.4 * way[0], 0, 2.4 * way[1]], by: 'walk' }, { at, to: [4.8 * way[0], 0, 4.8 * way[1]], by: 'walk' }];
+    assert.ok(Math.cos((turnAfter(on, at + 1.4) - deg) * Math.PI / 180) > 1 - 1e-6, `on a way of ${deg}°, sent on at ${at}, it faces ${turnAfter(on, at + 1.4)}`);
+  }
   // what it goes back to is how it was told to stand, not how far round it was as it set off
   assert.equal(turnAfter([{ at: 1, turn: 90 }, { at: 1.2, to: [0, 0, 3], by: 'walk' }], 11), 90);
   assert.equal(turnAfter([{ at: 1, to: [0, 0, -3], by: 'walk' }, { at: 5.05, to: [3, 0, -3], by: 'walk' }], 11.9) % 360, 0);
@@ -149,7 +154,8 @@ test('it looks where it is going while it walks, unless it is told where to look
   assert.ok(Math.abs(poseAt(facing, 5).cast.ana.head.yaw) < 1, 'also when it faced that way already');
   assert.deepEqual(film(walker(), [{ at: 1, turn: 0 }, go]).plan.faces.ana.looks.map((l) => l.to), ['camera'], 'not when it goes sideways');
   // nobody asked it to look at the viewer again, so nobody is told that it cannot
-  for (const acts of [[{ at: 1, to: [0, 0, -3], by: 'walk' }, { at: 3, turn: 180 }], [{ at: 1, turn: 120 }, { at: 3, to: [2, 0, -2], by: 'walk' }], [{ at: 1, turn: 180 }]]) assert.deepEqual(critics(film(walker(), acts).plan), []);
+  for (const acts of [[{ at: 1, to: [0, 0, -3], by: 'walk' }, { at: 3, turn: 180 }], [{ at: 1, turn: 120 }, { at: 3, to: [2, 0, -2], by: 'walk' }], [{ at: 1, turn: 180 }],
+    [{ at: 1, to: [3, 0, 0], by: 'walk' }, { at: 6, to: [3, 0, -3], by: 'walk' }, { at: 7.5, turn: 180 }], [{ at: 0.2, turn: 180 }, { at: 2, to: [0, 0, -2], by: 'walk' }, { at: 6, to: [2, 0, -2], by: 'walk' }]]) assert.deepEqual(critics(film(walker(), acts).plan), []);
 });
 
 test('the same body at any size walks the same steps in the same time', () => {
@@ -183,7 +189,9 @@ test('a walk that is cut short, goes nowhere, or has its legs folded away is sai
   assert.deepEqual(says([go], folding), ['legs-away: "ana" walks with its legs folded away']);
   assert.deepEqual(says([{ at: 0, set: { out: 1 } }, go], folding), []);
   assert.deepEqual(says([{ at: 0, set: { out: 1 } }, go, { at: 2.5, set: { out: 0 } }, { at: 3.2, set: { out: 1 } }], folding), ['legs-away: "ana" walks with its legs folded away'], 'also on the way');
+  assert.ok(!says([{ at: 0, set: { out: 1 } }, go, { at: 2.2, to: [3, 0, 0], by: 'hop' }, { at: 2.5, set: { out: 0 } }], folding).some((x) => x.startsWith('legs-away')), 'not after it hopped off');
   assert.deepEqual(says([{ at: 1, to: [0, 1, 0], by: 'walk' }]), ['goes-nowhere: "ana" is told to walk straight up or down, and glides']);
+  assert.deepEqual(says([{ at: 1, to: [0.001, 0, 0], by: 'walk' }]), ['goes-nowhere: "ana" is told to walk less than a step can be, and glides']);
 });
 
 test('only what has legs walks: a prop and a body without any are refused, with what to do', () => {

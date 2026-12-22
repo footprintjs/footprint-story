@@ -55,7 +55,7 @@ const facesItsWay = (track, m) => m.walk.steps > 1 && Math.abs(held(Math.atan2(m
 function whileWalking(looks, track) {
   return track.places.filter((m) => m.walk && facesItsWay(track, m)).reduce((list, m) => {
     const until = +(m.at + m.seconds).toFixed(4), then = list.filter((l) => l.at <= until).at(-1);
-    return [...list.filter((l) => l.at < m.at), { at: m.at, to: 'ahead', asked: false }, { ...then, at: until, again: then.at < 0 }, ...list.filter((l) => l.at > until)];
+    return [...list.filter((l) => l.at < m.at), { at: m.at, to: 'ahead', asked: false }, { ...then, at: until, again: then.at < 0 || then.again === true }, ...list.filter((l) => l.at > until)];
   }, looks);
 }
 

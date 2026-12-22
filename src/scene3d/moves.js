@@ -31,7 +31,7 @@ function walk(track, a, thing, said, home) {
   const to = home?.to ?? current(track.turns, a.at)?.to ?? track.start.turn;
   if (steps.turned) track.turns.push({ at: a.at, seconds: turning, from: facing, to: facing + round });
   // one step is not turned for: a body still turned from the walk before turns back as it takes it
-  else if (home && round) { turnBack(track, a.at, to); return null; }
+  else if (home && Math.abs(round) > 1e-9) { turnBack(track, a.at, to); return null; }
   return steps.turned || home ? { at: a.at + seconds, to } : null;
 }
 

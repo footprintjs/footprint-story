@@ -13,7 +13,8 @@
   `readModel(…).body.legs.sole` is the edge a foot rolls on. `gestureAt` takes how the arms `swing`.
 - **Fixed**: something turned that glides now leans along its way, not along its own front. A hop or a leap that another travel
   cuts short lets go of its height and its lean in 0.22 s (`MOVES_3D.gather`), where it dropped in one frame. A plan kept from
-  0.48 is drawn as it was, but for these two.
+  0.48 is drawn as it was, but for these two. `poseAt(…).cast[name].lean` is toward the scene's +x and +z in a leap too, as it was
+  said to be: it was the body's own ahead and aside there.
 
 ## 0.48.0 — a 3D scene as data
 
