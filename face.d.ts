@@ -46,8 +46,9 @@ export interface HeadNumbers { readonly pitch: number; readonly yaw: number; rea
 export type GestureName = 'wave' | 'offer' | 'point' | 'cheer' | 'shrug' | 'think' | 'nod' | 'shake';
 export interface GestureGiven { readonly whole: number; readonly aim?: number }
 export const GESTURES: Readonly<Record<GestureName, { readonly seconds: number; left?(s: number, given: GestureGiven): Partial<ArmNumbers>; right?(s: number, given: GestureGiven): Partial<ArmNumbers>; head?(s: number, given: GestureGiven): HeadNumbers }>>;
-/** The arms, and what the head adds to where it looks, at t. `rest` is how the arms hang when nothing asks more of them. */
-export function gestureAt(gestures: readonly { readonly at: number; readonly name: GestureName; readonly seconds: number; readonly hand?: 'left' | 'right'; readonly aim?: number }[], t: number, rest?: Partial<ArmNumbers> | null): { left: ArmNumbers; right: ArmNumbers; head: HeadNumbers };
+/** The arms, and what the head adds to where it looks, at t. `rest` is how the arms hang when nothing asks more of them, `swing`
+ *  what a walk adds to that, arm by arm, in degrees: a gesture takes its arm from the swing for as long as it lasts. */
+export function gestureAt(gestures: readonly { readonly at: number; readonly name: GestureName; readonly seconds: number; readonly hand?: 'left' | 'right'; readonly aim?: number }[], t: number, rest?: Partial<ArmNumbers> | null, swing?: { readonly left?: Partial<ArmNumbers>; readonly right?: Partial<ArmNumbers> } | null): { left: ArmNumbers; right: ArmNumbers; head: HeadNumbers };
 
 export const NODS: { readonly least: number; readonly most: number; readonly apart: number; readonly long: number; readonly letters: number; readonly pause: number; readonly down: number; readonly up: number };
 /** The nods of what is said: on the first word after a pause, and on long ones. */

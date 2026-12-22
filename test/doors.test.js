@@ -43,6 +43,8 @@ const SPRING = 'src/motion/spring.js';
 /** The minimum-jerk law, a leaf that imports nothing: a hand's reach (the human door) and a camera's move (the shot door)
  *  start and stop by it, so it is one file both reach; the human door hands it out. */
 const MIN_JERK = 'src/timing/minJerk.js';
+/** Walking's own numbers (0.49.0): a step from the leg, and how long a foot is down — one law for the side plane's footsteps and the 3D scene's. */
+const GAIT = 'src/timing/gait.js';
 /** The geometry leaf (angles, quaternions, slerp, squad, spherical places, look-at): its files import only each other.
  *  Exactly the doors that use it may reach it: the geometry door, which hands it out, the shot door (camera moves), and
  *  the human door with the humanflow door that runs its steps (0.31.0: the roll-slip and spin critics read a drawn turn
@@ -146,7 +148,7 @@ test('the shared seed rule is one leaf: it imports nothing, both the isometric a
 test('the human door is pure — no Node module, no package — and loads only src/human; no other door reaches src/human, and every file there is behind it', () => {
   const human = reach('human.js'), others = [...reach('index.js'), ...reach('voice.js'), ...reach('motion.js'), ...reach('storyboard.js'), ...reach('shot.js'), ...reach('isometric.js'), ...reach('layout.js'), ...reach('record.js'), ...reach('mapflow.js'), ...reach('geometry.js')];
   for (const [file, specs] of human) {
-    assert.ok(relative(file) === 'human.js' || relative(file).startsWith('src/human/') || [SEED, SPRING, MIN_JERK, NAME_RULE].includes(relative(file)) || relative(file).startsWith(GEOM) || relative(file).startsWith(BODY), `${relative(file)}: the human door reaches its own folder, the shared seed rule, the motion spring, the minimum-jerk law, the name rule, the geometry leaf and the body maths only (a page that moves a hand never loads the isometric maths)`);
+    assert.ok(relative(file) === 'human.js' || relative(file).startsWith('src/human/') || [SEED, SPRING, MIN_JERK, GAIT, NAME_RULE].includes(relative(file)) || relative(file).startsWith(GEOM) || relative(file).startsWith(BODY), `${relative(file)}: the human door reaches its own folder, the shared seed rule, the motion spring, the minimum-jerk law, the name rule, the geometry leaf and the body maths only (a page that moves a hand never loads the isometric maths)`);
     for (const s of specs) {
       assert.ok(!NODE.has(s) && !s.startsWith('node:'), `${relative(file)} imports ${s}: the human door must run in a browser`);
       assert.ok(s.startsWith('.'), `${relative(file)} imports the package ${s}: footprint-story/human has no dependencies`);
@@ -159,7 +161,8 @@ test('the human door is pure — no Node module, no package — and loads only s
 
 test('the minimum-jerk law and the geometry are leaves: they import nothing outside themselves, and exactly the doors that use them reach them', () => {
   assert.deepEqual(specifiers(path.join(root, MIN_JERK)), [], `${MIN_JERK} imports nothing`);
-  assert.deepEqual(filesUnder('src/timing'), ['src/timing/cameraPace.js', MIN_JERK]);
+  assert.deepEqual(specifiers(path.join(root, GAIT)), [], `${GAIT} imports nothing`);
+  assert.deepEqual(filesUnder('src/timing'), ['src/timing/cameraPace.js', GAIT, MIN_JERK]);
   assert.deepEqual(specifiers(path.join(root, 'src/timing/cameraPace.js')), ['./minJerk.js'], 'the camera pace imports only the minimum-jerk law beside it');
   const geom = filesUnder('src/geom');
   assert.ok(geom.length > 0);
@@ -168,6 +171,7 @@ test('the minimum-jerk law and the geometry are leaves: they import nothing outs
   for (const door of doors) {
     const reached = [...reach(door).keys()].map(relative);
     assert.equal(reached.includes(MIN_JERK), ['shot.js', 'human.js', 'humanflow.js', 'choreography.js', 'choreographyflow.js', 'face.js', 'scene3d.js', 'scene3dflow.js'].includes(door), `${door} ${reached.includes(MIN_JERK) ? 'reaches' : 'does not reach'} the minimum-jerk law`);
+    assert.equal(reached.includes(GAIT), ['human.js', 'humanflow.js', 'body.js', 'scene3d.js', 'scene3dflow.js'].includes(door), `${door} ${reached.includes(GAIT) ? 'reaches' : 'does not reach'} the walking numbers`);
     assert.equal(reached.some((f) => f.startsWith(GEOM)), GEOM_DOORS.includes(door), `${door} ${reached.some((f) => f.startsWith(GEOM)) ? 'reaches' : 'does not reach'} the geometry leaf`);
   }
   // one copy: the geometry door reaches every geometry file and nothing else, and no file outside src/geom defines a quaternion product or slerp
@@ -199,7 +203,7 @@ test('the humanflow door reaches footprintjs alone, its own folder, and what the
     const f = relative(file);
     assert.ok(f === 'humanflow.js' || f.startsWith('src/humanflow/') || steps.has(f), `${f}: the humanflow door reaches its own folder and the decider's steps`);
   }
-  assert.ok(steps.has('src/human/intents/read.js') && [...steps].every((f) => f.startsWith('src/human/') || f === SEED || f === SPRING || f === MIN_JERK || f === NAME_RULE || f.startsWith(GEOM) || f.startsWith(BODY)), 'the steps reach the human folder only (and the shared seed rule, the motion spring, the minimum-jerk law, the name rule, the geometry leaf and the body maths)');
+  assert.ok(steps.has('src/human/intents/read.js') && [...steps].every((f) => f.startsWith('src/human/') || f === SEED || f === SPRING || f === MIN_JERK || f === GAIT || f === NAME_RULE || f.startsWith(GEOM) || f.startsWith(BODY)), 'the steps reach the human folder only (and the shared seed rule, the motion spring, the minimum-jerk law, the name rule, the geometry leaf and the body maths)');
   for (const f of readdirSync(path.join(root, 'src', 'humanflow')).filter((x) => x.endsWith('.js'))) assert.ok(flow.has(path.join(root, 'src', 'humanflow', f)), `src/humanflow/${f} is behind no door`);
 });
 
@@ -305,7 +309,7 @@ test('the plane leaf imports only its own files, is reached by exactly the shot,
 /** What the face door reaches besides its own folder: the seed rule and the minimum-jerk law. */
 const FACE_MAY = (f) => f === 'face.js' || f.startsWith('src/face/') || f === SEED || f === MIN_JERK;
 /** What the 3D scene's steps reach: their folder, the models, the face maths, and the shot door's camera with the leaves it stands on. */
-const SCENE3D_MAY = (f) => f.startsWith('src/scene3d/') || f.startsWith('src/model3d/') || f.startsWith('src/shot/') || (FACE_MAY(f) && f !== 'face.js') || f.startsWith(GEOM) || f.startsWith(PLANE) || f === CAMERA_PACE;
+const SCENE3D_MAY = (f) => f.startsWith('src/scene3d/') || f.startsWith('src/model3d/') || f.startsWith('src/shot/') || (FACE_MAY(f) && f !== 'face.js') || f.startsWith(GEOM) || f.startsWith(PLANE) || f === CAMERA_PACE || f === GAIT;
 
 test('the face door reaches src/face, the seed rule and the minimum-jerk law only: a page that moves a mouth loads no camera', () => {
   const face = [...reach('face.js').keys()].map(relative);

@@ -1,4 +1,4 @@
-# timing/ — how a purposeful move spends its time
+# timing/ — how a purposeful move spends its time, and how legs do
 
 **Why:** a hand reaching for a thing (`footprint-story/human`) and a camera flying between two shots
 (`footprint-story/shot`) both start and stop as a purposeful move does: one smooth bell of speed, the minimum-jerk law
@@ -9,3 +9,7 @@ reach it and test/doors.test.js allows exactly those two. The human door hands i
 | file | holds |
 |---|---|
 | `minJerk.js` | 10u³ − 15u⁴ + 6u⁵, its speed and its acceleration |
+| `gait.js` | how far legs step and how fast, from their length: the stride by the Froude number, and the shares of a step a foot is down |
+
+`gait.js` is here for the same reason: a drawn body (`footprint-story/body`) and a body in a 3D scene
+(`footprint-story/scene3d`) walk by one law. Its sources are in src/body/REFERENCES.md; `/body` hands its names out.

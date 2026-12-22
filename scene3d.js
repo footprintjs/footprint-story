@@ -7,7 +7,7 @@
 //   poseAt(plan, 1.5)                  → { camera, eye, cast: { robo: { at, turn, head, eyes, lids, mouth, arms, … } }, props }
 //   const built = buildScene3d(plan, models);  drawScene3d(built, 1.5)   → where every shape is, for a renderer
 export { SCENE3D_LIMITS, ACT_VERBS, SHOT_DOS, DRIFTS, TRAVELS, LIGHTS_3D } from './src/scene3d/read.js';
-export { MOVES_3D } from './src/scene3d/moves.js';
+export { MOVES_3D } from './src/scene3d/tracks.js';
 export { SHOOTING } from './src/scene3d/shoot.js';
 export { IDLE, poseAt } from './src/scene3d/pose.js';
 export { sceneAt } from './src/scene3d/things.js';

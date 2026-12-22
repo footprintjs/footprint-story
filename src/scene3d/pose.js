@@ -13,7 +13,8 @@ import { mouthShapeAt } from '../face/mouth.js';
 import { moodNumbersAt } from '../face/moods.js';
 import { gestureAt } from '../face/gestures.js';
 import { nodAt } from '../face/nods.js';
-import { dialAt, glowAt, placeAt, shownAt, tiltAt, turnAt } from './moves.js';
+import { feetAt } from './feet.js';
+import { dialAt, glowAt, placeAt, shownAt, swingAt, tiltAt, turnAt } from './tracks.js';
 import { cameraAt } from './shoot.js';
 import { anglesTo, lookPoint } from './act.js';
 
@@ -29,12 +30,12 @@ const dialsAt = (track, t) => Object.fromEntries(Object.keys(track.dials).map((d
 
 function castPose(plan, c, t, eye) {
   const track = plan.moves[c.name], face = plan.faces[c.name], { at, ground, lean, squash, air } = placeAt(track, t), phase = seeded(`idle:${c.name}`)() * TAU;
-  const look = gazeAt(face.looks.map((l) => ({ at: l.at, to: (s) => anglesTo(plan, c, lookPoint(plan, l.to, s, eye), s) })), t), dart = dartAt(c.name, t), mood = moodNumbersAt(face.moods, t), arms = gestureAt(face.gestures, t, c.rest), sway = c.idle * IDLE.swayDeg * Math.sin(TAU * t / IDLE.sway + phase);
+  const look = gazeAt(face.looks.map((l) => ({ at: l.at, to: (s) => anglesTo(plan, c, lookPoint(plan, l.to, s, eye), s) })), t), dart = dartAt(c.name, t), mood = moodNumbersAt(face.moods, t), swing = swingAt(track, t), arms = gestureAt(face.gestures, t, c.rest, swing), sway = c.idle * IDLE.swayDeg * Math.sin(TAU * t / IDLE.sway + phase) + (swing?.sway ?? 0), feet = feetAt(track, t);
   return { at: at.map(place), ground: ground.map(place), air: place(air), turn: angle(turnAt(track, t)), tilt: angle(tiltAt(track, t)), lean: lean.map(angle), sway: angle(sway), squash: place(squash), breath: place(c.idle * 0.5 * (1 - Math.cos(TAU * t / IDLE.breath + phase))),
     head: { yaw: angle(look.head.yaw + arms.head.yaw), pitch: angle(look.head.pitch + arms.head.pitch - nodAt(face.nods, t)), roll: angle(arms.head.roll - sway * 0.6) },
     eyes: { yaw: angle(look.eyes.yaw + c.idle * dart.yaw), pitch: angle(look.eyes.pitch + c.idle * dart.pitch) },
     lids: place(mood.lids * (1 - lidsAt(face.blinks, t))), brow: place(mood.brow), frown: place(mood.frown), smile: place(mood.smile), mouth: each(mouthShapeAt(face.mouth, t), place),
-    arms: { left: each(arms.left, angle), right: each(arms.right, angle) }, dials: dialsAt(track, t) };
+    arms: { left: each(arms.left, angle), right: each(arms.right, angle) }, feet: feet && each(feet, (f) => ({ at: f.at.map(place), turn: angle(f.turn), roll: angle(f.roll) })), dials: dialsAt(track, t) };
 }
 
 function propPose(plan, p, t) {

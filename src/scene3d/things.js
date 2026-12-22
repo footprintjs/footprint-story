@@ -5,7 +5,7 @@
  * renderer at all. A box prop is its front, w by h, whose back is fine to see; `round: true` makes it a ball.
  */
 import { pointIn, placed } from '../model3d/matrix.js';
-import { placeAt, shownAt, tiltAt, turnAt } from './moves.js';
+import { placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
 
 const DEG = Math.PI / 180, FACE = '.face', HIDDEN = 0.02;
 /** A cast member's face, by name; whose face a name is; and a thing's own name, a face's being its body's. */

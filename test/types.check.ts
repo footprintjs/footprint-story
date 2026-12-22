@@ -548,5 +548,10 @@ const chestModel: Model3d = { unit: 0.01, paints: { wood: { colour: '#6d4336', p
 const chestPlan: Scene3dPlan = planScene3d({ seconds: 2, models: { chest: chestModel }, props: [{ name: 'chest', model: 'chest', tilt: 5 }], look: { lights: [{ kind: 'panel', at: [0, 4, 4], power: 200 }], sky: '#0a1424' }, acts: [{ who: 'chest', at: 1, set: { lid: 1 } }, { who: 'chest', at: 1, to: [1, 0, 0], by: 'leap', high: 1 }], shots: [{ at: 0, on: 'chest', from: { azimuth: 20 }, place: 'left high', size: 0.6, blur: 2 }] });
 const chestBuilt = buildScene3d(chestPlan, { chest: chestModel });
 export const model3d: unknown[] = [modelProblems(7)[0]?.message, readModel(chestModel).middle[1], chestBuilt.objects[0]?.solids[0]?.kind, drawScene3d(chestBuilt, 1).at.x?.[0], MODEL_LIMITS.parts, robotLimbs({ paints: { shell: 'a', trim: 'a', joint: 'a', inset: 'a' } }).parts.length, chestPlan.models.chest?.middle];
+// a walk: its steps in the plan, each foot at a moment, and the arms' swing handed to a gesture
+import type { FootChange, FootPose, Legs3d, Travel, WalkSteps } from 'footprint-story/scene3d';
+const stepsPlan: Scene3dPlan = planScene3d({ seconds: 6, cast: [{ name: 'ana' }], acts: [{ who: 'ana', at: 1, to: [2, 0, 0], by: 'walk' }], shots: [{ at: 0, on: 'ana' }] }), walkBy: Travel = 'walk';
+const stepsOf: WalkSteps | undefined = stepsPlan.moves.ana?.places[0]?.walk, footChange: FootChange | undefined = stepsPlan.moves.ana?.feet?.left[0], walkLegs: Legs3d | null | undefined = stepsPlan.cast[0]?.legs, footNow: FootPose | undefined = poseAt3d(stepsPlan, 2).cast.ana?.feet?.right;
+export const walkedIn3d: unknown[] = [walkBy, stepsOf?.lead, footChange && 'land' in footChange ? footChange.to.at : footChange?.at, walkLegs?.hip, footNow?.roll, readModel(chestModel).body?.legs?.sole.toe, gestureAt([], 1, null, { left: { raise: 10 } }).left.raise];
 // @ts-expect-error a part is one shape
 export const twoShapes: Part3d = { box: [1, 1, 1], ball: 1, paint: 'gold' };

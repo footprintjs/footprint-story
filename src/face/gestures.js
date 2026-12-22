@@ -26,9 +26,10 @@ const NONE = Object.freeze({ left: DOWN, right: DOWN, head: Object.freeze({ pitc
 const unknown = (name) => { throw new TypeError(`"${String(name).slice(0, 40)}" is not a gesture (${Object.keys(GESTURES).join(', ')})`); };
 
 /** The arms and the head at t from [{at, name, seconds, hand?, aim?}] in time order: {left, right, head}. A left-handed one is mirrored.
- *  `rest` is how the arms hang when nothing asks them to do more: a wide body holds them out. */
-export function gestureAt(gestures, t, rest = null) {
-  const hang = { ...DOWN, ...rest }, out = { left: { ...hang }, right: { ...hang }, head: { ...NONE.head } };
+ *  `rest` is how the arms hang when nothing asks them to do more: a wide body holds them out. `swing` is what a walk adds to
+ *  each, {left, right}; a gesture takes its arm from the swing for as long as it lasts. */
+export function gestureAt(gestures, t, rest = null, swing = null) {
+  const hang = { ...DOWN, ...rest }, swung = (side) => { const arm = { ...hang }; for (const k of ANGLES) arm[k] += swing?.[side]?.[k] ?? 0; return arm; }, out = { left: swung('left'), right: swung('right'), head: { ...NONE.head } };
   for (const g of gestures) {
     const s = t - g.at, whole = g.seconds;
     if (s <= 0 || s >= whole) continue;

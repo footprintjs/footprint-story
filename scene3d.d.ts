@@ -6,8 +6,8 @@ import type { ArmNumbers, Gaze, GestureName, HeadNumbers, MoodName, MouthKey, Mo
 export type PartColours = Readonly<Record<string, string>>;
 export type ShotDo = 'cut' | 'fly';
 export type ShotDrift = 'in' | 'out' | 'left' | 'right';
-/** `leap` is one jump, from anywhere to anywhere. */
-export type Travel = 'glide' | 'hop' | 'leap';
+/** `leap` is one jump, from anywhere to anywhere; `walk` is for one of the cast whose model has legs: as many steps as they need. */
+export type Travel = 'glide' | 'hop' | 'leap' | 'walk';
 export type LightKind = 'panel' | 'bulb' | 'spot' | 'sun';
 export type ActVerb = 'look' | 'mood' | 'gesture' | 'to' | 'turn' | 'tilt' | 'set' | 'show' | 'glow';
 /** Where a model's dials are, by name. */
@@ -15,7 +15,7 @@ export type Dials = Readonly<Record<string, number>>;
 
 /** One of the cast. `at` is the middle of its foot; `turn` 0 faces the viewer. `head` says where its head's middle is and
  *  its radius, as shares of the height: a model draws it there and the camera frames `<name>.face`. */
-export interface CastMember { readonly name: string; readonly model?: string; readonly at?: Vector; /** Its model's own height unless given; 1.6 with no model. */ readonly height?: number; readonly turn?: number; /** Tipped about its middle, in degrees: -90 lies on its back. */ readonly tilt?: number; /** Its model's dials as it starts. */ readonly set?: Dials; readonly speaks?: boolean; readonly head?: { readonly at?: number; readonly r?: number }; /** How much it breathes and sways: 1 is usual, 0 stands dead still. */ readonly idle?: number; readonly colours?: PartColours }
+export interface CastMember { readonly name: string; readonly model?: string; readonly at?: Vector; /** Its model's own height unless given; 1.6 with no model. */ readonly height?: number; readonly turn?: number; /** Tipped about its model's `pivot`, its middle unless the model says, in degrees: -90 lies on its back. */ readonly tilt?: number; /** Its model's dials as it starts. */ readonly set?: Dials; readonly speaks?: boolean; readonly head?: { readonly at?: number; readonly r?: number }; /** How much it breathes and sways: 1 is usual, 0 stands dead still. */ readonly idle?: number; readonly colours?: PartColours }
 /** A thing that stands there. `size` is [width, height, depth]: its model's own unless given, and a model given one is stretched to it; `round` makes it a ball to the camera. */
 export interface Prop3d { readonly name: string; readonly model?: string; readonly at?: Vector; readonly size?: Vector; readonly turn?: number; readonly tilt?: number; readonly set?: Dials; readonly round?: boolean; readonly glow?: number; readonly colours?: PartColours; readonly text?: string }
 /** A camera view held from `at`. With no `from`, the first view in which the subject is clear; with no `do`, a flight where
@@ -52,16 +52,27 @@ export interface CameraSegment { readonly at: number; readonly landed: number; r
 /** Something the planner saw through the camera or in the acting: what, when, and the fix. `note` is worth knowing and not a fault. */
 export interface Scene3dFinding { readonly critic: string; readonly level: 'error' | 'warn' | 'note'; readonly on: string; readonly at: number; readonly message: string; readonly fix: string; readonly shot?: number }
 interface Change<T> { readonly at: number; readonly seconds: number; readonly from: T; readonly to: T }
-export interface MoveTrack { readonly start: { readonly at: Vector; readonly turn: number; readonly tilt: number; readonly shown: number; readonly glow: number; readonly dials: Dials }; readonly places: readonly (Change<Vector> & { readonly hops: number; readonly high: number; readonly leap: boolean })[]; readonly turns: readonly Change<number>[]; readonly tilts: readonly Change<number>[]; readonly dials: Readonly<Record<string, readonly Change<number>[]>>; readonly shows: readonly Change<number>[]; readonly glows: readonly Change<number>[] }
+/** The legs a body walks on, in the scene's units: how high its hip and its ankle are, how long a leg is, how far a foot stands from under its hip, and the dial that folds them away. */
+export interface Legs3d { readonly hip: number; readonly ankle: number; readonly long: number; readonly apart: number; readonly folds: string | null }
+/** A walk's steps: how many, the seconds of one, those spent opening a foot before it sets off, the foot that goes first, how far the body turned to face the way it goes (degrees, 0 for not at all), how far it comes down as a foot lands (a share of its height), and how far the arms swing (degrees). */
+export interface WalkSteps { readonly steps: number; readonly step: number; readonly wait: number; readonly lead: 'left' | 'right'; readonly turned: number; readonly dip: number; readonly swing: number }
+/** Where a foot is. `at` and `turn` are the ground a body would stand on for the foot to be there, so a model's own stance is kept; `roll` is up on its toes above 0 and on its heel below. Degrees. */
+export interface FootPose { readonly at: Vector; readonly turn: number; readonly roll: number }
+/** A change to one foot: a step (its heel is up at `at`, it leaves the ground at `lift` and is down at `land`), a ride (it goes with the body from here on), or a stand (it stays where it is, whatever the body does). */
+export type FootChange =
+  | { readonly at: number; readonly lift: number; readonly land: number; readonly flat: number; readonly from: FootPose; readonly to: { readonly at: Vector; readonly turn: number }; readonly high: number; readonly off: number; readonly heel: number }
+  | { readonly at: number; readonly rides: true; readonly away: Vector; readonly twist: number; readonly roll: number }
+  | { readonly at: number; readonly stands: true; readonly from: FootPose };
+export interface MoveTrack { readonly start: { readonly at: Vector; readonly turn: number; readonly tilt: number; readonly shown: number; readonly glow: number; readonly dials: Dials }; readonly places: readonly (Change<Vector> & { readonly hops: number; readonly high: number; readonly leap: boolean; readonly walk?: WalkSteps })[]; readonly turns: readonly Change<number>[]; readonly tilts: readonly Change<number>[]; readonly dials: Readonly<Record<string, readonly Change<number>[]>>; readonly shows: readonly Change<number>[]; readonly glows: readonly Change<number>[]; /** Each foot's changes, for one of the cast with legs. */ readonly feet: { readonly left: readonly FootChange[]; readonly right: readonly FootChange[] } | null }
 export interface FacePlan { readonly mouth: readonly MouthKey[]; readonly looks: readonly { readonly at: number; readonly to: string | Vector }[]; readonly blinks: readonly number[]; readonly nods: readonly { readonly at: number; readonly deg: number }[]; readonly moods: readonly { readonly at: number; readonly mood: MoodName }[]; readonly gestures: readonly { readonly at: number; readonly name: GestureName; readonly seconds: number; readonly hand: 'left' | 'right'; readonly aim: number }[] }
 /** A planned scene: small tracks, frozen plain data. `poseAt` turns them into any moment. */
 export interface Scene3dPlan {
   readonly version: 1;
   readonly seconds: number; readonly fps: number; readonly frame: Frame;
   readonly look: { readonly light: string; readonly colours: PartColours; readonly lights: readonly Required<Light3d>[] | null; readonly sky: string | null; readonly bright: number };
-  /** What the planner knows of each model: its box, where that box's middle is, what it tips about, its dials, and how its arms hang. */
-  readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly pivot: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null }>>;
-  readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set'>> & { readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; readonly pivot: Vector } & { readonly head: { readonly at: number; readonly r: number } })[];
+  /** What the planner knows of each model: its box, where that box's middle is, what it tips about, its dials, how its arms hang, and its legs. */
+  readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly pivot: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; readonly legs: Legs3d | null }>>;
+  readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set'>> & { readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; /** The usual ones for its height with no model; null for a model with none. */ readonly legs: Legs3d | null; readonly pivot: Vector } & { readonly head: { readonly at: number; readonly r: number } })[];
   readonly props: readonly (Required<Omit<Prop3d, 'text' | 'set'>> & { readonly dials: Dials; readonly middle: Vector; readonly pivot: Vector; readonly text: string | null })[];
   readonly moves: Readonly<Record<string, MoveTrack>>;
   readonly camera: readonly CameraSegment[];
@@ -71,7 +82,7 @@ export interface Scene3dPlan {
   readonly fixes: readonly string[];
 }
 /** One of the cast at a moment. Angles are degrees; `lean` is toward +x and toward +z; `squash` and `breath` are shares. */
-export interface CastPose { readonly at: Vector; /** Where it stands: `at` with nothing of a hop or a leap. */ readonly ground: Vector; /** 0 on the ground … 1 off it. */ readonly air: number; readonly tilt: number; readonly dials: Dials; readonly turn: number; readonly lean: readonly [number, number]; readonly sway: number; readonly squash: number; readonly breath: number; readonly head: HeadNumbers; readonly eyes: Gaze; /** 0 shut, 1 usual, a little more when surprised. */ readonly lids: number; readonly brow: number; readonly frown: number; readonly smile: number; readonly mouth: MouthNumbers; readonly arms: { readonly left: ArmNumbers; readonly right: ArmNumbers } }
+export interface CastPose { readonly at: Vector; /** Where it stands: `at` with nothing of a hop or a leap. */ readonly ground: Vector; /** 0 on the ground … 1 off it. */ readonly air: number; readonly tilt: number; readonly dials: Dials; readonly turn: number; readonly lean: readonly [number, number]; readonly sway: number; readonly squash: number; readonly breath: number; readonly head: HeadNumbers; readonly eyes: Gaze; /** 0 shut, 1 usual, a little more when surprised. */ readonly lids: number; readonly brow: number; readonly frown: number; readonly smile: number; readonly mouth: MouthNumbers; readonly arms: { readonly left: ArmNumbers; readonly right: ArmNumbers }; /** Where each foot is; null for a body with no legs. */ readonly feet: { readonly left: FootPose; readonly right: FootPose } | null }
 export interface PropPose { readonly at: Vector; readonly turn: number; readonly tilt: number; readonly dials: Dials; readonly lean: readonly [number, number]; /** 0 not there, 1 whole. */ readonly scale: number; readonly glow: number }
 export interface Scene3dPose { readonly t: number; readonly camera: ReadCamera; readonly eye: Vector; readonly cast: Readonly<Record<string, CastPose>>; readonly props: Readonly<Record<string, PropPose>> }
 
@@ -100,6 +111,6 @@ export const SHOT_DOS: readonly ShotDo[];
 export const DRIFTS: readonly ShotDrift[];
 export const TRAVELS: readonly Travel[];
 export const LIGHTS_3D: readonly LightKind[];
-export const MOVES_3D: Readonly<Record<'pace' | 'least' | 'turnPace' | 'show' | 'glow' | 'hopLength' | 'hopHeight' | 'lean' | 'mostLean' | 'squash' | 'settle' | 'rock', number>>;
+export const MOVES_3D: Readonly<Record<'pace' | 'least' | 'turnPace' | 'show' | 'glow' | 'hopLength' | 'hopHeight' | 'lean' | 'mostLean' | 'squash' | 'settle' | 'rock' | 'gather', number>>;
 export const SHOOTING: { readonly drift: number; readonly slide: number; readonly floor: number; readonly views: readonly ViewName[] };
 export const IDLE: { readonly breath: number; readonly sway: number; readonly swayDeg: number };

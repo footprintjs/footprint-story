@@ -20,7 +20,7 @@ test('the smallest scene plans with nothing wrong, and its pose holds every numb
   assert.deepEqual(plan.findings, []);
   assert.ok(Object.isFrozen(plan.camera[0].camera));
   const pose = poseAt(plan, 1);
-  assert.deepEqual(Object.keys(pose.cast.robo).sort(), ['air', 'arms', 'at', 'breath', 'brow', 'dials', 'eyes', 'frown', 'ground', 'head', 'lean', 'lids', 'mouth', 'smile', 'squash', 'sway', 'tilt', 'turn']);
+  assert.deepEqual(Object.keys(pose.cast.robo).sort(), ['air', 'arms', 'at', 'breath', 'brow', 'dials', 'eyes', 'feet', 'frown', 'ground', 'head', 'lean', 'lids', 'mouth', 'smile', 'squash', 'sway', 'tilt', 'turn']);
   assert.ok(pose.eye[2] > 0 && pose.camera.distance > 0);
   assert.deepEqual(pose, poseAt(JSON.parse(JSON.stringify(plan)), 1), 'a plan kept as JSON gives the same moment');
 });

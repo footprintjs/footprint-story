@@ -6,7 +6,7 @@
  * its own joint at [0, 0, 0] along +y to the next. This moves them. Its left is the viewer's right when it faces the viewer.
  *
  * WHY the feet are not part of the body: a body that breathes, dips as it lands or leans keeps its feet where they stand, and
- * the knees take it up. In the air there is no ground, so the feet hang from the body.
+ * the knees take it up. A body that walks says where each foot is. In the air there is no ground, so the feet hang from the body.
  */
 import { alongFrom, inside, placed, pointIn, wayIn } from './matrix.js';
 
@@ -34,11 +34,38 @@ export function kneeAt(hip, ankle, [a, b], front) {
   return hip.map((v, i) => v + u[i] * along + w[i] / l * off);
 }
 
+/** A foot rolled up on its toes (`roll` above 0) or back on its heel, about the edge of its sole that stays on the ground: its place in its own standing space. */
+function rolled(stands, { down, toe, heel }, roll) {
+  const edge = [0, -down, roll > 0 ? toe : -heel];
+  return inside(stands, inside(placed(edge, [roll, 0, 0]), placed(edge.map((v) => -v))));
+}
+
+/** Where a leg starts in the body's own space, and where its foot stands: {hipIn, stands, roll, ankle}. `roll` is null for a foot that lies flat. */
+function standing({ at, foot, long, toes = 8, sole }, side, ground, feet, size) {
+  const s = SIDES[side], own = feet?.[side], stands = own ? placed(own.at, [0, own.turn, 0], size) : ground, ankleIn = [foot[0] * s, foot[1], foot[2] + s * 0.02 * long[0]];
+  const roll = own?.roll ? rolled(placed(ankleIn, [0, s * toes, 0]), sole, own.roll) : null;
+  return { hipIn: [at[0] * s, at[1], at[2]], stands, roll, ankle: pointIn(stands, roll ? roll.slice(9) : ankleIn) };
+}
+
+/** How far a body must come down for its legs to reach feet that are not under it, in the scene's units: 0 when they are. WHY: a
+ *  wide body that turns on planted feet, or a long step, would else stretch a leg. */
+export function sinkOf(body, { root, ground, feet, size }) {
+  if (!body?.legs || !feet) return 0;
+  const long = (body.legs.long[0] + body.legs.long[1]) * size;
+  return Math.max(...['left', 'right'].map((side) => {
+    const { hipIn, ankle } = standing(body.legs, side, ground, feet, size), under = standing(body.legs, side, ground, null, size).ankle, hip = pointIn(root, hipIn), off = Math.hypot(ankle[0] - hip[0], ankle[2] - hip[2]);
+    // a leg drawn too short for its body reaches as far as it does when that body just stands
+    const reach = Math.max(long, Math.hypot(...hip.map((v, i) => v - under[i])));
+    return Math.min(long / 2, Math.max(0, hip[1] - ankle[1] - Math.sqrt(Math.max(0, reach ** 2 - off ** 2))));
+  }));
+}
+
 /**
  * The places of every limb piece in the scene, by the piece's name: {m}. `root` is the body's place, `ground` where it stands
  * (its foot and the way it faces, nothing else), `out` how far its limbs are out (0 folded away … 1), `air` 0 on the ground … 1 off it.
+ * `feet` says where each foot stands by itself, {left: {at, turn, roll}, right}, as `ground` says it for both; null when both stand under the body.
  */
-export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1 }) {
+export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, feet = null }) {
   const places = {}, front = wayIn(root, [0, 0, 1]), k = Math.max(1e-4, out);
   for (const side of ['left', 'right']) {
     const s = SIDES[side];
@@ -49,14 +76,14 @@ export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1 }
       places[`hand ${side}`] = alongFrom(W, fold(a.tip), wayIn(root, a.palm), [k * size, k * size, k * size]);
     }
     if (body.legs) {
-      const { at, long, foot } = body.legs, hipIn = [at[0] * s, at[1], at[2]], hip = pointIn(root, hipIn), reach = (long[0] + long[1]) * size;
-      const stand = pointIn(ground, [foot[0] * s, foot[1], foot[2] + s * 0.02 * long[0]]), hang = pointIn(root, [hipIn[0] + s * 0.12 * long[0], hipIn[1] - (long[0] + long[1]) * 0.9, hipIn[2] + long[0] * (0.28 + 0.12 * s)]);
+      const { long, toes = 8 } = body.legs, { hipIn, stands, roll, ankle: stand } = standing(body.legs, side, ground, feet, size), hip = pointIn(root, hipIn), reach = (long[0] + long[1]) * size;
+      const hang = pointIn(root, [hipIn[0] + s * 0.12 * long[0], hipIn[1] - (long[0] + long[1]) * 0.9, hipIn[2] + long[0] * (0.28 + 0.12 * s)]);
       const ankle = mix(hip, mix(stand, hang, air), k), way = Math.hypot(...ankle.map((v, i) => v - hip[i])), knee = kneeAt(hip, ankle, long.map((v) => v * size * Math.max(k, way / reach)), front);
       const thigh = Math.hypot(...knee.map((v, i) => v - hip[i])) / (long[0] * size), shin = Math.hypot(...ankle.map((v, i) => v - knee[i])) / (long[1] * size);
       places[`leg ${side} upper`] = alongFrom(hip, knee, front, [k * size, thigh * size, k * size]);
       places[`leg ${side} lower`] = alongFrom(knee, ankle, front, [k * size, shin * size, k * size]);
       // on the ground a foot lies as the ground does; in the air it hangs, toes down
-      const flat = inside([...ground.slice(0, 9), ...ankle], placed([0, 0, 0], [0, s * (body.legs.toes ?? 8), 0], k)), loose = inside([...root.slice(0, 9), ...ankle], placed([0, 0, 0], [32, s * (body.legs.toes ?? 8), 0], k));
+      const flat = inside([...stands.slice(0, 9), ...ankle], roll ? [...roll.slice(0, 9).map((v) => v * k), 0, 0, 0] : placed([0, 0, 0], [0, s * toes, 0], k)), loose = inside([...root.slice(0, 9), ...ankle], placed([0, 0, 0], [32, s * toes, 0], k));
       places[`foot ${side}`] = air <= 0 ? flat : air >= 1 ? loose : inside([...mix(flat.slice(0, 9), loose.slice(0, 9), air), ...ankle], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
     }
   }

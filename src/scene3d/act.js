@@ -2,17 +2,18 @@
  * Acting: each of the cast's mouth, looks, blinks, nods, moods and gestures, from what is said and what the acts ask.
  *
  * WHY some of it is worked out: an author writes the looks that matter; someone who stands and stares while another speaks
- * is a fault nobody wrote. So a body with no looks of its own looks at whoever is speaking, and at the viewer when it speaks.
+ * is a fault nobody wrote. So a body with no looks of its own looks at whoever is speaking, at the viewer when it speaks, and
+ * where it is going while it walks.
  */
 import { GAZE } from '../face/gaze.js';
 import { planBlinks } from '../face/blinks.js';
 import { planMouth } from '../face/mouth.js';
 import { planNods } from '../face/nods.js';
 import { GESTURES } from '../face/gestures.js';
-import { turnAt } from './moves.js';
+import { turnAt } from './tracks.js';
 import { headOf, middleOf, standsAt } from './things.js';
 
-const DEG = Math.PI / 180, BEFORE = -10, TURN_GAP = 0.8, REACTS = 0.22, SEES = 0.6;
+const DEG = Math.PI / 180, BEFORE = -10, TURN_GAP = 0.8, REACTS = 0.22, SEES = 0.6, AHEAD = 45;
 const held = (deg) => { const d = ((deg + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; };
 
 /** The words `name` says: its own by name, and the words with no speaker when it is the one that speaks. */
@@ -47,13 +48,25 @@ function turnsOf(plan) {
   return out;
 }
 
+/** Does a body face the way it walks: it was not told to go sideways or backwards, and it is more than the one step that is taken as it stands. */
+const facesItsWay = (track, m) => m.walk.steps > 1 && Math.abs(held(Math.atan2(m.to[0] - m.from[0], m.to[2] - m.from[2]) / DEG - turnAt(track, m.at + m.seconds / 2))) < AHEAD;
+
+/** Looks with the walks put in: ahead from when the body sets off until it is there, then wherever they would be by then. `again` marks the usual look at the viewer, taken up once more: nobody asked for it. */
+function whileWalking(looks, track) {
+  return track.places.filter((m) => m.walk && facesItsWay(track, m)).reduce((list, m) => {
+    const until = +(m.at + m.seconds).toFixed(4), then = list.filter((l) => l.at <= until).at(-1);
+    return [...list.filter((l) => l.at < m.at), { at: m.at, to: 'ahead', asked: false }, { ...then, at: until, again: then.at < 0 || then.again === true }, ...list.filter((l) => l.at > until)];
+  }, looks);
+}
+
 function looksOf(plan, c, turns) {
-  const own = plan.acts.filter((a) => a.who === c.name && a.do === 'look').map((a) => ({ at: a.at, to: a.to, asked: true }));
+  const own = plan.acts.filter((a) => a.who === c.name && a.do === 'look').map((a) => ({ at: a.at, to: a.to, asked: true })), track = plan.moves[c.name];
   const start = { at: BEFORE, to: 'camera', asked: false };
-  if (own.length || !turns.some((s) => s.who !== c.name)) return [start, ...own];
+  if (own.length) return [start, ...own];
+  if (!turns.some((s) => s.who !== c.name)) return whileWalking([start], track);
   const looks = [start];
   for (const s of turns) { const to = s.who === c.name ? 'camera' : s.who; if (looks.at(-1).to !== to) looks.push({ at: +(s.start + (s.who === c.name ? 0 : REACTS)).toFixed(4), to, asked: false }); }
-  return looks;
+  return whileWalking(looks, track);
 }
 
 /** Each of the cast's acting, and what is wrong with it: {faces: {name: {mouth, looks, blinks, nods, moods, gestures}}, findings}. */
@@ -66,7 +79,7 @@ export function planActing(plan, eyeAt) {
       const t = l.at + SEES, to = anglesTo(plan, c, lookPoint(plan, l.to, t, eyeAt(t)), t), was = anglesTo(plan, c, lookPoint(plan, looks[i - 1].to, l.at, eyeAt(l.at)), l.at);
       if (Math.hypot(to.yaw - was.yaw, to.pitch - was.pitch) >= GAZE.big) big.push(l.at);
       const most = GAZE.headYaw + GAZE.eyeYaw;
-      if (Math.abs(to.yaw) > most) findings.push({ critic: 'look-behind', level: 'warn', on: c.name, at: l.at, message: `"${c.name}" looks ${Math.round(Math.abs(to.yaw))}° round to ${Array.isArray(l.to) ? 'a point' : `"${l.to}"`}, and a head and its eyes reach ${most}°`, fix: `turn the body too: {who: '${c.name}', at: ${l.at}, turn: ${Math.round(held(turnAt(plan.moves[c.name], t) + to.yaw))}}` });
+      if (Math.abs(to.yaw) > most && !l.again) findings.push({ critic: 'look-behind', level: 'warn', on: c.name, at: l.at, message: `"${c.name}" looks ${Math.round(Math.abs(to.yaw))}° round to ${Array.isArray(l.to) ? 'a point' : `"${l.to}"`}, and a head and its eyes reach ${most}°`, fix: `turn the body too: {who: '${c.name}', at: ${l.at}, turn: ${Math.round(held(turnAt(plan.moves[c.name], t) + to.yaw))}}` });
     });
     const gestures = mine.filter((a) => a.do === 'gesture').map((a) => {
       const t = a.at + SEES, look = [...looks].reverse().find((l) => l.at <= t), aim = anglesTo(plan, c, lookPoint(plan, look.to, t, eyeAt(t)), t).yaw;
