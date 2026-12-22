@@ -55,6 +55,14 @@ test('words that are not timed words are refused where they are', () => {
   assert.throws(() => planMouth('hello'), /words must be a list/);
   assert.throws(() => planMouth([{ word: 'a', start: 0, end: 1 }, { word: 'b', start: 2, end: 1 }]), /words\[1\] must be/);
   assert.throws(() => planMouth([{ word: 'a', start: NaN, end: 1 }]), /words\[0\]/);
+  assert.throws(() => planMouth([{ word: 'مرحبا', start: 0, end: 1e9 }]), /from 0 to 36000/);
+});
+
+test('no word costs more than a word: one that lasts for hours, or a page of text as one, plans a short list at once', () => {
+  assert.ok(planMouth([{ word: 'مرحبا', start: 0, end: 36000 }]).length <= 140);
+  const t0 = performance.now();
+  assert.ok(planMouth([{ word: 'mississippi'.repeat(100000), start: 0, end: 1 }]).length < 40);
+  assert.ok(performance.now() - t0 < 500);
 });
 
 test('any speech: keys rise in time, name known shapes, and the mouth stays in range and never jumps', () => {

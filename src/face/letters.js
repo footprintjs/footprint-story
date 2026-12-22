@@ -20,11 +20,13 @@ const TABLE = Object.assign(Object.create(null), {
   a: v('open'), e: v('mid'), i: v('teeth'), o: v('rounded'), u: v('mid'), y: v('teeth'),
   m: c('closed'), b: c('closed'), p: c('closed'), f: c('lip'), v: c('lip'), l: c('tongue'), w: c('pucker'), r: c('rounded'), j: c('pucker'),
 });
+/** No word anyone says is longer: more letters than this are not read, so a page of text handed in as one word costs nothing. */
+const MOST_LETTERS = 64;
 const LONGEST = 4, LATIN = /^[a-z]+$/;
 
 /** The shapes of `word`, [[shape, weight]], neighbours that are the same joined; null when the word is not in letters this reads. */
 export function shapesOf(word) {
-  const letters = String(word).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const letters = String(word).slice(0, MOST_LETTERS).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   if (!LATIN.test(letters)) return null;
   // a last e after a consonant is not said (code, make), unless it is the word's only vowel (the, be)
   const text = letters.length > 2 && /[^aeiouy]e$/.test(letters) && /[aeiouy]/.test(letters.slice(0, -1)) ? letters.slice(0, -1) : letters;

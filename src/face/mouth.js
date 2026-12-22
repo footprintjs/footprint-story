@@ -16,13 +16,15 @@ import { shapesOf } from './letters.js';
 export const MOUTH_TIMING = Object.freeze({ lead: 0.03, least: 0.06, closed: 0.05, settle: 0.12, syllable: 0.17 });
 
 const byLetter = Object.freeze(Object.fromEntries(Object.entries(MOUTHS).map(([name, s]) => [s.letter, name])));
-const isTime = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+/** The latest time a word may have, in seconds (ten hours), and the most beats one unread word gets: a longer one is a wrong timing, not a word. */
+const MOST_SECONDS = 36000, MOST_BEATS = 64;
+const isTime = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= MOST_SECONDS;
 const smooth = (u) => u * u * (3 - 2 * u);
 
 function readTimed(list, what, field) {
   if (!Array.isArray(list)) throw new TypeError(`${what} must be a list of {${field}, start, end}, in seconds`);
   return list.map((w, i) => {
-    if (!w || typeof w[field] !== 'string' || !isTime(w.start) || !isTime(w.end) || w.end < w.start) throw new TypeError(`${what}[${i}] must be {${field}, start, end}, with end at or after start, in seconds`);
+    if (!w || typeof w[field] !== 'string' || !isTime(w.start) || !isTime(w.end) || w.end < w.start) throw new TypeError(`${what}[${i}] must be {${field}, start, end}, with end at or after start, in seconds from 0 to ${MOST_SECONDS}`);
     return { name: w[field], start: w.start, end: w.end };
   }).sort((a, b) => a.start - b.start || a.end - b.end);
 }
@@ -40,7 +42,7 @@ function fitted(shapes, seconds) {
 }
 
 /** A word this cannot read: open and nearly shut, once a syllable or so. */
-const beats = (seconds) => Array.from({ length: Math.max(1, Math.round(seconds / MOUTH_TIMING.syllable)) }, () => [['mid', 2], ['teeth', 1]]).flat();
+const beats = (seconds) => Array.from({ length: Math.min(MOST_BEATS, Math.max(1, Math.round(seconds / MOUTH_TIMING.syllable))) }, () => [['mid', 2], ['teeth', 1]]).flat();
 
 /** The keys of timed shapes: each shape at the middle of its time, a met lip held; the rest shape wherever nobody talks. */
 function keysOf(spans) {

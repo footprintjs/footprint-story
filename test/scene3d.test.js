@@ -24,9 +24,9 @@ test('the smallest scene plans with nothing wrong, and its pose holds every numb
 });
 
 test('every problem is named at once, where it is written', () => {
-  const found = problems({ seconds: 5, colour: 'red', cast: [{ name: 'camera' }, { name: 'robo' }, { name: 'robo', height: 0 }], props: [{ name: 'box' }], words: [{ word: 'a', start: 2, end: 1 }],
+  const found = problems({ seconds: 5, colour: 'red', cast: [{ name: 'camera' }, { name: 'robo' }, { name: 'robo', height: 0 }], props: [{ name: 'box' }], words: [{ word: 'a', start: 2, end: 1 }, { word: 'b', start: 0, end: 1e9 }],
     acts: [{ who: 'robo', at: 1, look: 'nobody' }, { who: 'robo', at: 1, look: 'camera', mood: 'happy' }, { who: 'box', at: 1, mood: 'sad' }, { who: 'robo', at: 9, show: true }, { who: 'zed', at: 1, turn: 3 }, { who: 'robo', at: 1, gesture: 'dab' }] });
-  for (const wanted of [/^colour: is not a field/, /^cast\[0\]\.name: is "camera", which a scene keeps/, /^cast\[2\]\.name: "robo" is already/, /^cast\[2\]\.height/, /^props\[0\]\.size/, /^words\[0\]\.end: is before/, /^acts\[0\]\.look: "nobody" is not in the scene/,
+  for (const wanted of [/^colour: is not a field/, /^cast\[0\]\.name: is "camera", which a scene keeps/, /^cast\[2\]\.name: "robo" is already/, /^cast\[2\]\.height/, /^props\[0\]\.size/, /^words\[0\]\.end: is before/, /^words\[1\]\.end: is 1000000000/, /^acts\[0\]\.look: "nobody" is not in the scene/,
     /^acts\[1\]: must do exactly one of .*, not look and mood/, /^acts\[2\]\.who: "box" is a prop/, /^acts\[3\]\.at/, /^acts\[3\]\.who: "robo" is in the cast: only a prop can show/, /^acts\[4\]\.who: "zed" is not/, /^acts\[5\]\.gesture: must be 'wave'/, /^shots: must be a list with at least one/])
     assert.ok(found.some((f) => wanted.test(f)), `${wanted} in\n${found.join('\n')}`);
 });

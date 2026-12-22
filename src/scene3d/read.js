@@ -79,10 +79,11 @@ function propFrom(f, raw, at, seen) {
 
 const timeOf = (f, v, seconds, at) => f.number(v, at, { least: 0, most: seconds ?? SCENE3D_LIMITS.seconds });
 
+/** A word may run past the scene's end (a voice's timings are the whole film's), never past the longest scene. */
 function wordFrom3d(f, raw, at) {
   const own = f.object(raw, at, WORD);
   if (!own) return null;
-  const word = f.name(own.word, `${at}.word`, { most: 120 }), start = f.number(own.start, `${at}.start`, { least: 0 }), end = f.number(own.end, `${at}.end`, { least: 0 });
+  const word = f.name(own.word, `${at}.word`, { most: 120 }), start = timeOf(f, own.start, null, `${at}.start`), end = timeOf(f, own.end, null, `${at}.end`);
   if (start !== null && end !== null && end < start) f.say(`${at}.end`, 'is before its start');
   return { word, start, end, speaker: own.speaker === undefined ? null : f.name(own.speaker, `${at}.speaker`) };
 }
