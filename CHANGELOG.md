@@ -13,7 +13,8 @@
   `buildScene3d(plan, models)` gives any renderer plain solids once and `drawScene3d(built, t)` where each is at a moment, with
   arms, knees, blinks and the camera already worked out. `faceScreen` and `robotLimbs` are a face and a robot's limbs as parts.
 - **More the camera can be told.** A shot's `from` may be `{azimuth, elevation}` in degrees, its `size` a share of the frame,
-  and `blur` says how soft what is out of focus goes. Every named view, size word and default gives what it gave before.
+  `place` says where in the frame the subject sits (`'left high'`, by thirds, or two shares), and `blur` how soft what is
+  out of focus goes. Every named view, size word and default gives what it gave before.
 - **Acting for a face** (`footprint-story/face`, new door). Mouth shapes from a voice's word timings (or Rhubarb Lip Sync
   cues), blinks that fall between words, eyes that lead the head, moods, gestures, and nods on the words that carry a line.
   Words not in Latin letters open and shut the mouth by the syllable.

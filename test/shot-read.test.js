@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { HEIGHTS, LENSES, MOST_THINGS, ROUNDS, SIZES, frameOf, readScene, readShot, readView, sceneProblems, shotProblems } from '../shot.js';
+import { HEIGHTS, LENSES, MOST_THINGS, PLACES, ROUNDS, SIZES, frameOf, project, readScene, readShot, readView, sceneProblems, shotProblems } from '../shot.js';
 
 const scene = { things: [{ name: 'door', at: [0, 0, 0], r: 1 }, { name: 'sign', at: [2, 0, 0], size: [1.6, 0.9] }] };
 const places = (problems) => problems.map((p) => p.at);
@@ -134,6 +134,18 @@ test('a scene\'s refusal carries its lines as rows, so a tool that prints errors
     assert.deepEqual(errorText(e).split('\n'), e.rows);
     return true;
   });
+});
+
+test('place puts the subject anywhere in the frame, and the view stays the one asked for', () => {
+  const scene = { things: [{ name: 'chip', at: [2, 1, -3], r: 1 }] }, frame = [1600, 900], shot = { on: 'chip', from: { azimuth: 25, elevation: 30 }, size: 'close' }, plain = frameOf(shot, scene);
+  for (const [place, [x, y]] of [...Object.entries(PLACES), [[0.2, 0.9], [0.2, 0.9]], [[0, 1], [0, 1]]]) {
+    const read = readShot({ ...shot, place }, scene), camera = frameOf(read, scene), seen = project([2, 1, -3], camera, frame);
+    assert.deepEqual(read.place, place);
+    assert.ok(Math.abs(seen.x - x * 1600) < 1e-6 && Math.abs(seen.y - y * 900) < 1e-6, `${place}: ${seen.x}, ${seen.y}`);
+    assert.deepEqual({ ...camera, shift: undefined }, { ...plain, shift: undefined });
+  }
+  assert.ok(!('shift' in plain) && !('place' in readShot(shot, scene)));
+  for (const place of ['top', 7, null, [0.5], [0.5, 1.2], [0.5, -0.1], ['a', 0.5], { x: 1 }]) assert.deepEqual([...new Set(shotProblems({ ...shot, place }, scene).map((p) => p.at.slice(0, 5)))], ['place'], JSON.stringify(place));
 });
 
 test('a size may be a share of the frame, and blur says how soft the rest goes: both read the same twice', () => {

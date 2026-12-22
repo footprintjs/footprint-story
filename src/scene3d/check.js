@@ -30,7 +30,10 @@ export function checkShooting(plan, segments) {
   segments.forEach((s, i) => {
     const on = s.on.join(' and '), who = `shot ${i + 1} (${on})`, asked = plan.shots[i], room = +(s.until - s.at - LEAST_HOLD).toFixed(4), last = i === segments.length - 1;
     const say = (critic, level, at, message, fix, more = {}) => out.push({ critic, level, shot: i, on, at: +at.toFixed(3), message, fix, ...more });
-    if (s.move && s.landed > s.until - (last ? 0 : LEAST_HOLD) + NEARLY) say('lands-late', 'error', s.at, `${who}: its flight takes ${secs(s.move.seconds)}, and ${last ? 'the scene ends' : 'the next view begins'} ${secs(s.until - s.at)} after it starts`, 'start it earlier, or cut', { room: last ? room + LEAST_HOLD : room, comfort: s.move.basis.comfortSeconds });
+    // the seconds an author gave are theirs when they fit: views passed through without a rest are one long move
+    const hold = s.until - s.landed, short = Boolean(s.move) && !last && hold < LEAST_HOLD - NEARLY, theirs = asked.seconds !== undefined && hold >= -NEARLY;
+    if (short && theirs) say('passes-through', 'note', s.landed, `${who}: the next view begins ${secs(Math.max(0, hold))} after it lands, so nobody rests on it`, 'nothing, if it is one long move; otherwise start the next view later');
+    if ((short && !theirs) || (s.move && last && hold < -NEARLY)) say('lands-late', 'error', s.at, `${who}: its flight takes ${secs(s.move.seconds)}, and ${last ? 'the scene ends' : 'the next view begins'} ${secs(s.until - s.at)} after it starts`, 'start it earlier, or cut', { room: last ? room + LEAST_HOLD : room, comfort: s.move.basis.comfortSeconds });
     if (asked.asked && asked.do === 'fly' && s.do === 'cut') say('became-a-cut', 'note', s.at, `${who}: a cut, not the flight asked for: ${s.reason}`, "say do: 'cut', or move the views closer together");
     if (s.move) for (const x of checkCameraMove(pathOf(segments, plan.moves, s), { scene: sceneAt(plan, plan.moves, s.landed, namedBy(asked)), frame: plan.frame, on: s.on, rate: 12, who }).findings) say(x.critic, x.level, s.at, x.message, x.fix);
     // the view itself, not a moment of it: a shot that never holds still shows where it was going

@@ -11,7 +11,7 @@
 // The moves stand on the geometry leaf src/geom/ (handed out by footprint-story/geometry) and on the minimum-jerk law,
 // src/timing/ (handed out by footprint-story/human): shared leaves, used here, one door per name.
 
-export { ROUNDS, HEIGHTS, SIZES, LENSES, readView } from './src/shot/views.js';
+export { ROUNDS, HEIGHTS, SIZES, PLACES, LENSES, readView } from './src/shot/views.js';
 export { MOST_THINGS } from './src/shot/fields.js';
 export { readScene, sceneProblems } from './src/shot/scene.js';
 export { readShot, shotProblems } from './src/shot/readShot.js';

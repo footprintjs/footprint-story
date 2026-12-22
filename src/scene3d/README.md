@@ -41,10 +41,11 @@ speaking, and at the viewer when it is their turn; a `point` goes to what they l
 
 **The camera** is the shot door's (`src/shot/`): its words, its flights, its limits.
 - With no `from`, a shot takes the first view, from the front round, in which its subject is clear. `from` may be a name or
-  `{azimuth, elevation}` in degrees; `size` a word or a share of the frame; `blur` how soft what is out of focus goes.
+  `{azimuth, elevation}` in degrees; `size` a word or a share of the frame; `place` where in the frame the subject sits, a word
+  (`'left high'`, by thirds) or two shares; `blur` how soft what is out of focus goes.
 - With no `do`, it flies there if there is time and cuts if there is not. `drift` creeps while it holds; `follow` keeps a
   moving subject in the same place, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
-- What the camera can put right by itself it does: a flight with no time to land is flown faster or cut, a view from
+- What the camera can put right by itself it does: a flight with no time to land and half a second to look is flown faster or cut (one whose own `seconds` fit is kept, so views can be flown through), a view from
   below stops at the floor. What an author asked for is changed only when it cannot be; the rest is a finding with its fix.
 
 **Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A prop

@@ -1,4 +1,4 @@
-import type { CameraMove, Frame, ReadCamera, ReadScene, ShotLens, ShotSize, Vector, ViewDegrees, ViewName } from './shot.js';
+import type { CameraMove, Frame, ReadCamera, ReadScene, ShotLens, ShotPlace, ShotSize, Vector, ViewDegrees, ViewName } from './shot.js';
 import type { Model3d, PaintRead, Solid3d } from './model3d.js';
 import type { ArmNumbers, Gaze, GestureName, HeadNumbers, MoodName, MouthKey, MouthNumbers, SaidWord } from './face.js';
 
@@ -20,7 +20,7 @@ export interface CastMember { readonly name: string; readonly model?: string; re
 export interface Prop3d { readonly name: string; readonly model?: string; readonly at?: Vector; readonly size?: Vector; readonly turn?: number; readonly tilt?: number; readonly set?: Dials; readonly round?: boolean; readonly glow?: number; readonly colours?: PartColours; readonly text?: string }
 /** A camera view held from `at`. With no `from`, the first view in which the subject is clear; with no `do`, a flight where
  *  there is time for one. `<name>.face` names a face. */
-export interface Shot3d { readonly at: number; readonly on: string | readonly string[]; readonly from?: ViewName | ViewDegrees; readonly size?: ShotSize | number; readonly lens?: ShotLens; readonly focus?: string; readonly blur?: number; readonly do?: ShotDo; readonly seconds?: number; readonly drift?: ShotDrift; readonly follow?: boolean }
+export interface Shot3d { readonly at: number; readonly on: string | readonly string[]; readonly from?: ViewName | ViewDegrees; readonly size?: ShotSize | number; readonly place?: ShotPlace | readonly [number, number]; readonly lens?: ShotLens; readonly focus?: string; readonly blur?: number; readonly do?: ShotDo; readonly seconds?: number; readonly drift?: ShotDrift; readonly follow?: boolean }
 interface ActCommon { readonly who: string; readonly at: number; readonly seconds?: number }
 type OnlyVerb<V extends ActVerb, T> = ActCommon & { readonly [K in V]: T } & { readonly [K in Exclude<ActVerb, V>]?: undefined };
 /** What someone or something does, one verb each: the cast looks (at a name, a point, 'camera' or 'ahead'), has a mood and

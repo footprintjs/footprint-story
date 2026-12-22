@@ -27,7 +27,7 @@ const INTENT = ['seconds', 'fps', 'frame', 'words', 'models', 'cast', 'props', '
 const CAST = ['name', 'model', 'at', 'height', 'turn', 'speaks', 'tilt', 'head', 'idle', 'set', 'colours'], HEAD = ['at', 'r'];
 const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 'set', 'colours', 'text'], LOOK = ['light', 'colours', 'lights', 'sky', 'bright'];
 const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
-const SHOT = ['at', 'on', 'from', 'size', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
+const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
 const PLAIN = ['robot', 'box', 'ball'];
 const KEPT = new Set(['camera', 'ahead', 'all']), HEX = /^#[0-9a-f]{6}$/i, FACE = '.face';
 
@@ -165,7 +165,7 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
 function shotFrom3d(f, raw, at, { seconds, scene }) {
   const own = f.object(raw, at, SHOT);
   if (!own) return null;
-  const words = Object.fromEntries(['on', 'from', 'size', 'lens', 'focus', 'blur'].filter((k) => own[k] !== undefined).map((k) => [k, own[k]]));
+  const words = Object.fromEntries(['on', 'from', 'size', 'place', 'lens', 'focus', 'blur'].filter((k) => own[k] !== undefined).map((k) => [k, own[k]]));
   const read = scene && shotFrom({ from: 'front', ...words }, scene, f, at), when = timeOf(f, own.at, seconds, `${at}.at`);
   const shot = { at: when, do: own.do === undefined ? null : oneOf(f, own.do, SHOT_DOS, `${at}.do`), ...(read ?? {}), chosen: own.from === undefined, asked: own.do !== undefined };
   if (own.seconds !== undefined) shot.seconds = f.number(own.seconds, `${at}.seconds`, { least: 0, most: SCENE3D_LIMITS.seconds, above: true });

@@ -16,7 +16,7 @@ import { sceneAt } from './things.js';
  *  a share of the distance. `views` are tried in this order when a shot names none. Starting choices, ours. */
 export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: 0.02, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
 
-const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
+const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.place === undefined ? {} : { place: s.place }), ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
 export const eyeHeight = (c) => c.target[1] + c.distance * Math.sin(c.elevation);
 
 const bodyOf = (name) => name.replace(/\.face$/, '');

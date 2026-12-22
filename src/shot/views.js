@@ -14,6 +14,8 @@ export const ROUNDS = table({ front: 0, 'front-right': 45, right: 90, 'back-righ
 export const HEIGHTS = table({ high: 30, level: 0, low: -30 });
 /** How much of the frame's height the subject fills, by size word. */
 export const SIZES = table({ wide: 0.2, medium: 0.4, close: 0.7, insert: 0.95 });
+/** Where in the frame the subject sits, by thirds: shares from the left and from the top. */
+export const PLACES = table({ middle: [1 / 2, 1 / 2], left: [1 / 3, 1 / 2], right: [2 / 3, 1 / 2], high: [1 / 2, 1 / 3], low: [1 / 2, 2 / 3], 'left high': [1 / 3, 1 / 3], 'right high': [2 / 3, 1 / 3], 'left low': [1 / 3, 2 / 3], 'right low': [2 / 3, 2 / 3] });
 /** A lens as a share of the frame's height: `normal` sees about 44 degrees top to bottom. */
 export const LENSES = table({ wide: 0.8, normal: 1.25, long: 2.2 });
 
@@ -61,6 +63,13 @@ export function sizeFrom(v, f, at) {
 }
 /** How much of the frame's height a read size asks for. */
 export const shareOf = (size) => (typeof size === 'number' ? size : SIZES[size]);
+
+/** A place read: one of the words, or its shares of the frame, [from the left, from the top]. */
+export const placeFrom = (v, f, at) => (typeof v === 'string' && Object.hasOwn(PLACES, v) ? v
+  : Array.isArray(v) ? f.numbers(v, at, 2, { least: 0, most: 1 }, 'two shares of the frame, [from the left, from the top]')
+    : f.say(at, `must be a place in the frame: ${Object.keys(PLACES).join(', ')}, or two shares of it such as [0.4, 0.45]`));
+/** The lens shift that puts the subject there. WHY a shift and not a turn: the view stays the one that was asked for. */
+export const shiftTo = (place) => { const [x, y] = typeof place === 'string' ? PLACES[place] : place; return [x - 0.5, 0.5 - y]; };
 
 /** The size word nearest a share of the frame's height. */
 export const sizeWord = (share) => Object.keys(SIZES).reduce((a, b) => (Math.abs(SIZES[b] - share) < Math.abs(SIZES[a] - share) ? b : a));

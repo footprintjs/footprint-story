@@ -12,6 +12,7 @@ export type ViewRound = 'front' | 'front-right' | 'right' | 'back-right' | 'back
 export type ViewHeight = 'high' | 'level' | 'low';
 export type ShotSize = 'wide' | 'medium' | 'close' | 'insert';
 export type ShotLens = 'wide' | 'normal' | 'long';
+export type ShotPlace = 'middle' | 'left' | 'right' | 'high' | 'low' | 'left high' | 'right high' | 'left low' | 'right low';
 /** Where the camera stands, as a named view: one of the eight round the subject, a height, or both ('front-left high'). */
 export type ViewName = ViewRound | ViewHeight | `${ViewRound} ${ViewHeight}`;
 /** Where the camera stands, in degrees, when no name says it: round the subject (0 is the front, 90 its right) and up. */
@@ -24,6 +25,8 @@ export const HEIGHTS: Readonly<Record<ViewHeight, number>>;
 /** How much of the frame's height the subject fills, by size word. Starting choices, not measurements. */
 export const SIZES: Readonly<Record<ShotSize, number>>;
 /** A lens as a share of the frame's height. */
+/** Where in the frame the subject sits, by thirds: shares from the left and from the top. */
+export const PLACES: Readonly<Record<ShotPlace, readonly [number, number]>>;
 export const LENSES: Readonly<Record<ShotLens, number>>;
 /** The most things a scene or a shot may hold. */
 export const MOST_THINGS: number;
@@ -55,6 +58,8 @@ export interface Shot {
   readonly blur?: number;
   /** A word, or the share of the frame's height the subject fills. */
   readonly size?: ShotSize | number;
+  /** Where in the frame the subject sits, 'middle' unless given: a word, or its shares from the left and from the top. */
+  readonly place?: ShotPlace | readonly [number, number];
   readonly lens?: ShotLens;
   readonly at?: unknown;
   readonly until?: unknown;
@@ -62,7 +67,7 @@ export interface Shot {
   readonly ease?: unknown;
   readonly feel?: unknown;
 }
-export interface ReadShot { readonly on: readonly string[]; readonly from: string | Required<ViewDegrees>; readonly size: ShotSize | number; readonly lens: ShotLens; readonly focus?: string; readonly blur?: number }
+export interface ReadShot { readonly on: readonly string[]; readonly from: string | Required<ViewDegrees>; readonly size: ShotSize | number; readonly lens: ShotLens; readonly place?: ShotPlace | readonly [number, number]; readonly focus?: string; readonly blur?: number }
 /** Every problem in a shot on a scene; [] when it can be read. Never throws on what it is given. */
 export function shotProblems(shot: unknown, scene: unknown): readonly ShotProblem[];
 /** A shot read and frozen. Reading its own answer gives the same answer. Throws, its `problems` listing all of them. */

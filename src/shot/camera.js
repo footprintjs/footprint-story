@@ -7,7 +7,7 @@ import { FAR, deepFreeze, orRefuse, pointOf, readAll } from './fields.js';
 import { add, dot, mul, sub } from './lens.js';
 import { sceneFrom } from './scene.js';
 import { shotFrom } from './readShot.js';
-import { LENSES, shareOf, viewFrom } from './views.js';
+import { LENSES, shareOf, shiftTo, viewFrom } from './views.js';
 
 const FIELDS = ['target', 'azimuth', 'elevation', 'distance', 'focal', 'aperture', 'focus', 'shift'], TURNS = 1e6, MOST_FOCAL = 1e3, MOST_SHIFT = 100, MOST_FRAME = 65536;
 
@@ -65,7 +65,7 @@ export function shotCamera(rawShot, scene, f, at = '') {
   if (radius > FAR) return f.say(here('on'), `spans ${radius}, and ${FAR} is the most a shot can frame: name fewer things`);
   const view = viewFrom(shot.from, f, here('from')), focal = LENSES[shot.lens], distance = flat ? 2 * radius * focal / shareOf(shot.size) : distanceFor(radius, shareOf(shot.size), focal);
   if (distance > FAR) return f.say(here('on'), `would need the camera ${distance} away: make the subject smaller or the size wider`);
-  const camera = { target: centre, azimuth: view.azimuth, elevation: view.elevation, distance, focal, aperture: shot.focus === 'all' ? 0 : apertureFor(distance) * (shot.blur ?? 1) };
+  const camera = { target: centre, azimuth: view.azimuth, elevation: view.elevation, distance, focal, aperture: shot.focus === 'all' ? 0 : apertureFor(distance) * (shot.blur ?? 1), ...(shot.place === undefined ? {} : { shift: shiftTo(shot.place) }) };
   if (!shot.focus || shot.focus === 'all' || shot.on.includes(shot.focus) && shot.on.length === 1) return camera;
   const ce = Math.cos(view.elevation), back = [ce * Math.sin(view.azimuth), Math.sin(view.elevation), ce * Math.cos(view.azimuth)], eye = add(centre, mul(back, distance));
   const focus = dot(sub(scene.things.find((t) => t.name === shot.focus).at, eye), mul(back, -1));
@@ -77,5 +77,5 @@ function planned(rawShot, rawScene, f) {
   return scene ? shotCamera(rawShot, scene, f) : null;
 }
 
-/** The camera a shot asks for: frozen {target, azimuth, elevation, distance, focal, aperture, focus?}. Throws, listing every problem. */
+/** The camera a shot asks for: frozen {target, azimuth, elevation, distance, focal, aperture, focus?, shift?}. Throws, listing every problem. */
 export const frameOf = (shot, scene) => deepFreeze(orRefuse(readAll((f) => planned(shot, scene, f)), 'shot'));

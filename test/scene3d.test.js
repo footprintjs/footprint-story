@@ -80,6 +80,15 @@ test('the seconds an author gives a flight are kept, and one too fast is said, n
   assert.deepEqual(plan.fixes, []);
 });
 
+test('views flown through without a rest, at the seconds an author gives, stay one long move, and it is said', () => {
+  const shots = [{ at: 0, on: 'robo', from: 'front' }, { at: 1, on: 'robo', from: 'front-right', do: 'fly', seconds: 2 }, { at: 3, on: 'robo', from: { azimuth: 80 }, do: 'fly', seconds: 2 }, { at: 5.2, on: 'robo', from: 'front', do: 'fly', seconds: 9 }, { at: 9.5, on: 'robo', from: 'left' }];
+  const plan = planScene3d(scene({ seconds: 14, shots }));
+  assert.deepEqual(plan.camera.slice(0, 3).map((s) => [s.do, s.at, s.landed]), [['cut', 0, 0], ['fly', 1, 3], ['fly', 3, 5]]);
+  assert.deepEqual(plan.findings.filter((x) => x.critic === 'passes-through').map((x) => [x.level, x.shot, x.at]), [['note', 1, 3], ['note', 2, 5]]);
+  assert.ok(plan.camera[3].landed <= 9, 'seconds that do not fit are still put right');
+  for (const at of [3, 5]) near(poseAt(plan, at - 1e-4).eye, poseAt(plan, at + 1e-4).eye, 0.02);
+});
+
 test('the floor is solid: a view from below stands as low as it can', () => {
   const plan = planScene3d(scene({ shots: [{ at: 0, on: 'robo', from: 'front low', size: 'wide' }] }));
   assert.match(plan.fixes[0], /as low as the floor lets it/);
