@@ -48,15 +48,16 @@ function reachOf(solid) {
  *  multiply, and a few lines, empty groups too, could ask for more than any machine holds. */
 export const countOf = (parts) => parts.reduce((n, p) => n + (p.repeat?.count ?? 1) * (p.parts ? 1 + countOf(p.parts) : p.points ? p.points.length - 1 : 1), 0);
 
-const SAID = Object.freeze({ skins: 'skins', melted: 'shapes in one skin', points: 'points in its cloths', loose: 'loose parts' });
+const SAID = Object.freeze({ skins: 'skins', melted: 'shapes in its skins', outlines: 'points in the outlines its skins turn', points: 'points in its cloths', loose: 'loose parts' });
 /** How much of a model is soft, every repeat counted, as SOFT_LIMITS has it. */
-function softIn(parts, times = 1, out = { skins: 0, melted: 0, points: 0, loose: 0 }) {
+function softIn(parts, times = 1, out = { skins: 0, melted: 0, outlines: 0, points: 0, loose: 0 }, melted = false) {
   for (const p of parts) {
     const n = times * (p.repeat?.count ?? 1);
     if (p.loose) out.loose += n;
-    if (p.kind === 'skin') { out.skins += n; out.melted = Math.max(out.melted, countOf(p.parts)); }
+    if (p.kind === 'skin') { out.skins += n; out.melted += n * countOf(p.parts); }
+    if (melted && p.kind === 'turned') out.outlines += n * p.outline.length;
     if (p.kind === 'cloth') out.points += n * cutOf(p).reduce((a, b) => a * b);
-    if (p.parts) softIn(p.parts, n, out);
+    if (p.parts) softIn(p.parts, n, out, melted || p.kind === 'skin');
   }
   return out;
 }

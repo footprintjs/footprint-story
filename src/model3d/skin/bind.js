@@ -14,20 +14,25 @@ function besideOf(faces, count) {
   return beside;
 }
 
+/** How far past the nearest shape another still has a share, in widths: beyond it the share would be under LEAST. */
+const LEAST = 0.004;
+export const REACHES = Math.sqrt(-Math.log(LEAST) / 2);
+
 /**
- * Shares by group: `groupOf[s]` is the group of shape `s`, `wide` how far a share reaches past the nearest one. Gives the
- * `most` largest of each point, {of: [group …], share: [0 … 1 …]}, `most` a point, adding up to 1.
+ * Shares by group: `nears[p]` are the shapes that matter at point p, `groupOf(shape)` a shape's group of `groups`, `wide` how
+ * far a share reaches past the nearest one. Gives the `most` largest of each point, {of: [group …], share: [0 … 1 …]}, `most` a
+ * point, adding up to 1.
  */
-export function sharesOf(points, faces, shapes, groupOf, { wide, most, evened = EVENED }) {
-  const count = points.length / 3, groups = Math.max(...groupOf) + 1;
+export function sharesOf(points, faces, nears, groupOf, { groups, wide, most, evened = EVENED }) {
+  const count = points.length / 3;
   let shares = new Float32Array(count * groups);
   const near = new Float64Array(groups);
   for (let p = 0; p < count; p++) {
     near.fill(Infinity);
-    for (let s = 0; s < shapes.length; s++) near[groupOf[s]] = Math.min(near[groupOf[s]], shapes[s].far(points[p * 3], points[p * 3 + 1], points[p * 3 + 2]));
+    for (const s of nears[p]) { const g = groupOf(s); near[g] = Math.min(near[g], s.far(points[p * 3], points[p * 3 + 1], points[p * 3 + 2])); }
     let least = Infinity, sum = 0;
     for (let g = 0; g < groups; g++) least = Math.min(least, near[g]);
-    for (let g = 0; g < groups; g++) { const w = Math.exp(-(((near[g] - least) / wide) ** 2) * 2); shares[p * groups + g] = w > 0.004 ? w : 0; sum += w > 0.004 ? w : 0; }
+    for (let g = 0; g < groups; g++) { const w = Math.exp(-(((near[g] - least) / wide) ** 2) * 2); shares[p * groups + g] = w > LEAST ? w : 0; sum += w > LEAST ? w : 0; }
     for (let g = 0; g < groups; g++) shares[p * groups + g] /= sum;
   }
   const beside = besideOf(faces, count);
@@ -36,9 +41,11 @@ export function sharesOf(points, faces, shapes, groupOf, { wide, most, evened = 
     for (let p = 0; p < count; p++) for (let g = 0; g < groups; g++) { let n = shares[p * groups + g]; for (const q of beside[p]) n += shares[q * groups + g]; next[p * groups + g] = n / (beside[p].length + 1); }
     shares = next;
   }
-  const of = [], share = [], order = Array.from({ length: groups }, (_, g) => g);
+  const of = [], share = [];
   for (let p = 0; p < count; p++) {
-    const top = [...order].sort((a, b) => shares[p * groups + b] - shares[p * groups + a]).slice(0, most), sum = top.reduce((n, g) => n + shares[p * groups + g], 0);
+    const top = [];
+    for (let k = 0; k < Math.min(most, groups); k++) { let best = -1; for (let g = 0; g < groups; g++) if ((best < 0 || shares[p * groups + g] > shares[p * groups + best]) && !top.includes(g)) best = g; top.push(best); }
+    const sum = top.reduce((n, g) => n + shares[p * groups + g], 0);
     for (let k = 0; k < most; k++) { of.push(top[k] ?? 0); share.push(k < top.length ? Math.round(shares[p * groups + top[k]] / sum * 1e4) / 1e4 : 0); }
   }
   return { of, share };

@@ -36,13 +36,13 @@ const growthOf = (m) => Math.cbrt(Math.abs(m[0] * (m[4] * m[8] - m[5] * m[7]) - 
  *  wider than the hole is round: one as wide as it will be would be there all at once, before there is a hole to see. */
 function holeIn(m, { at, wide }, r) { const k = growthOf(m); return r * k > 0 ? { at: pointIn(m, at), r: r * k, wide: Math.min(wide, r) * k } : null; }
 
-/** Every node in the scene: [{m, show, hole}] in the nodes' order. `rig` gives the place, in the scene, of the nodes a body moves by itself; `swung` turns a loose one, given where it would be. */
+/** Every node in the scene: [{m, show, hole}] in the nodes' order. `rig` gives the place, in the scene, of the nodes a body moves by itself, and `own` for one that is moved from there by its dials; `swung` turns a loose one, given where it would be. */
 export function nodesAt(nodes, root, state, rig = null, swung = null) {
   const out = [];
   for (let i = 0; i < nodes.length; i++) {
     const own = nodeAt(nodes[i], state), above = nodes[i].parent < 0 ? { m: root, show: state.shown ?? 1, hole: null } : out[nodes[i].parent], from = rig?.(nodes[i], i, out);
-    const would = from ? from.m : inside(above.m, own.m), m = swung && nodes[i].loose ? swung(i, would) : would;
-    out.push({ m, show: above.show * (from ? from.show ?? 1 : own.show), hole: nodes[i].hole ? holeIn(m, nodes[i].hole, own.r) : above.hole });
+    const would = from && !from.own ? from.m : inside(from?.m ?? above.m, own.m), m = swung && nodes[i].loose ? swung(i, would) : would;
+    out.push({ m, show: above.show * (from && !from.own ? 1 : own.show), hole: nodes[i].hole ? holeIn(m, nodes[i].hole, own.r) : above.hole });
   }
   return out;
 }

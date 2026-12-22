@@ -71,6 +71,7 @@ a part flattened to nothing has none. Nothing is cut: a thick part shows it is h
 **A skin.** Balls, bars, pipes, boxes and turned outlines, and groups of them, run into one another like drops of water and
 bend as one: an animal, a person, a plush toy. Write the shapes as if they were on their own; what a dial, a body or a `loose`
 part moves carries the skin near it, a little of each where they meet, so an elbow has no gap. Its paints run into one another too.
+It is made with every part as big as its dials ever make it, so a horn can grow out of it from nothing.
 
 ```js
 import { softLimbs } from 'footprint-story/model3d';
@@ -94,11 +95,13 @@ const cub = {
 ```
 
 - `melt` is how far shapes run into one another, in the model's units (a sixteenth of its longest side when left out); a shape's
-  own `melt` is for it alone, small for a finger. `fine` is how many cells its longest side has (110, 24 … 240): what is smaller than two of them is lost.
+  own `melt` is for it alone, small for a finger, and is written on the shape and not on a group. `fine` is how many cells its longest side has
+  (110, 24 … 240): what is thinner than one of them comes out in pieces. A skin has 60,000 points at the most, and is cut coarser than that when it would have more.
 - A body's arms are held out and its legs apart while its skin is made, so an arm does not grow to its side. Two other parts that
   are close as they are written do melt together: write them apart, and let a dial close them.
 - Its paints are colours, with no pattern, picture, glass or see-through; `show` and `hole` are of the whole skin. Eyes, a nose, a
-  collar are parts beside it with the same `name`, so they go where that part of it goes.
+  collar are parts beside it. The head on a neck and the limbs of a body go where the body puts them, by their names: another part named `head`
+  beside the skin goes with the one in it. Anything else that moves is written with the same `at`, `moves` and `loose` in both.
 - **Fur** is of a paint, and grows where a skin has it: `fur: {long, full?, thick?, lie?, wild?, curl?}`. `long` and `thick` (a hair's) are in the
   model's units, the others 0 … 1. `lie` 0 stands up and 1 lies flat, the way the skin is combed (`comb`, down and a little back).
   It is shorter near what stands beside the skin, so it does not cover an eye. Here is how long it is and which way it lies at each point;
@@ -108,20 +111,23 @@ const cub = {
 **A cloth** is a flat sheet of points before a scene begins, facing +z where it is written, and hangs from then on. `held` says what
 of it stays with its part: its `top`, its `corners`, its `left` or `right` side, or `none`. `limp` 0 is stiff and 1 falls in folds;
 `airy` is how much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the
-floor; it knows nothing of other things, of a letter or a sheet, or of itself. Written inside what it should stay out of, it is
-pushed out as the scene begins: write it just off the skin.
+floor; it knows nothing of other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out
+of the largest. Written inside what it should stay out of, it is pushed out by the nearest side as the scene begins: write it on the side it is worn.
+It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang.
 
-**Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. Put one in another for
-a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).
+**Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. It swings about its `at`,
+so draw it from there: a ball or a box, which is all round its `at`, goes in a group. Put one in another for a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).
 
 **A body.** `body: {arms, legs, folds?, neck?}` says where limbs start and how long they are; the pieces are parts named for what
 they are (`arm left upper`, `foot right`). The feet stay where they stand and the knees take up the rest; off the ground they
 tuck. A scene walks the body on its legs (src/scene3d/README.md): give each foot a sole that is flat, for it rolls on the edge
 of the one that is drawn. `robotLimbs` makes the pieces of a plain robot, `softLimbs` an animal's for a skin, and `faceScreen` a screen with two eyes: take them, change them, or
-write others. With a `neck`, the part named `head` is drawn from there and turns there as the scene's looks and nods say.
+write others. With a `neck`, the part named `head` turns there as the scene's looks and nods say, and its own dials move it
+too. One with no `at` is drawn from the neck's own zero; one that says its `at` is there, as any part is.
 
 **Counted before it is built.** Repeats inside repeats multiply, so a model says how many shapes it makes before one is
-made, and more than `MODEL_LIMITS.parts` is refused. What is slow to make or to move has limits of its own, `SOFT_LIMITS`.
+made, and more than `MODEL_LIMITS.parts` is refused. What is slow to make or to move has limits of its own, `SOFT_LIMITS`: 12 skins, 200 shapes
+and 2,000 points of turned outlines in them all, 4,000 points of cloth, 200 loose parts.
 
 | file | its one job |
 |---|---|

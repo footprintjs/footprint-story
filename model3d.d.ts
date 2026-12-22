@@ -19,7 +19,9 @@ export interface PartMove { readonly by: string; readonly from?: number; readonl
 /** A ball of nothing in a part and all it holds, so what lies behind is seen through it: its middle in the part's own space, how far it goes (`r`, 0 for none yet), and its rim, a paint that is a colour and how wide, though never wider than `r`. */
 export type Hole3d = { readonly at?: Vector; readonly r: number } & ({ readonly edge: string; readonly wide: number } | { readonly edge?: undefined; readonly wide?: undefined });
 /** Where a part stands, how it is turned (degrees, about x, y and z), how big, how much of it shows; copies of it; how dials move it. */
-interface PartCommon { readonly at?: Vector; readonly turn?: Vector; readonly grow?: number | Vector; readonly show?: number; readonly name?: string; readonly repeat?: { readonly count: number; readonly step?: Vector; readonly turn?: Vector }; readonly moves?: readonly PartMove[]; readonly hole?: Hole3d; readonly loose?: true | Loose3d }
+interface PartCommon { readonly at?: Vector; readonly turn?: Vector; readonly grow?: number | Vector; readonly show?: number; readonly name?: string; readonly repeat?: { readonly count: number; readonly step?: Vector; readonly turn?: Vector }; readonly moves?: readonly PartMove[]; readonly hole?: Hole3d; readonly loose?: boolean | Loose3d }
+/** A shape that is all round its own `at` has nothing to swing by: put it in a group that is loose. */
+interface Centred { readonly loose?: false }
 /** A part that hangs loose follows its joint late and swings past: `swings` times a second (1.8), how soon it is `calm` (0 … 1, 0.3), and how far its weight pulls it down when it is held level (`sags`, a share of its length, 0.05). */
 export interface Loose3d { readonly swings?: number; readonly calm?: number; readonly sags?: number }
 export type ShapeKind = 'box' | 'ball' | 'bar' | 'pipe' | 'ring' | 'turned' | 'text' | 'sheet' | 'skin' | 'cloth' | 'parts';
@@ -27,22 +29,24 @@ type OnlyShape<K extends ShapeKind, T> = PartCommon & { readonly [P in K]: T } &
 type Painted<K extends ShapeKind, T> = OnlyShape<K, T> & { readonly paint: string };
 /** One shape, or a group of them. */
 export type Part3d =
-  | (Painted<'box', Vector> & { readonly round?: number })
-  | Painted<'ball', number | Vector>
+  | (Painted<'box', Vector> & Centred & { readonly round?: number })
+  | (Painted<'ball', number | Vector> & Centred)
   | (Painted<'bar', readonly [Vector, Vector]> & { readonly thick: number })
   | (Painted<'pipe', readonly Vector[]> & { readonly thick: number | readonly [number, number] })
-  | (Painted<'ring', number> & { readonly thick: number })
+  | (Painted<'ring', number> & Centred & { readonly thick: number })
   | (Painted<'turned', readonly (readonly [number, number])[]> & { readonly sides?: number })
-  | (Painted<'text', string> & { readonly size: number; readonly align?: 'left' | 'middle' | 'right'; readonly font?: 'plain' | 'mono' })
-  | (Painted<'sheet', readonly [number, number]> & { readonly round?: number })
+  | (Painted<'text', string> & Centred & { readonly size: number; readonly align?: 'left' | 'middle' | 'right'; readonly font?: 'plain' | 'mono' })
+  | (Painted<'sheet', readonly [number, number]> & Centred & { readonly round?: number })
   | (OnlyShape<'skin', readonly SkinPart3d[]> & { /** How far its shapes melt into one another, in the model's units: a share of its longest side when left out. */ readonly melt?: number; /** How finely it is cut: cells along its longest side, 24 … 240 (110). */ readonly fine?: number; /** The way its fur is combed. */ readonly comb?: Vector })
-  | (Painted<'cloth', readonly [number, number]> & { /** What of it stays where the part is ('top'). */ readonly held?: HeldBy; /** 0 stiff … 1 limp (0.5). */ readonly limp?: number; /** How much the air takes it, 0 … 1 (0.4). */ readonly airy?: number; readonly thick?: number; /** Cells along its longest side, 4 … 40 (20). */ readonly fine?: number })
+  | (Painted<'cloth', readonly [number, number]> & Centred & { /** What of it stays where the part is ('top'). */ readonly held?: HeldBy; /** 0 stiff … 1 limp (0.5). */ readonly limp?: number; /** How much the air takes it, 0 … 1 (0.4). */ readonly airy?: number; readonly thick?: number; /** Cells along its longest side, 4 … 40 (20). */ readonly fine?: number })
   | OnlyShape<'parts', readonly Part3d[]>;
 export type HeldBy = 'top' | 'corners' | 'left' | 'right' | 'none';
+/** What is of the whole skin, and so of none of its parts. */
+interface InSkin { readonly show?: undefined; readonly hole?: undefined; readonly moves?: readonly (PartMove & { readonly show?: undefined; readonly hole?: undefined })[] }
 /** What a skin is melted from: balls, bars, pipes, boxes and turned outlines, and groups of them. `melt` is how far this one runs into the rest. */
 export type SkinPart3d =
-  | ((Extract<Part3d, { readonly ball: unknown }> | Extract<Part3d, { readonly bar: unknown }> | Extract<Part3d, { readonly pipe: unknown }> | Extract<Part3d, { readonly box: unknown }> | Extract<Part3d, { readonly turned: unknown }>) & { readonly melt?: number; readonly show?: undefined; readonly hole?: undefined })
-  | (OnlyShape<'parts', readonly SkinPart3d[]> & { readonly melt?: undefined; readonly show?: undefined; readonly hole?: undefined });
+  | ((Extract<Part3d, { readonly ball: unknown }> | Extract<Part3d, { readonly bar: unknown }> | Extract<Part3d, { readonly pipe: unknown }> | Extract<Part3d, { readonly box: unknown }> | Extract<Part3d, { readonly turned: unknown }>) & InSkin & { readonly melt?: number })
+  | (OnlyShape<'parts', readonly SkinPart3d[]> & InSkin & { readonly melt?: undefined });
 
 /** Where a body's limbs start (its left side; the right is the same the other way) and how long their pieces are. */
 export interface Body3d {
@@ -50,7 +54,7 @@ export interface Body3d {
   readonly legs?: { readonly at: Vector; readonly long: readonly [number, number]; /** Where the left ankle stands. */ readonly foot: Vector; readonly toes?: number };
   /** The dial that folds the limbs away at 0 and has them out at 1. */
   readonly folds?: string;
-  /** Where the head turns: the part named 'head' is drawn from here, and looks about by itself. */
+  /** Where the head turns: the part named 'head' looks about by itself. It is drawn from here when it has no `at` of its own, and is where its `at` says when it has one. */
   readonly neck?: Vector;
 }
 /** A model as written. */
@@ -101,8 +105,8 @@ export function modelProblems(spec: unknown): readonly ShotProblem[];
 export function readModel(spec: Model3d): ReadModel3d;
 
 export const MODEL_LIMITS: { readonly parts: number; readonly listed: number; readonly deep: number; readonly paints: number; readonly dials: number; readonly points: number; readonly text: number; readonly copies: number; readonly pictures: number };
-/** The most of what is slow to make or to move, every repeat counted: skins, shapes melted into one, points in all cloths, loose parts. */
-export const SOFT_LIMITS: { readonly skins: number; readonly melted: number; readonly points: number; readonly loose: number };
+/** The most of what is slow to make or to move, every repeat counted: skins, shapes in them all, points in the outlines they turn, points in all cloths, loose parts. */
+export const SOFT_LIMITS: { readonly skins: number; readonly melted: number; readonly outlines: number; readonly points: number; readonly loose: number };
 export const SHAPES: readonly ShapeKind[];
 export const PATTERNS: readonly PatternKind[];
 export const FONTS: readonly ('plain' | 'mono')[];

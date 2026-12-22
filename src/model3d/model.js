@@ -56,6 +56,12 @@ function soleOf(nodes, solids, ankle) {
   return { down: Math.max(0, -lo[1]), toe: Math.max(0, hi[2]), heel: Math.max(0, -lo[2]) };
 }
 
+/** A head drawn from the neck's own zero says no `at` of its own: it, and where its dials take it, are then counted from there. One that says where it is, is there. */
+function putOnNeck(heads, neck) {
+  const up = (at) => at.map((v, i) => v + neck[i]);
+  for (const n of heads) if (n.at.every((v) => v === 0)) { n.at = up(n.at); n.moves = n.moves.map((m) => (m.at ? { ...m, at: up(m.at) } : m)); }
+}
+
 /** A model read into `f`; null when it has a problem. */
 export function modelFrom(raw, f, at = '') {
   const own = f.object(raw, at, SPEC), here = (key) => (at ? `${at}.${key}` : key);
@@ -68,7 +74,7 @@ export function modelFrom(raw, f, at = '') {
   const { nodes, solids } = buildParts(parts, f);
   if (f.problems.length > before) return null;
   if (!solids.length) return f.say(here('parts'), 'has no shape in it');
-  if (body?.neck) { const heads = nodes.filter((n) => n.name === 'head'); if (!heads.length) return f.say(`${here('body')}.neck`, "turns a part named 'head', and the model has none"); for (const n of heads) n.at = body.neck; }
+  if (body?.neck) { const heads = nodes.filter((n) => n.name === 'head'); if (!heads.length) return f.say(`${here('body')}.neck`, "turns a part named 'head', and the model has none"); putOnNeck(heads, body.neck); }
   if (body?.legs) body.legs.sole = soleOf(nodes, solids, body.legs.foot[1]);
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));

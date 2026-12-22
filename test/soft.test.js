@@ -5,20 +5,20 @@ import fc from 'fast-check';
 import { clothOf, stepped } from '../src/soft/cloth.js';
 import { swung, turnedTo } from '../src/soft/swing.js';
 import { replayed } from '../src/soft/replay.js';
-import { distanceTo, outAt } from '../src/model3d/skin/field.js';
+import { distanceTo, outAt, ownBlock } from '../src/model3d/skin/field.js';
 import { NOWHERE, placed, wayIn } from '../src/model3d/matrix.js';
 
 const RUNS = { seed: Number(process.env.FC_SEED ?? 20261222), numRuns: Number(process.env.FC_RUNS ?? 40) }, DT = 1 / 60;
 const near = (a, b, by, why) => assert.ok(Math.abs(a - b) <= by, `${why ?? ''} ${a} is not ${b}`);
 const usual = { weight: 9.8, wind: [0, 0, 0], airy: 1, bends: 1, calm: 0.5, keepsOut: () => [], floor: -Infinity, thick: 0.01, rub: 0.3 };
 /** A cloth hung for a while: its points, and how it got there. */
-function hung(cut, steps, more = {}, each = () => {}) {
-  const cloth = clothOf(cut), state = { x: Float64Array.from(cloth.flat.flat()), v: new Float64Array(cloth.n * 3) }, pins = (dx = 0) => [...cloth.held].flatMap((p) => cloth.flat[p].map((v, r) => v + (r === 0 ? dx : 0)));
+function hung(cut, steps, more = {}, each = () => {}, tall = 1) {
+  const cloth = clothOf(cut), top = cut.size[1] / 2, state = { x: Float64Array.from(cloth.flat.flatMap(([x, y, z]) => [x, top + (y - top) * tall, z])), v: new Float64Array(cloth.n * 3) }, pins = (dx = 0) => [...cloth.held].flatMap((p) => cloth.flat[p].map((v, r) => v + (r === 0 ? dx : 0)));
   for (let k = 0; k < steps; k++) { stepped(cloth, state, DT, { ...usual, held: pins(), heldBefore: pins(), ...(typeof more === 'function' ? more(k, pins) : more) }); each(state, k); }
   return { cloth, ...state };
 }
 /** The most a thread is longer than it was cut. */
-const stretch = ({ cloth: { links }, x }) => Math.max(...Array.from(links.long, (long, l) => { const a = links.a[l] * 3, b = links.b[l] * 3; return links.kind[l] === 0 ? Math.hypot(x[a] - x[b], x[a + 1] - x[b + 1], x[a + 2] - x[b + 2]) / long - 1 : 0; }));
+const stretch = ({ cloth: { links, cuts }, x }) => Math.max(...Array.from(links.cut, (cut, l) => { const a = links.a[l] * 3, b = links.b[l] * 3, long = Math.hypot(...cuts[cut]); return cut < 2 ? Math.hypot(x[a] - x[b], x[a + 1] - x[b + 1], x[a + 2] - x[b + 2]) / long - 1 : 0; }));
 const TOP = Array.from({ length: 7 }, (_, i) => i), cut = { size: [0.6, 1], across: 7, down: 11, held: TOP };
 
 test('a cloth held along its top hangs straight, hardly longer than it was cut, and comes to rest', () => {
@@ -35,7 +35,7 @@ test('a wind lifts it, and a stronger one more', () => {
 });
 
 test('a cloth nobody holds falls on what is under it and stays out of it, then lies on the floor', () => {
-  const far = distanceTo({ size: [2, 2, 2], round: 1 }, placed([0, -0.6, 0], [0, 0, 0], 0.4)), shape = { far, thick: 0, went: NOWHERE, out: (x, y, z) => outAt(far, x, y, z, 1e-4) }, flat = { size: [1.4, 1.4], across: 15, down: 15, held: [] };
+  const far = distanceTo(ownBlock({ size: [2, 2, 2], round: 1 }), placed([0, -0.6, 0], [0, 0, 0], 0.4)).far, shape = { far, thick: 0, went: NOWHERE, out: (x, y, z) => outAt(far, x, y, z) }, flat = { size: [1.4, 1.4], across: 15, down: 15, held: [] };
   const cloth = clothOf(flat), x = Float64Array.from(cloth.flat.flatMap(([a, b]) => [a, 0, -b])), state = { x, v: new Float64Array(x.length) };
   let deepest = 0;
   for (let k = 0; k < 180; k++) { stepped(cloth, state, DT, { ...usual, held: [], heldBefore: [], keepsOut: () => [shape], floor: -1 }); for (let p = 0; p < cloth.n; p++) deepest = Math.min(deepest, far(...x.slice(p * 3, p * 3 + 3))); }
@@ -48,7 +48,7 @@ test('it goes with what it lies on, and slides off what is steep: how much it is
   const run = (rub, tilt, speed) => {
     const flat = { size: [0.3, 0.3], across: 5, down: 5, held: [] }, cloth = clothOf(flat), m = (t) => placed([speed * t, 0, 0], [0, 0, tilt]);
     const x = Float64Array.from(cloth.flat.flatMap(([a, b]) => wayIn(m(0), [a, 0.51, -b]))), state = { x, v: new Float64Array(x.length) };
-    for (let k = 0; k < 60; k++) { const keepsOut = (u, was) => { const far = distanceTo({ size: [40, 1, 40], round: 0 }, m((k + u) * DT)); return [{ far, thick: 0, went: placed([speed * (u - was) * DT, 0, 0]), out: (a, b, c) => outAt(far, a, b, c, 1e-4) }]; }; stepped(cloth, state, DT, { ...usual, airy: 0, held: [], heldBefore: [], keepsOut, rub }); }
+    for (let k = 0; k < 60; k++) { const keepsOut = (u, was) => { const far = distanceTo(ownBlock({ size: [40, 1, 40], round: 0 }), m((k + u) * DT)).far; return [{ far, thick: 0, went: placed([speed * (u - was) * DT, 0, 0]), out: (a, b, c) => outAt(far, a, b, c) }]; }; stepped(cloth, state, DT, { ...usual, airy: 0, held: [], heldBefore: [], keepsOut, rub }); }
     return x[12 * 3];
   };
   near(run(0.5, 0, 1), 1, 0.12, 'carried along'); assert.ok(run(0, 0, 1) < 0.1, 'nothing holds it: it stays where it was');
@@ -90,4 +90,26 @@ test('a moment is the same however it is come to, and a long run keeps few state
   }), RUNS);
   read(1000); steps = 0; read(120); assert.ok(steps <= 160 + 1, `${steps} steps to go back: it starts again from what it kept`);
   assert.deepEqual(read(-3)[0].n, 0);
+});
+
+test('a long fine cloth is no longer than it was cut, held by one row or by two corners, and as long as its thing stretches it', () => {
+  const long = { size: [0.6, 2], across: 13, down: 41 }, foot = ({ cloth, x }, p = cloth.n - 7) => Math.hypot(...[0, 1, 2].map((r) => x[p * 3 + r] - x[r + 18]));
+  const usual = hung({ ...long, held: Array.from({ length: 13 }, (_, i) => i) }, 120, { airy: 0 }); near(foot(usual), 2, 0.01, 'its foot');
+  const twice = hung({ ...long, held: Array.from({ length: 13 }, (_, i) => i) }, 120, { airy: 0, spread: [1, 0, 4] }, undefined, 1.8); near(foot(twice), 4, 0.05, 'twice as long');
+  const { cloth: { ties, held }, x } = hung({ ...long, held: [0, 12] }, 120, { wind: [1, 0, 3] });
+  for (let p = 0; p < 13 * 41; p++) { const q = ties.to[p]; assert.ok(held.includes(q)); assert.ok(Math.hypot(...[0, 1, 2].map((r) => x[p * 3 + r] - x[q * 3 + r])) <= Math.hypot(ties.way[p * 2], ties.way[p * 2 + 1]) * 1.02 + 1e-9, 'no farther from where it is held than it was cut'); }
+  assert.deepEqual([...clothOf({ ...long, held: [] }).ties.to].filter((q) => q !== -1), [], 'and one nobody holds is tied to nothing');
+});
+
+test('what lies in something as it begins is put out of it and gets no speed from that, and what is pushed goes along', () => {
+  const run = (speed, steps = 1) => {
+    const cloth = clothOf({ size: [0.3, 0.3], across: 5, down: 5, held: [] }), x = Float64Array.from(cloth.flat.flatMap(([a, b]) => [a, 0.4, -b])), state = { x, v: new Float64Array(x.length) }, m = (t) => placed([0, speed * t, 0]);
+    for (let k = 0; k < steps; k++) stepped(cloth, state, DT, { ...usual, airy: 0, weight: 0, held: [], heldBefore: [], keepsOut: (u, was) => { const { far } = distanceTo(ownBlock({ size: [4, 1, 4], round: 0 }), m((k + u) * DT)); return [{ far, thick: 0, went: placed([0, speed * (u - was) * DT, 0]), out: (a, b, c) => outAt(far, a, b, c) }]; } });
+    return [state.x[37], state.v[37]];
+  };
+  const [y, v] = run(0); near(y, 0.51, 1e-9, 'out'); near(v, 0, 1e-9, 'and still'); near(run(1, 6)[1], 1, 1e-6, 'as fast as what pushes it');
+});
+
+test('a part with no length has no way to be turned to', () => {
+  assert.equal(turnedTo(NOWHERE, [0, 0, 0], [0, 1, 0]), NOWHERE); assert.equal(turnedTo(NOWHERE, [0, 1, 0], [0, 0, 0]), NOWHERE);
 });

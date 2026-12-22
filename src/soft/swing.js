@@ -20,7 +20,9 @@ export function swung(state, dt, { to, from, long, swings, calm, sags }) {
 
 /** The place `m` turned about its own zero, the shortest way, so that what was towards `a` is towards `b` (both seen from there). */
 export function turnedTo(m, a, b) {
-  const la = Math.hypot(...a) || 1, lb = Math.hypot(...b) || 1, [ax, ay, az] = a.map((c) => c / la), [bx, by, bz] = b.map((c) => c / lb), c = ax * bx + ay * by + az * bz;
+  const la = Math.hypot(...a), lb = Math.hypot(...b);
+  if (!(la > 0 && lb > 0)) return m;   // no way to turn from, or none to turn to
+  const [ax, ay, az] = a.map((c) => c / la), [bx, by, bz] = b.map((c) => c / lb), c = ax * bx + ay * by + az * bz;
   if (c > 1 - 1e-12) return m;
   if (c < -0.9999) return m;   // straight back on itself: no way round is the shorter
   const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, k = 1 / (1 + c);

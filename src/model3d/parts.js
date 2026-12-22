@@ -143,8 +143,9 @@ export function partsFrom(f, raw, at, { paints, dials, holed = false, melted = f
     if (melted && !SKIN_SHAPES.includes(kind)) { f.say(here, `is ${kind === 'skin' ? 'a skin in a skin' : `a ${kind}`}, and a skin is melted from ${SKIN_SHAPES.slice(0, -1).join(', ')} and groups of them: put it beside the skin`); continue; }
     for (const key of ['show', 'hole']) if (melted && own[key] !== undefined) f.say(`${here}.${key}`, 'is of the whole skin: write it there');
     if (own.melt !== undefined && !melted && kind !== 'skin') f.say(`${here}.melt`, 'is how far a part of a skin melts into the rest, and this is not in one');
+    if (own.melt !== undefined && melted && group) f.say(`${here}.melt`, 'is of one shape, and this is a group: write it on the shapes in it');
     const part = { kind, at: optional(own.at, [0, 0, 0], (v) => pointOf(f, v, `${here}.at`)), turn: optional(own.turn, [0, 0, 0], (v) => f.numbers(v, `${here}.turn`, 3, {}, 'three turns [x, y, z] in degrees')), grow: optional(own.grow, [1, 1, 1], (v) => growOf(f, v, `${here}.grow`)),
-      show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), name: optional(own.name, null, (v) => wordOf(f, v, `${here}.name`)), moves: optional(own.moves, [], (v) => (Array.isArray(v) && v.length <= 32 ? v.map((m, j) => moveOf(f, m, `${here}.moves[${j}]`, dials, own.hole !== undefined, melted)).filter(Boolean) : f.say(`${here}.moves`, 'must be a list of at most 32 moves') ?? [])), hole: optional(own.hole, null, (v) => (holed ? f.say(`${here}.hole`, 'is in a group that has a hole already: one part has one hole') : holeOf(f, v, `${here}.hole`, paints))), loose: optional(own.loose, null, (v) => (v === false ? null : looseFrom(f, v, `${here}.loose`))), repeat: null };
+      show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), name: optional(own.name, null, (v) => wordOf(f, v, `${here}.name`)), moves: optional(own.moves, [], (v) => (Array.isArray(v) && v.length <= 32 ? v.map((m, j) => moveOf(f, m, `${here}.moves[${j}]`, dials, own.hole !== undefined, melted)).filter(Boolean) : f.say(`${here}.moves`, 'must be a list of at most 32 moves') ?? [])), hole: optional(own.hole, null, (v) => (holed ? f.say(`${here}.hole`, 'is in a group that has a hole already: one part has one hole') : holeOf(f, v, `${here}.hole`, paints))), loose: optional(own.loose, null, (v) => (v === false ? null : looseFrom(f, v, `${here}.loose`, kind))), repeat: null };
     if (own.repeat !== undefined) {
       const r = f.object(own.repeat, `${here}.repeat`, REPEAT);
       if (r) part.repeat = { count: f.number(r.count, `${here}.repeat.count`, { least: 1, most: MODEL_LIMITS.copies }), step: optional(r.step, [0, 0, 0], (v) => pointOf(f, v, `${here}.repeat.step`)), turn: optional(r.turn, [0, 0, 0], (v) => f.numbers(v, `${here}.repeat.turn`, 3, {}, 'three turns [x, y, z] in degrees')) };
@@ -152,7 +153,7 @@ export function partsFrom(f, raw, at, { paints, dials, holed = false, melted = f
     }
     if (group) part.parts = partsFrom(f, own[kind], `${here}.${kind}`, { paints, dials, holed: holed || own.hole !== undefined, melted: melted || kind === 'skin' }, deep + 1, count);
     if (kind === 'skin') Object.assign(part, skinFrom(f, own, here));
-    else if (melted && own.melt !== undefined) part.melt = f.number(own.melt, `${here}.melt`, { least: 0 });
+    else if (melted && !group && own.melt !== undefined) part.melt = f.number(own.melt, `${here}.melt`, { least: 0 });
     if (!group) {
       part.paint = typeof own.paint === 'string' && Object.hasOwn(paints, own.paint) ? own.paint : f.say(`${here}.paint`, own.paint === undefined ? 'is missing: name one of the model\'s paints' : `"${String(own.paint).slice(0, 48)}" is not one of the model's paints`);
       if (part.paint && kind !== 'sheet' && paints[part.paint].picture) f.say(`${here}.paint`, `"${part.paint}" is a picture, and a picture goes on a sheet: {sheet: [width, height], paint: '${part.paint}'}`);

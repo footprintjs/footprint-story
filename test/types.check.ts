@@ -579,5 +579,10 @@ const softBuilt = buildScene3d(planScene3d({ seconds: 1, models: { it: softModel
 export const soft: unknown[] = [softLimbs({ arms: { at: [6, 24, 0], long: [5, 5], thick: [4, 3] }, paints: { limb: 'coat' } }).parts.length, SOFT_LIMITS.skins, softBuilt.look.wind.gusts, first3d.kind === 'skin' ? bentBy(first3d, drawScene3d(softBuilt, 0).at.x ?? [])[0] : first3d.kind === 'cloth' ? first3d.across : first3d.m[0], readModel(softModel).body?.neck?.[1], readModel(softModel).paints.coat?.fur?.wild];
 // @ts-expect-error a skin is melted from solid shapes, not from letters
 export const lettersInSkin: Part3d = { skin: [{ text: 'x', size: 1, paint: 'coat' }] };
+// @ts-expect-error a ball is all round its joint: a loose one goes in a group
+export const looseBall: Part3d = { ball: 1, loose: true, paint: 'coat' };
+// @ts-expect-error how much shows is of the whole skin
+export const fadesInSkin: Part3d = { skin: [{ ball: 1, paint: 'coat', moves: [{ by: 'time', show: 0 }] }] };
+export const notLoose: Part3d = { ball: 1, loose: false, paint: 'coat' };
 // @ts-expect-error a cloth is held by its top, its corners, a side, or nothing
 export const heldBelow: Part3d = { cloth: [1, 1], held: 'bottom', paint: 'wool' };

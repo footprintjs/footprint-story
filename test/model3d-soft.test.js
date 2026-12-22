@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { SOFT_LIMITS, modelProblems, readModel, softLimbs } from '../model3d.js';
 import { bentBy, buildScene3d, drawScene3d, planScene3d, poseAt } from '../scene3d.js';
-import { distanceTo } from '../src/model3d/skin/field.js';
+import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
 import { inside, placed, pointIn } from '../src/model3d/matrix.js';
 
 const RUNS = { seed: Number(process.env.FC_SEED ?? 20261222), numRuns: Number(process.env.FC_RUNS ?? 40) };
@@ -31,7 +31,7 @@ const middleOf = (points, keep) => { const sum = [0, 0, 0]; let n = 0; for (let 
 const mostly = (built, name, least = 0.8) => { const { solids: [s], bones, thing } = of(built, 'skin'), { nodes } = built.things.find((x) => x.name === thing).model; return (p) => nodes[bones[s.carried.of[p * 4]]].name === name && s.carried.share[p * 4] > least; };
 
 test('what is soft says what is wrong with it, where it is written', () => {
-  const one = (part, more = {}) => said({ paints: { ...paints, glassy: { colour: '#ffffff', glass: true }, clear: { colour: '#ffffff', show: 0.5 }, dial: { colour: '#ffffff', lit: { a: 1 } }, wood: { colour: '#805030', pattern: { kind: 'wood' } }, page: { picture: 'page' } }, dials: { a: 0 }, parts: [part], ...more }), ball = { ball: 1, paint: 'coat' };
+  const one = (part, more = {}) => said({ paints: { ...paints, glassy: { colour: '#ffffff', glass: true }, clear: { colour: '#ffffff', show: 0.5 }, dial: { colour: '#ffffff', lit: { a: 1 } }, wood: { colour: '#805030', pattern: { kind: 'wood' } }, page: { picture: 'page' } }, dials: { a: 0 }, parts: [part], ...more }), ball = { ball: 1, paint: 'coat' }, bar = { bar: [[0, 0, 0], [0, 1, 0]], thick: 0.1, paint: 'dark' };
   const cases = [
     [one({ skin: ball }), /^parts\[0\]\.skin: must be a list of parts/],
     [one({ skin: [{ text: 'x', size: 1, paint: 'dark' }] }), /^parts\[0\]\.skin\[0\]: is a text, and a skin is melted from ball, bar, pipe, box, turned and groups/],
@@ -47,7 +47,9 @@ test('what is soft says what is wrong with it, where it is written', () => {
     [one({ box: [1, 1, 1], paint: 'coat' }), /^parts\[0\]\.paint: "coat" has fur, and fur grows on a skin/], [one({ cloth: [1, 1], paint: 'coat' }), /^parts\[0\]\.paint: "coat" has fur/],
     [one({ cloth: [1], paint: 'wool' }), /^parts\[0\]\.cloth: /], [one({ cloth: [1, 0], paint: 'wool' }), /^parts\[0\]\.cloth\[1\]: /], [one({ cloth: [1, 1], held: 'bottom', paint: 'wool' }), /^parts\[0\]\.held: must be one of top, corners, left, right, none/],
     [one({ cloth: [1, 1], limp: 2, paint: 'wool' }), /^parts\[0\]\.limp: /], [one({ cloth: [1, 1], airy: -1, paint: 'wool' }), /^parts\[0\]\.airy: /], [one({ cloth: [1, 1], thick: 0, paint: 'wool' }), /^parts\[0\]\.thick: /], [one({ cloth: [1, 1], fine: 41, paint: 'wool' }), /^parts\[0\]\.fine: must be a whole number from 4 to 40|^parts\[0\]\.fine: /],
-    [one({ box: [1, 1, 1], paint: 'dark', loose: 3 }), /^parts\[0\]\.loose: must be true, or \{swings, calm, sags\}/], [one({ box: [1, 1, 1], paint: 'dark', loose: { swings: 0 } }), /^parts\[0\]\.loose\.swings: /], [one({ box: [1, 1, 1], paint: 'dark', loose: { stiff: 1 } }), /^parts\[0\]\.loose\.stiff: is not a field here/],
+    [one({ ...bar, loose: 3 }), /^parts\[0\]\.loose: must be true, or \{swings, calm, sags\}/], [one({ ...bar, loose: { swings: 0 } }), /^parts\[0\]\.loose\.swings: /], [one({ ...bar, loose: { stiff: 1 } }), /^parts\[0\]\.loose\.stiff: is not a field here/],
+    ...[['ball', 1], ['box', [1, 1, 1]], ['ring', 1], ['sheet', [1, 1]], ['cloth', [1, 1]]].map(([kind, size]) => [one({ [kind]: size, paint: 'dark', loose: true }), new RegExp(`^parts\\[0\\]\\.loose: is on a ${kind}, and a ${kind} is all round its own .at., so it has nothing to swing by: put it in a group`)]),
+    [one({ skin: [{ parts: [ball], melt: 1 }] }), /^parts\[0\]\.skin\[0\]\.melt: is of one shape, and this is a group/],
     [one({ box: [1, 1, 1], paint: 'dark' }, { paints: { dark: { colour: '#000000', fur: {} } } }), /^paints\.dark\.fur\.long: /], [one({ box: [1, 1, 1], paint: 'dark' }, { paints: { dark: { colour: '#000000', fur: { long: 1, lie: 2 } } } }), /^paints\.dark\.fur\.lie: /], [one({ box: [1, 1, 1], paint: 'dark' }, { paints: { dark: { colour: '#000000', soft: 2 } } }), /^paints\.dark\.soft: /],
     [one({ box: [1, 1, 1], paint: 'dark' }, { body: { neck: [0, 1, 0] } }), /^body\.neck: turns a part named 'head', and the model has none/],
   ];
@@ -57,10 +59,11 @@ test('what is soft says what is wrong with it, where it is written', () => {
 
 test('what is slow to make or to move is counted before any of it is made, repeats and all', () => {
   const many = (part, count) => said({ paints, parts: [{ parts: [part], repeat: { count } }] }), ball = { ball: 1, paint: 'coat' };
-  assert.deepEqual(many({ skin: [ball] }, SOFT_LIMITS.skins), []); assert.match(many({ skin: [ball] }, SOFT_LIMITS.skins + 1)[0], /^parts: make 25 skins with their repeats, and 24 is the most/);
-  assert.match(said({ paints, parts: [{ skin: [{ ...ball, repeat: { count: SOFT_LIMITS.melted + 1 } }] }] })[0], /make 401 shapes in one skin/);
-  assert.match(many({ cloth: [1, 1], fine: 40, paint: 'wool' }, 4)[0], /make 6724 points in its cloths with their repeats, and 6000 is the most/);
-  assert.match(many({ ...ball, paint: 'dark', loose: true }, SOFT_LIMITS.loose + 1)[0], /make 201 loose parts/);
+  assert.deepEqual(many({ skin: [ball] }, SOFT_LIMITS.skins), []); assert.match(many({ skin: [ball] }, SOFT_LIMITS.skins + 1)[0], /^parts: make 13 skins with their repeats, and 12 is the most/);
+  assert.match(said({ paints, parts: [{ skin: [{ ...ball, repeat: { count: SOFT_LIMITS.melted + 1 } }] }] })[0], /make 201 shapes in its skins/); assert.match(many({ skin: [{ ...ball, repeat: { count: 51 } }] }, 4)[0], /make 204 shapes in its skins with their repeats, and 200 is the most/);
+  const vase = { turned: Array.from({ length: 201 }, (_, i) => [1, i / 200]), paint: 'coat' }; assert.match(many({ skin: [vase] }, 10)[0], /make 2010 points in the outlines its skins turn with their repeats, and 2000 is the most/); assert.deepEqual(many({ ...vase, paint: 'dark' }, 10), [], 'outside a skin it costs nothing');
+  assert.match(many({ cloth: [1, 1], fine: 40, paint: 'wool' }, 3)[0], /make 5043 points in its cloths with their repeats, and 4000 is the most/);
+  assert.match(many({ parts: [{ ...ball, paint: 'dark', at: [0, 1, 0] }], loose: true }, SOFT_LIMITS.loose + 1)[0], /make 201 loose parts/);
 });
 
 test('a skin is one object with its bones, its paints and its fur, and a cloth another; both are said again the same', () => {
@@ -112,7 +115,7 @@ test('a tail comes late and settles, and a scarf swings and stays out of the bod
   const { name, solids: [c] } = of(built, 'cloth'), model = built.things[0].model, k = built.things[0].scale;
   let swing = 0;
   for (let t = 0; t < 5; t += 0.1) {
-    const f = drawScene3d(built, t), points = f.at[name], root = inside(placed(poseAt(built.plan, t).cast.bo.at, [0, poseAt(built.plan, t).cast.bo.turn, 0], k), placed([0, 18, 0])), belly = distanceTo({ size: [2, 2, 2], round: 1 }, inside(root, placed([0, 0, 0], [0, 0, 0], [6.4, 9.2, 5.4])));
+    const f = drawScene3d(built, t), points = f.at[name], root = inside(placed(poseAt(built.plan, t).cast.bo.at, [0, poseAt(built.plan, t).cast.bo.turn, 0], k), placed([0, 18, 0])), belly = distanceTo(ownBlock({ size: [2, 2, 2], round: 1 }), inside(root, placed([0, 0, 0], [0, 0, 0], [6.4, 9.2, 5.4]))).far;
     for (let p = c.across; p < points.length / 3; p++) assert.ok(belly(...points.slice(p * 3, p * 3 + 3)) > 0, `inside the body at ${t}`);
     const foot = (points.length / 3 - 1) * 3; swing = Math.max(swing, Math.hypot(points[foot] - points[0], points[foot + 2] - points[2]));
   }
@@ -132,7 +135,7 @@ test('property: a frame is the same whenever it is asked for, whichever came bef
 });
 
 test('a cloth is held where it is said to be, and each way holds other points', () => {
-  const heldAt = (held) => { const built = filmed({ paints, parts: [{ cloth: [1, 1], held, fine: 4, at: [0, 2, 0], paint: 'wool' }] }, { cast: undefined, props: [{ name: 'flag', model: 'beast' }], shots: [{ at: 0, on: 'flag' }] }), { name } = of(built, 'cloth'), p = drawScene3d(built, 5).at[name]; return Array.from({ length: 25 }, (_, i) => i).filter((i) => Math.hypot(p[i * 3] - ((i % 5) / 4 - 0.5), p[i * 3 + 1] - (2.5 - Math.floor(i / 5) / 4), p[i * 3 + 2]) < 1e-4); };
+  const heldAt = (held) => { const built = filmed({ paints, parts: [{ cloth: [1, 1], held, fine: 4, at: [0, 2, 0], paint: 'wool' }] }, { cast: undefined, props: [{ name: 'flag', model: 'beast' }], shots: [{ at: 0, on: 'flag' }], look: { wind: [0, 0, 6] } }), { name } = of(built, 'cloth'), p = drawScene3d(built, 5).at[name]; return Array.from({ length: 25 }, (_, i) => i).filter((i) => Math.hypot(p[i * 3] - ((i % 5) / 4 - 0.5), p[i * 3 + 1] - (2.5 - Math.floor(i / 5) / 4), p[i * 3 + 2]) < 1e-4); };
   assert.deepEqual(heldAt('corners'), [0, 4]); assert.deepEqual(heldAt('left').filter((i) => i % 5 === 0), [0, 5, 10, 15, 20]); assert.deepEqual(heldAt('right').filter((i) => i % 5 === 4), [4, 9, 14, 19, 24]); assert.deepEqual(heldAt('top').slice(0, 5), [0, 1, 2, 3, 4]); assert.deepEqual(heldAt('none'), [], 'it has fallen');
 });
 
@@ -141,4 +144,75 @@ test('a skin has no size of its own to make up: a flat one is left out, and a pr
   [4, 2, 6].forEach((v, i) => near(size[i], v, 1e-6)); assert.equal(solids[0].kind, 'skin');
   assert.deepEqual(readModel({ paints, parts: [{ skin: [] }, { box: [1, 1, 1], paint: 'dark' }] }).solids.map((s) => s.kind), ['block']);
   assert.ok(pointIn(placed([0, 0, 0]), [0, 0, 0]).every((v) => v === 0));
+});
+
+const onStage = (parts, { prop = {}, dials = {}, ...more } = {}) => { const models = { it: { paints, dials, parts } }; return buildScene3d(planScene3d({ seconds: 4, models, props: [{ name: 'it', model: 'it', ...prop }], shots: [{ at: 0, on: 'it' }], ...more }), models); };
+const reach = (points, axis) => { const own = Array.from(points).filter((_, i) => i % 3 === axis); return [Math.min(...own), Math.max(...own)]; };
+const clothAt = (built, t) => drawScene3d(built, t).at[of(built, 'cloth').name];
+const post = { box: [0.1, 0.1, 0.1], at: [0, 0.05, 0], paint: 'dark' };
+
+test('a part that grows from nothing is in the skin from the start, and a skin of nothing is left out', () => {
+  const body = { ball: 1, at: [0, 1, 0], paint: 'dark' }, horn = { bar: [[0, 0, 0], [0, 1, 0]], thick: 0.4, at: [0, 1.9, 0], grow: 0, moves: [{ by: 'up', grow: 1 }], paint: 'bib' }, tall = (up) => reach(pointsAt(onStage([{ skin: [body, horn], fine: 40 }], { dials: { up: 0 }, prop: { set: { up } } }), 1), 1)[1];
+  near(tall(1), 3.1, 0.03, 'grown'); near(tall(0), 2, 0.03, 'not yet'); near(tall(0.5), 2.5, 0.05, 'half');
+  for (const more of [{ grow: 0, moves: [{ by: 'up', grow: 1 }] }, {}]) { const pops = onStage([post, { skin: [more.moves ? body : { ...body, grow: 0, moves: [{ by: 'up', grow: 1 }] }], fine: 24, ...more }], { dials: { up: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.5 }] }); near(reach(pointsAt(pops, 0.5), 1).reduce((a, b) => b - a), 0, 1e-6); near(reach(pointsAt(pops, 3), 1).reduce((a, b) => b - a), 2, 0.02, 'a whole ball of it'); }
+  const none = onStage([post, { skin: [{ ...body, grow: 0 }] }]); assert.deepEqual(none.objects.map((o) => o.solids[0].kind), ['block']); assert.equal(Object.keys(drawScene3d(none, 1).at).length, 1);
+});
+
+test('a cloth is as big as what it is on: when that is stretched, when it comes in from nothing, and when a dial makes it grow', () => {
+  const banner = [{ cloth: [1, 1], at: [0, 0.5, 0], fine: 10, paint: 'wool' }, { box: [1, 0.02, 0.02], at: [0, 1, 0], paint: 'dark' }], size = (built, t) => [0, 1].map((a) => reach(clothAt(built, t), a).reduce((lo, hi) => hi - lo));
+  for (const [w, h] of [[1, 1], [4, 1], [1, 4]]) { const [wide, tall] = size(onStage(banner, { prop: { size: [w, h, 0.02], at: [0, 1, 0] } }), 3); near(wide, w, w * 0.02); near(tall, h, h * 0.03); }
+  const pops = onStage([{ box: [1.2, 0.1, 1.2], at: [0, 1, 0], paint: 'dark' }, { cloth: [1.6, 1.6], held: 'none', at: [0, 1.05, 0], turn: [-90, 0, 0], fine: 12, paint: 'wool' }], { acts: [{ who: 'it', at: 1, show: true }] });
+  assert.equal(drawScene3d(pops, 0.5).at[of(pops, 'cloth').name], undefined);
+  for (let t = 1.1; t < 3.9; t += 0.1) { const { scale } = poseAt(pops.plan, t).props.it, [low, high] = reach(clothAt(pops, t), 1); assert.ok(high < 1.1 * scale + 0.02 && low > 0.5 * scale - 0.02, `flung as it comes in: ${low} to ${high} at ${t}`); near(size(pops, t)[0], 1.55 * scale, 0.1); }
+  const grows = onStage([post, { grow: 0, at: [0, 2, 0], moves: [{ by: 'big', grow: 1 }], parts: [{ cloth: [1, 1], at: [0, -0.5, 0], fine: 10, paint: 'wool' }] }], { dials: { big: 0 }, acts: [{ who: 'it', at: 1, set: { big: 1 }, seconds: 0.5 }] });
+  assert.deepEqual(size(grows, 0.5), [0, 0]); size(grows, 3).forEach((v) => near(v, 1, 0.02));
+});
+
+test('a cloth laid flush on a table lies there, one written inside it is put on top, and it goes with what moves under it', () => {
+  const table = { box: [1.2, 0.1, 1.2], at: [0, 1, 0], paint: 'dark' }, cloth = (y) => ({ cloth: [1.6, 1.6], held: 'none', at: [0, y, 0], turn: [-90, 0, 0], fine: 12, paint: 'wool' });
+  for (const y of [1.07, 1.05, 1.02]) { const built = onStage([table, cloth(y)]); for (const t of [0, 0.1, 0.3, 1, 3]) near(reach(clothAt(built, t), 1)[1], 1.066, 3e-3, `written at ${y}, at ${t}`); }
+  const slides = onStage([{ ...table, moves: [{ by: 'gone', at: [1, 1, 0] }] }, cloth(1.06)], { dials: { gone: 0 }, acts: [{ who: 'it', at: 1, set: { gone: 1 }, seconds: 2 }] }), middle = (t) => clothAt(slides, t).filter((_, i) => i % 3 === 0).reduce((n, v, _, all) => n + v / all.length, 0);
+  near(middle(0.9), 0, 0.02); near(middle(3.9), 1, 0.1, 'it went along');
+  const small = onStage([{ ...table, moves: [{ by: 'gone', at: [1, 1, 0] }] }, { ...cloth(1.06), cloth: [0.4, 0.4] }], { dials: { gone: 0 }, acts: [{ who: 'it', at: 1, set: { gone: 1 }, seconds: 2 }] }), [low, high] = reach(clothAt(small, 3.9), 0); near((low + high) / 2, 1, 0.1, 'so did one that only lies on it');
+});
+
+test('a flag with no wind falls, and one in the wind flies', () => {
+  const flag = (wind) => clothAt(onStage([{ bar: [[0, 0, 0], [0, 2, 0]], thick: 0.05, paint: 'dark' }, { cloth: [1, 0.6], held: 'left', at: [0.53, 1.6, 0], fine: 10, paint: 'wool' }], { look: { wind: { way: wind, gusts: 0 } } }), 3);
+  assert.ok(reach(flag([0, 0, 0]), 0)[1] < 0.6, 'it hangs by its pole'); assert.ok(reach(flag([14, 0, 1]), 0)[1] > 0.8, 'it stands out');
+});
+
+test('what is loose and all round its joint stands where it is written', () => {
+  const beads = onStage([post, { at: [0, 2, 0], loose: true, parts: [-0.4, 0.4].map((x) => ({ ball: 0.3, at: [x, 0, 0], paint: 'bib' })) }]), name = beads.objects.find((o) => o.paint.endsWith('/bib')).name;
+  for (const t of [0, 1, 2]) assert.deepEqual(drawScene3d(beads, t).at[name], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0]);
+  const three = (loose) => { const built = onStage([post, { at: [0, 2, 0], turn: [10, 20, 30], ...loose, parts: [[-0.1, 0.3, 0.7], [0.4, 0.1, 0.2], [-0.3, -0.4, -0.9]].map((at) => ({ ball: 0.3, at, paint: 'bib' })) }], { look: { wind: [2, 0, 1] } }); return drawScene3d(built, 1).at[built.objects.find((o) => o.paint.endsWith('/bib')).name]; };
+  assert.deepEqual(three({ loose: true }), three({ name: 'still' }), 'its middle is its joint but for the rounding');
+});
+
+test('a head on a neck looks up at what is high, and its own dials move it too', () => {
+  const made = (head, more = {}) => { const models = { it: { paints, dials: { up: 0 }, body: { neck: [0, 0.6, 0] }, parts: [{ ball: 0.3, at: [0, 0.3, 0], paint: 'bib' }, { name: 'head', parts: [{ ball: 0.05, at: [0, 0.2, 0.25], paint: 'dark' }], ...head }] } }, built = buildScene3d(planScene3d({ seconds: 3, models, cast: [{ name: 'it', model: 'it' }], shots: [{ at: 0, on: 'it' }], ...more }), models), name = built.objects.find((o) => o.paint.endsWith('/dark')).name, solid = built.objects.find((o) => o.name === name).solids[0]; return (t) => { const f = drawScene3d(built, t); return { nose: pointIn(f.at[name], solid.m.slice(9)), shown: f.shown[name] ?? 1, k: built.things[0].scale }; }; };
+  const nose = (look) => made({}, { acts: [{ who: 'it', at: 0.2, look }] })(2).nose; assert.ok(nose([0, 6, 2])[1] > nose([0, 0, 1])[1] + 0.05, 'up is up');
+  const still = made({})(1).nose, set = { acts: [{ who: 'it', at: 0.5, set: { up: 1 }, seconds: 0.5 }] };
+  made({ at: [0, 0.6, 0] })(1).nose.forEach((v, i) => near(v, still[i], 1e-6, 'said where it is, or drawn from the neck'));
+  const rises = made({ moves: [{ by: 'up', at: [0, 0.4, 0], show: 0.5 }] }, set), a = rises(0.2), b = rises(2); near(b.nose[1] - a.nose[1], 0.4 * a.k, 0.02, 'it goes up'); near(b.shown, 0.5, 0.01, 'and fades');
+});
+
+test('an arm is held out from the side while its skin is made, and a skin made long ago is let go', () => {
+  const own = (built) => of(built, 'skin'), { solids: [s], bones } = own(filmed(beast())), nodes = filmed(beast()).things[0].model.nodes, hand = middleOf(s.points, (p) => nodes[bones[s.carried.of[p * 4]]].name === 'hand left');
+  assert.ok(hand[0] > 11 && hand[1] > 14, `the hand is by its side: ${hand}`);
+  const ball = (r) => own(onStage([{ skin: [{ ball: r, paint: 'dark' }], fine: 24 }])).solids[0].points, first = ball(1);
+  assert.equal(ball(1), first); for (let i = 0; i < SOFT_LIMITS.skins + 4; i++) ball(1.1 + i / 10); assert.notEqual(ball(1), first, 'made again');
+});
+
+test('property: any soft model that is taken can be built and drawn, every number finite and every skin closed', () => {
+  const num = (min, max) => fc.double({ min, max, noNaN: true }), three = (min, max) => fc.tuple(num(min, max), num(min, max), num(min, max)), some = (arb) => fc.option(arb, { nil: undefined }), clean = (o) => JSON.parse(JSON.stringify(o));
+  const common = { at: three(-3, 3), turn: some(three(-180, 180)), grow: some(fc.constantFrom(0, 1e-3, 0.1, 3, [1, 0, 1], [2, 0.1, 1])), moves: some(fc.tuple(fc.record({ by: fc.constantFrom('d', 'time', 'shown'), to: fc.constantFrom(0.5, 2), grow: some(fc.constantFrom(0, 2)), at: some(three(-1, 1)), turn: some(three(-90, 90)) }))) };
+  const firm = (paint, more = {}) => fc.oneof(fc.record({ ...common, ...more, ball: three(0.05, 2), paint }), fc.record({ ...common, ...more, box: three(0.05, 2), round: num(0, 0.3), paint }), fc.record({ ...common, ...more, turned: fc.constantFrom([[0, 0], [1, 0], [1, 1]], [[1, 0], [0.5, 2]], [[0, 0], [0, 1]]), paint }), fc.record({ ...common, ...more, bar: fc.tuple(fc.constant([0, 0, 0]), three(-2, 2)), thick: num(0.02, 1), loose: some(fc.constant(true)), paint }));
+  const inSkin = firm(fc.constantFrom('coat', 'bib'), { melt: some(fc.constantFrom(0, 0.1, 3)) }), group = fc.record({ ...common, parts: fc.array(inSkin, { minLength: 1, maxLength: 2 }), loose: some(fc.constant(true)) });
+  const part = fc.oneof(fc.record({ ...common, skin: fc.array(fc.oneof(inSkin, group), { minLength: 1, maxLength: 3 }), fine: fc.constant(24) }), fc.record({ ...common, cloth: fc.tuple(num(0.1, 3), num(0.1, 3)), held: fc.constantFrom('top', 'corners', 'left', 'right', 'none'), fine: fc.integer({ min: 4, max: 8 }), paint: fc.constant('wool') }), firm(fc.constant('dark')));
+  const finite = (v) => (typeof v === 'number' ? Number.isFinite(v) : v === null || typeof v !== 'object' || Object.values(v).every(finite));
+  fc.assert(fc.property(fc.array(part, { minLength: 1, maxLength: 4 }), some(three(0.1, 4)), three(-3, 3), (list, size, wind) => {
+    const parts = clean([post, ...list]), built = onStage(parts, { dials: { d: 0 }, prop: clean({ size }), look: { wind }, seconds: 2, acts: [{ who: 'it', at: 0.2, set: { d: 1 } }] });
+    for (const t of [0, 0.4, 2]) { const f = drawScene3d(built, t); assert.ok(finite(f.at) && Object.values(f.at).flat().every((v) => Math.abs(v) < 1e4), `at ${t}`); }
+    for (const o of built.objects.filter((x) => x.bones)) { const { points, faces } = o.solids[0], ways = new Map(); assert.ok(points.length && finite(points)); for (let q = 0; q < faces.length; q++) { const a = faces[q], b = faces[q % 4 === 3 ? q - 3 : q + 1]; ways.set(a * 1e6 + b, (ways.get(a * 1e6 + b) ?? 0) + 1); } for (const [k, n] of ways) assert.equal(ways.get((k % 1e6) * 1e6 + Math.floor(k / 1e6)), n, 'an open edge'); }
+  }), { ...RUNS, numRuns: Math.min(RUNS.numRuns, 40) });
 });

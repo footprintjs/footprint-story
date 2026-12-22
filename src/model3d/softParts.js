@@ -17,9 +17,9 @@ export const HELD = Object.freeze(['top', 'corners', 'left', 'right', 'none']);
 /** How finely soft things are cut: the longest side of a skin and of a cloth, in cells. More is slower and shows more. */
 export const FINE = Object.freeze({ skin: { usual: 110, least: 24, most: 240 }, cloth: { usual: 20, least: 4, most: 40 } });
 
-/** The most a model may hold of what is slow to make or to move, every repeat counted: skins, shapes melted into one of them,
- *  points of all its cloths together, and loose parts. */
-export const SOFT_LIMITS = Object.freeze({ skins: 24, melted: 400, points: 6000, loose: 200 });
+/** The most a model may hold of what is slow to make or to move, every repeat counted: skins, shapes melted into them all
+ *  together, points in the outlines of those that are turned, points of all its cloths together, and loose parts. */
+export const SOFT_LIMITS = Object.freeze({ skins: 12, melted: 200, outlines: 2000, points: 4000, loose: 200 });
 /** A cloth's points, across and down. */
 export const cutOf = ({ size, fine }) => size.map((v) => Math.max(3, Math.round(v * fine / Math.max(...size)) + 1));
 
@@ -36,7 +36,10 @@ export function clothFrom(f, own, at) {
     thick: optional(own.thick, Math.min(...size) * 0.02, (v) => f.number(v, `${at}.thick`, above)), fine: fineOf(f, own.fine, `${at}.fine`, FINE.cloth) };
 }
 
-export function looseFrom(f, raw, at) {
+/** Shapes that are all round where they are: loose, they would have nothing to swing by. */
+const ROUND_ABOUT = ['ball', 'box', 'ring', 'sheet', 'text', 'cloth'];
+export function looseFrom(f, raw, at, kind) {
+  if (ROUND_ABOUT.includes(kind)) return f.say(at, `is on a ${kind}, and a ${kind} is all round its own \`at\`, so it has nothing to swing by: put it in a group that is loose, {parts: [{${kind}: …, at: […]}], loose: true}, and the group swings about its \`at\``);
   const own = raw === true ? {} : raw !== null && typeof raw === 'object' ? f.object(raw, at, LOOSE) : f.say(at, 'must be true, or {swings, calm, sags}');
   return own && { swings: optional(own.swings, 1.8, (v) => f.number(v, `${at}.swings`, { least: 0.1, most: 12 })), calm: optional(own.calm, 0.3, (v) => f.number(v, `${at}.calm`, share)), sags: optional(own.sags, 0.05, (v) => f.number(v, `${at}.sags`, share)) };
 }

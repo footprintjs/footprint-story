@@ -16,7 +16,8 @@ import { readModel, stretchOf } from '../model3d/model.js';
 import { NOWHERE, inside, placed } from '../model3d/matrix.js';
 import { nodesAt } from '../model3d/nodes.js';
 import { limbsAsMade, limbsAt, rigOf, sinkOf } from '../model3d/body.js';
-import { farOf, goneOf, madeAt, skinOf } from '../model3d/skin/skin.js';
+import { SOFT_LIMITS } from '../model3d/softParts.js';
+import { boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../model3d/skin/skin.js';
 import { poseAt } from './pose.js';
 import { softOf } from './softly.js';
 
@@ -54,7 +55,7 @@ export function buildScene3d(given, models = {}) {
       return name;
     };
     for (const s of model.solids) {
-      if (s.kind === 'skin' || s.kind === 'cloth') { objects.push(softObject(thing, model, s, painted)); continue; }
+      if (s.kind === 'skin' || s.kind === 'cloth') { const own = softObject(thing, model, s, painted); if (own) objects.push(own); continue; }
       const part = model.nodes[s.node].name, key = `${thing.name}/${s.node}${part ? ` ${part}` : ''}/${s.paint}`;
       if (!byKey.has(key)) byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: painted(s.paint), solids: [], ...openIn(model, s.node, painted) });
       const { node, paint: _, ...solid } = s;
@@ -70,24 +71,29 @@ export function buildScene3d(given, models = {}) {
   return deepFreeze({ version: 1, seconds: plan.seconds, fps: plan.fps, frame: plan.frame, look: plan.look, plan, things, paints, objects, pictures: [...pictures].sort() });
 }
 
-/** A model's nodes as its skins are made: every dial at rest, a body's arms out from its sides. */
-const asMade = (model) => nodesAt(model.nodes, NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
+/** A node as large as any of its dials makes it. WHY: a horn that grows from nothing has to be in the skin it grows out of. */
+const grown = (n) => (n.m ? n : { ...n, grow: n.grow.map((v, k) => Math.max(v, ...n.moves.map((m) => m.grow?.[k] ?? 0))), moves: n.moves.map((m) => ({ ...m, grow: null })) });
+/** A model's nodes as its skins are made: every part grown, every other dial at rest, a body's arms out from its sides. */
+const asMade = (model) => nodesAt(model.nodes.map(grown), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
 
 /** The skins made last, by all they are made from. WHY kept: one takes a second or two, and a film builds its scene to check it, to draw it, and again after each edit. */
-const MADE = new Map(), MOST_MADE = 8;
+const MADE = new Map(), MOST_MADE = SOFT_LIMITS.skins + 4;
 function skinMade(model, solid, places) {
-  const beside = model.solids.filter((s) => s.kind === 'block' || s.kind === 'turned'), key = JSON.stringify([solid, places, beside, [...new Set(solid.blocks.map((b) => b.paint))].map((p) => [p, model.paints[p].fur])]);
-  const skin = MADE.get(key) ?? deepFreeze(skinOf(solid, places, model.paints, beside.map((s) => farOf(s, inside(places[s.node], s.m))).filter(Boolean)));
+  const beside = model.solids.filter(isFirm), key = JSON.stringify([solid, places, beside, [...new Set(solid.blocks.map((b) => b.paint))].map((p) => [p, model.paints[p].fur])]);
+  const besideIt = (s) => { const m = inside(places[s.node], s.m), there = standing(s, m); return there ? [{ far: there.far, box: boxOf(s, m) }] : []; };
+  const skin = MADE.has(key) ? MADE.get(key) : deepFreeze(skinOf(solid, places, model.paints, beside.flatMap(besideIt)));
   MADE.delete(key); MADE.set(key, skin);   // the last used is the last to go
   if (MADE.size > MOST_MADE) MADE.delete(MADE.keys().next().value);
   return skin;
 }
 
-/** A skin or a cloth as an object of its own. A skin's surface is made here, once. */
+/** A skin or a cloth as an object of its own, or null for a skin none of whose shapes has any thickness. A skin's surface is made here, once. */
 function softObject(thing, model, solid, painted) {
   const name = `${thing.name}/${solid.node}/${solid.kind} ${model.solids.indexOf(solid)}`, same = { name, thing: thing.name, node: solid.node, ...openIn(model, solid.node, painted) };
   if (solid.kind === 'cloth') { const { node: _n, paint, m: _m, held: _h, limp: _l, airy: _a, ...cloth } = solid; return { ...same, solid: model.solids.indexOf(solid), paint: painted(paint), solids: [cloth] }; }
-  const places = asMade(model), { bones, ...skin } = skinMade(model, solid, places), paints = skin.paints.map(painted);
+  const places = asMade(model), made = skinMade(model, solid, places);
+  if (!made) return null;
+  const { bones, ...skin } = made, paints = skin.paints.map(painted);
   return { ...same, bones, made: madeAt(bones, places), paint: paints[0], solids: [{ ...skin, paints }] };
 }
 
@@ -109,19 +115,26 @@ function castNodes({ model, scale }, pose, swung = null) {
   return { nodes: nodesAt(model.nodes, root, state, limbs && rigOf(limbs), swung), state };
 }
 
+/** How big a prop is drawn: never nothing, or it could not be turned. */
+const sizeOf = (scale, pose) => scale * Math.max(1e-4, pose.scale);
 function propNodes({ model, scale, stretch }, pose, t, swung = null) {
   // stretched first and tipped after, about the middle it then has: the other way round, a tipped prop would lean out of square
   const pivot = model.pivot.map((v, i) => v * stretch[i]), lean = leaning(pose), tipped = placed(pivot, [pose.tilt + lean.ahead, 0, -lean.aside]);
-  const root = inside(placed(pose.at, [0, pose.turn, 0], scale * Math.max(1e-4, pose.scale)), inside(tipped, placed(pivot.map((v) => -v), [0, 0, 0], stretch)));
+  const root = inside(placed(pose.at, [0, pose.turn, 0], sizeOf(scale, pose)), inside(tipped, placed(pivot.map((v) => -v), [0, 0, 0], stretch)));
   const state = { ...pose.dials, time: t, shown: pose.scale > 0.001 ? 1 : 0, glow: pose.glow };
   return { nodes: nodesAt(model.nodes, root, state, null, swung), state };
 }
 
-const nodesOf = (thing, pose, swung) => (thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }, swung) : propNodes(thing, pose.props[thing.name], pose.t, swung));
+const nodesOf = (thing, pose, swung = null) => (thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }, swung) : propNodes(thing, pose.props[thing.name], pose.t, swung));
+/** A thing at t as softly.js asks for it. While it settles, before the film begins, a prop that is not there yet stands as it will. */
+function standsAt(thing, plan, t, settling) {
+  const pose = poseAt(plan, t), cast = thing.kind === 'cast', was = pose[thing.kind][thing.name], own = settling && !cast && was.scale <= 0.001 ? { ...was, scale: 1 } : was;
+  return { root: { at: own.at, by: cast ? thing.scale : sizeOf(thing.scale, own) }, nodes: (swung) => nodesOf(thing, { ...pose, [thing.kind]: { ...pose[thing.kind], [thing.name]: own } }, swung).nodes };
+}
 /** What is loose in each built scene, worked out as far as it has been asked for. Beside the scene and not in it: a built scene is frozen. */
 const SOFT = new WeakMap();
 function softIn(built) {
-  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf(thing, (t, swung) => nodesOf(thing, poseAt(built.plan, t), swung).nodes)])));
+  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf(thing, (t, settling) => standsAt(thing, built.plan, t, settling))])));
   return SOFT.get(built);
 }
 
