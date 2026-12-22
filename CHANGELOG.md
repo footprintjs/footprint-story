@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.48.0 — a 3D scene as data
 
 - **A 3D scene as data** (`footprint-story/scene3d`, new door). `planScene3d({seconds, words, cast, props, acts, shots})`
   takes who is in a scene, what is said, what they do and where the camera goes, and gives small tracks; `poseAt(plan, t)`

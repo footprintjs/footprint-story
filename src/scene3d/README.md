@@ -41,7 +41,7 @@ speaking, and at the viewer when it is their turn; a `point` goes to what they l
 
 **The camera** is the shot door's (`src/shot/`): its words, its flights, its limits.
 - With no `from`, a shot takes the first view, from the front round, in which its subject is clear. `from` may be a name or
-  `{azimuth, elevation}` in degrees; `size` a word or a share of the frame; `place` where in the frame the subject sits, a word
+  `{azimuth, elevation}` in degrees; `size` a word or a share of the frame's height (of several subjects, the ball round them all: a pair side by side fills a wide frame at about 1.2); `place` where in the frame the subject sits, a word
   (`'left high'`, by thirds) or two shares; `blur` how soft what is out of focus goes.
 - With no `do`, it flies there if there is time and cuts if there is not. `drift` creeps while it holds; `follow` keeps a
   moving subject in the same place, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
