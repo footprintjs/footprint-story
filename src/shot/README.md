@@ -5,10 +5,10 @@ camera really sees without reading a picture. Everything here is numbers in, num
 
 | file | holds |
 |---|---|
-| `views.js` | the words: eight places round the subject, three heights, sizes, lenses |
+| `views.js` | the words: eight views round the subject, three heights, sizes, places in the frame, lenses |
 | `fields.js` | reading untrusted data: every problem at once, hidden characters stripped from names |
 | `scene.js` | a scene: balls, points and cards, at most 256 |
-| `readShot.js` | a shot: `on`, `from`, `focus`, `size`, `lens` |
+| `readShot.js` | a shot: `on`, `from`, `size`, `place`, `lens`, `focus`, `blur` |
 | `camera.js` | a camera's numbers; `frameOf` turns a shot into one |
 | `lens.js` | the camera's axes and where a point lands |
 | `solid.js` | the box a thing fills, and where a ray meets it |
@@ -35,7 +35,7 @@ picture, or how see-through a thing is (every thing with a size is solid). The l
 and `no other things given` when there were none.
 **How sure it is:** where things land, boxes and cut-off are exact. Shares are areas cut from outlines (`src/plane/polygon.js`), so nothing thin
 falls between samples; only a ball passing through something is sampled, and a clear result then says so. The measured errors are in the package README.
-**Not here yet:** a caption's safe area, degrees in `from`. **Numbers:** the sizes, the lenses and "too small" are starting choices, not measurements.
+**Not here yet:** a caption's safe area. **Numbers:** the sizes, the lenses and "too small" are starting choices, not measurements.
 
 ## Camera moves between shots
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { HEIGHTS, LENSES, MOST_THINGS, ROUNDS, SIZES, readScene, readShot, readView, sceneProblems, shotProblems } from '../shot.js';
+import { HEIGHTS, LENSES, MOST_THINGS, PLACES, ROUNDS, SIZES, frameOf, project, readScene, readShot, readView, sceneProblems, shotProblems } from '../shot.js';
 
 const scene = { things: [{ name: 'door', at: [0, 0, 0], r: 1 }, { name: 'sign', at: [2, 0, 0], size: [1.6, 0.9] }] };
 const places = (problems) => problems.map((p) => p.at);
@@ -24,7 +24,12 @@ test('a view reads alone or as two words, and refuses the rest naming the words'
   for (const bad of ['', 'high low', 'left right', 'top', 'constructor', 'front  left', 'x'.repeat(40), 7, null]) {
     assert.throws(() => readView(bad), /named view such as 'front-left high'/, String(bad));
   }
-  assert.throws(() => readView({ azimuth: 10, elevation: 20 }), /degrees are not read yet/);
+  // degrees, when no name says it: kept as they were written, so a shot read twice reads the same
+  const view = readView({ azimuth: 18, elevation: -40 });
+  assert.deepEqual([view.name, view.degrees], ['18° round, -40° up', { azimuth: 18, elevation: -40 }]);
+  assert.ok(Math.abs(view.azimuth - Math.PI / 10) < 1e-12 && Math.abs(view.elevation + Math.PI * 2 / 9) < 1e-12);
+  assert.deepEqual(readView({ elevation: 45 }).degrees, { azimuth: 0, elevation: 45 });
+  for (const [bad, at] of [[{ azimuth: 181 }, 'azimuth'], [{ elevation: 86 }, 'elevation'], [{ elevation: NaN }, 'elevation'], [{ around: 3 }, 'around']]) assert.throws(() => readView(bad), new RegExp(at), at);
 });
 
 test('a scene names every problem at once', () => {
@@ -129,4 +134,29 @@ test('a scene\'s refusal carries its lines as rows, so a tool that prints errors
     assert.deepEqual(errorText(e).split('\n'), e.rows);
     return true;
   });
+});
+
+test('place puts the subject anywhere in the frame, and the view stays the one asked for', () => {
+  const scene = { things: [{ name: 'chip', at: [2, 1, -3], r: 1 }] }, frame = [1600, 900], shot = { on: 'chip', from: { azimuth: 25, elevation: 30 }, size: 'close' }, plain = frameOf(shot, scene);
+  for (const [place, [x, y]] of [...Object.entries(PLACES), [[0.2, 0.9], [0.2, 0.9]], [[0, 1], [0, 1]]]) {
+    const read = readShot({ ...shot, place }, scene), camera = frameOf(read, scene), seen = project([2, 1, -3], camera, frame);
+    assert.deepEqual(read.place, place);
+    assert.ok(Math.abs(seen.x - x * 1600) < 1e-6 && Math.abs(seen.y - y * 900) < 1e-6, `${place}: ${seen.x}, ${seen.y}`);
+    assert.deepEqual({ ...camera, shift: undefined }, { ...plain, shift: undefined });
+  }
+  assert.ok(!('shift' in plain) && !('place' in readShot(shot, scene)));
+  for (const place of ['top', 7, null, [0.5], [0.5, 1.2], [0.5, -0.1], ['a', 0.5], { x: 1 }]) assert.deepEqual([...new Set(shotProblems({ ...shot, place }, scene).map((p) => p.at.slice(0, 5)))], ['place'], JSON.stringify(place));
+});
+
+test('a size may be a share of the frame, and blur says how soft the rest goes: both read the same twice', () => {
+  const scene = { things: [{ name: 'chip', at: [0, 1, 0], r: 0.5 }, { name: 'mug', at: [2, 1, -3], r: 0.4 }] };
+  const shot = readShot({ on: 'chip', from: { azimuth: 18, elevation: 40 }, size: 0.55, blur: 3 }, scene);
+  assert.deepEqual([shot.size, shot.blur, shot.from], [0.55, 3, { azimuth: 18, elevation: 40 }]);
+  assert.deepEqual(readShot(shot, scene), shot);
+  const plain = frameOf({ on: 'chip', from: 'front', size: 'close' }, scene), same = frameOf({ on: 'chip', from: 'front', size: SIZES.close }, scene);
+  assert.deepEqual(same, plain, 'a word and its number are one size');
+  assert.equal(frameOf({ on: 'chip', from: 'front', size: 'close', blur: 3 }, scene).aperture, plain.aperture * 3);
+  assert.equal(frameOf({ on: 'chip', from: 'front', blur: 0 }, scene).aperture, 0);
+  const at = (raw) => shotProblems({ on: 'chip', from: 'front', ...raw }, scene).map((p) => p.at);
+  assert.deepEqual([at({ size: 0 }), at({ size: 9 }), at({ size: 'huge' }), at({ blur: -1 }), at({ blur: 21 }), at({ blur: 2, focus: 'all' })], [['size'], ['size'], ['size'], ['blur'], ['blur'], ['blur']]);
 });

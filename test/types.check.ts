@@ -522,3 +522,31 @@ export const planners: unknown[] = [planned.movers[0]?.ways[0]?.points[0], plann
 runChoreographyFlow(planIntent, planKit, { recorders: [] }).then(({ plan, snapshot }) => plan.findings.length + Object.keys(snapshot.sharedState).length);
 // @ts-expect-error a go names the stop it goes to
 export const badBeat: ChoreographyIntent['beats'][number] = { go: 'hero', at: 1 };
+
+// 0.48.0: acting for a face, a 3D scene planned, and the planner as a chart
+import { MOUTHS as FACE_MOUTHS, shapesOf, planMouth, mouthFromCues, mouthShapeAt, planBlinks, lidsAt, MOODS, moodNumbersAt, gazeAt, dartAt, GESTURES, gestureAt, planNods, nodAt, GAZE } from 'footprint-story/face';
+import type { MouthKey, MouthNumbers } from 'footprint-story/face';
+import { planScene3d, poseAt as poseAt3d, sceneAt, SCENE3D_LIMITS, SHOOTING } from 'footprint-story/scene3d';
+import type { Scene3dIntent, Scene3dPlan, Scene3dPose, Act3d } from 'footprint-story/scene3d';
+import { runScene3dFlow, scene3dFlow } from 'footprint-story/scene3dflow';
+import { boxOf as boxOf3d } from 'footprint-story/shot';
+const faceKeys: readonly MouthKey[] = planMouth([{ word: 'Hello', start: 0, end: 0.4 }]), faceMouth: MouthNumbers = mouthShapeAt(faceKeys, 0.2);
+const scene3dIntent: Scene3dIntent = { seconds: 6, words: [{ word: 'Hi', start: 0.2, end: 0.5 }], cast: [{ name: 'robo', speaks: true, colours: { body: '#f4f4f0' } }], props: [{ name: 'card', size: [1, 0.7, 0.05], at: [1.6, 0.9, 0], text: 'DOM' }],
+  acts: [{ who: 'robo', at: 1, look: 'card' }, { who: 'robo', at: 1, gesture: 'point', hand: 'left' }, { who: 'robo', at: 2, to: [1, 0, 0], by: 'hop' }, { who: 'card', at: 1, show: true }], shots: [{ at: 0, on: 'robo', drift: 'in' }, { at: 3, on: ['robo', 'card'], from: 'front-left high', do: 'fly' }] };
+const scene3dPlan: Scene3dPlan = planScene3d(scene3dIntent), scene3dPose: Scene3dPose = poseAt3d(scene3dPlan, 1.5);
+export const scene3d: unknown[] = [faceMouth.open, FACE_MOUTHS.closed.letter, shapesOf('hi')?.[0][1], mouthFromCues([{ value: 'A', start: 0, end: 0.1 }])[0]?.mouth, lidsAt(planBlinks({ seconds: 5 }), 1), moodNumbersAt([{ at: 0, mood: 'happy' }], 1).smile + MOODS.sad.brow,
+  gazeAt([{ at: 0, to: { yaw: 30, pitch: 0 } }], 1).head.yaw + dartAt('robo', 1).yaw + GAZE.big, gestureAt([{ at: 0, name: 'wave', seconds: GESTURES.wave.seconds }], 0.5).right.raise, nodAt(planNods([{ word: 'Hi', start: 0, end: 1 }]), 0.1),
+  scene3dPose.cast.robo?.mouth.open, scene3dPose.props.card?.scale, scene3dPlan.findings[0]?.fix, scene3dPlan.camera[0]?.move?.reason, boxOf3d(sceneAt(scene3dPlan, scene3dPlan.moves, 1, null).things[0]!, scene3dPose.camera, scene3dPlan.frame).x0, SCENE3D_LIMITS.shots + SHOOTING.drift, scene3dFlow()];
+runScene3dFlow(scene3dIntent, { recorders: [] }).then(({ plan, snapshot }) => plan.fixes.length + Object.keys(snapshot.sharedState).length);
+// @ts-expect-error an act does one thing
+export const twoVerbs: Act3d = { who: 'robo', at: 1, look: 'card', mood: 'happy' };
+// a model as data, stood in a scene and handed to a renderer; a view in degrees, a size as a share, and blur
+import { modelProblems, readModel, faceScreen, robotLimbs, MODEL_LIMITS } from 'footprint-story/model3d';
+import type { Model3d, Part3d } from 'footprint-story/model3d';
+import { buildScene3d, drawScene3d } from 'footprint-story/scene3d';
+const chestModel: Model3d = { unit: 0.01, paints: { wood: { colour: '#6d4336', pattern: { kind: 'wood', size: 20 } }, gold: '#fbb655' }, dials: { lid: 0 }, parts: [{ box: [60, 30, 40], round: 1, paint: 'wood' }, { parts: [{ text: 'IN', size: 4, font: 'mono', paint: 'gold' }], moves: [{ by: 'lid', turn: [-90, 0, 0] }] }, faceScreen({ size: [10, 5], eye: [2, 2], rim: 'gold', screen: 'wood', paint: 'gold' })] };
+const chestPlan: Scene3dPlan = planScene3d({ seconds: 2, models: { chest: chestModel }, props: [{ name: 'chest', model: 'chest', tilt: 5 }], look: { lights: [{ kind: 'panel', at: [0, 4, 4], power: 200 }], sky: '#0a1424' }, acts: [{ who: 'chest', at: 1, set: { lid: 1 } }, { who: 'chest', at: 1, to: [1, 0, 0], by: 'leap', high: 1 }], shots: [{ at: 0, on: 'chest', from: { azimuth: 20 }, place: 'left high', size: 0.6, blur: 2 }] });
+const chestBuilt = buildScene3d(chestPlan, { chest: chestModel });
+export const model3d: unknown[] = [modelProblems(7)[0]?.message, readModel(chestModel).middle[1], chestBuilt.objects[0]?.solids[0]?.kind, drawScene3d(chestBuilt, 1).at.x?.[0], MODEL_LIMITS.parts, robotLimbs({ paints: { shell: 'a', trim: 'a', joint: 'a', inset: 'a' } }).parts.length, chestPlan.models.chest?.middle];
+// @ts-expect-error a part is one shape
+export const twoShapes: Part3d = { box: [1, 1, 1], ball: 1, paint: 'gold' };

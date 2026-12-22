@@ -1,0 +1,71 @@
+# scene3d — a 3D scene as data
+
+`footprint-story/scene3d`. An author writes who is in a scene, what is said, what they do and where the camera goes; the
+planner works out the rest and gives small tracks. `poseAt(plan, t)` turns them into every number a renderer needs to draw
+that moment. Nothing here draws, so the same scene can be a quick sketch while it is written and a full render at the end.
+
+```js
+import { planScene3d, poseAt } from 'footprint-story/scene3d';
+
+const plan = planScene3d({
+  seconds: 12,
+  words,                                                       // a voice's timings: [{word, start, end, speaker?}]
+  cast: [{ name: 'robo', speaks: true }],
+  props: [{ name: 'card', at: [1.6, 0.8, 0.3], size: [1, 0.7, 0.05], text: 'DOM' }],
+  acts: [{ who: 'card', at: 2, show: true }, { who: 'robo', at: 2, look: 'card' }, { who: 'robo', at: 2.2, gesture: 'point' }],
+  shots: [{ at: 0, on: 'robo', drift: 'in' }, { at: 2, on: ['robo', 'card'] }, { at: 7, on: 'robo.face', size: 'close' }],
+});
+plan.findings;           // [{critic, level, shot, at, message, fix}]: what is wrong, in words, before a frame is drawn
+plan.fixes;              // what the planner changed in the shots, and why
+poseAt(plan, 2.5);       // { camera, eye, cast: { robo: { at, turn, head, eyes, lids, mouth, arms, … } }, props: { card: {…} } }
+```
+
+**Space.** y is up and the floor is y = 0. The front is +z, where the viewer sits; +x is the viewer's right. `at` is the
+middle of a thing's foot. Angles are degrees, but the camera's, which are the shot door's radians. A `turn` of 0 faces the viewer.
+
+**The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
+and `<name>.face` is a thing a shot can be on.
+
+**Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
+`model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
+the cast grows whole to its `height`. With no models, `model` is a name for the renderer.
+`look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down; `look.light` and
+`colours` are the renderer's own words.
+
+**To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
+blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
+
+**Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`, or
+`'leap'` with how `high`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
+worked out: the mouth from the words, blinks and nods, breathing; someone with no looks of their own looks at whoever is
+speaking, and at the viewer when it is their turn; a `point` goes to what they look at, with the arm on that side.
+
+**The camera** is the shot door's (`src/shot/`): its words, its flights, its limits.
+- With no `from`, a shot takes the first view, from the front round, in which its subject is clear. `from` may be a name or
+  `{azimuth, elevation}` in degrees; `size` a word or a share of the frame's height (of several subjects, the ball round them all: a pair side by side fills a wide frame at about 1.2); `place` where in the frame the subject sits, a word
+  (`'left high'`, by thirds) or two shares; `blur` how soft what is out of focus goes.
+- With no `do`, it flies there if there is time and cuts if there is not. `drift` creeps while it holds; `follow` keeps a
+  moving subject in the same place, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
+- What the camera can put right by itself it does, a shot at a time from the first: a flight with no time to land and half a second to look is flown faster or cut (one whose own `seconds` fit is kept, so views can be flown through), a view from
+  below stops at the floor. What an author asked for is changed only when it cannot be; the rest is a finding with its fix.
+
+**Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A prop
+the subject stands in (a chip in its board, everyone in the room) hides nothing.
+That is enough to know whether a face is hidden or a view is cut off, and needs no mesh and no renderer. It is an estimate:
+a renderer whose model is wider than its height says can still cross the edge of the frame.
+
+| file | its one job |
+|---|---|
+| `read.js` | the intent read, every problem at once |
+| `moves.js` | travels, turns, what appears and lights up |
+| `things.js` | the scene as the camera knows it at a moment, and where a thing is however it stands |
+| `seen.js` | what the camera sees of a shot's subjects |
+| `shoot.js` | the shots put end to end |
+| `mend.js` | what the camera puts right by itself, a shot at a time |
+| `check.js` | what is wrong with them, for the author |
+| `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
+| `pose.js` | one moment of the plan, as numbers |
+| `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
+| `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |
+
+Not here yet: legs that step as a body walks, hands that hold things, hair and fur, things that push one another.

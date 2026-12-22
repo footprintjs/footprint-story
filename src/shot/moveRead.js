@@ -59,9 +59,10 @@ export function intentFrom(raw, rawScene, f) {
     if (own.cutPast !== undefined) f.say('cutPast', 'belongs to do: \'fly\': an orbit is the move asked for, and never cuts');
     by = own.by === undefined ? f.say('by', `must say how far round, in degrees (at most ${MOST_ORBIT} either way; positive goes from front towards right)`) : degrees(f, own.by, 'by', -MOST_ORBIT, MOST_ORBIT);
     const names = own.around === undefined ? f.say('around', 'must name what the camera circles') : scene ? namesFrom(own.around, scene, f, 'around') : f.say('around', 'names things in the scene: pass it, planCameraMove(intent, scene)');
-    const words = own.from ?? { from: 'front' };
-    if (isObject(words) && (Object.hasOwn(words, 'on') || Object.hasOwn(words, 'shot') || Object.hasOwn(words, 'target'))) f.say('from', 'is the view the orbit starts from ({from, size?, lens?}): around names what it circles');
-    else if (names) from = endFrom({ ...(isObject(words) ? words : { from: words }), on: names }, scene, f, 'from');
+    // the view alone, a name or degrees, or a view with its size and lens
+    const given = own.from ?? 'front', has = (...keys) => isObject(given) && keys.some((k) => Object.hasOwn(given, k));
+    if (has('on', 'shot', 'target')) f.say('from', 'is the view the orbit starts from ({from, size?, lens?}): around names what it circles');
+    else if (names) from = endFrom({ ...(isObject(given) && !has('azimuth', 'elevation') ? given : { from: given }), on: names }, scene, f, 'from');
     on = names ?? [];
   }
   const cutPast = own.cutPast === undefined ? null : degrees(f, own.cutPast, 'cutPast', 0, 180);

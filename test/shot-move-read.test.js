@@ -41,6 +41,15 @@ test('a fly needs both ends; a shot needs the scene; orbit words do not belong',
   assert.deepEqual(problems(() => planCameraMove({ do: 'fly', from: { on: 'dot', from: 'front' }, to: cam }, scene)), ['from.on "dot" has no size to frame: give it an r or a size, or name more things']);
 });
 
+test('an orbit starts from a named view, from degrees, or from a view with its size and lens: the same words the same way', () => {
+  const start = (from) => planCameraMove({ do: 'orbit', around: 'db', by: 40, ...(from === undefined ? {} : { from }) }, scene).from;
+  assert.deepEqual(start({ azimuth: 45, elevation: 30 }), start('front-right high'));
+  assert.deepEqual(start({ azimuth: 45, elevation: 30 }), start({ from: { azimuth: 45, elevation: 30 } }));
+  assert.deepEqual(start({ elevation: 30 }), start('front high'));
+  assert.deepEqual(start(), start('front'));
+  assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 40, from: { azimuth: 45, tilt: 2 } }, scene)), ['from.from.tilt is not a field here (the fields are azimuth, elevation)']);
+});
+
 test('an orbit names what it circles, how far, and a view to start from that names no subject', () => {
   assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', to: cam, cutPast: 10 }, scene)), [
     "to belongs to do: 'fly'; an orbit says how far round: by, in degrees",
@@ -50,7 +59,7 @@ test('an orbit names what it circles, how far, and a view to start from that nam
   ]);
   assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 721 })), [`by is 721: it must be at least -${MOST_ORBIT} and at most ${MOST_ORBIT}`, 'around names things in the scene: pass it, planCameraMove(intent, scene)']);
   assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 30, from: { on: 'cache', from: 'front' } }, scene)), ['from is the view the orbit starts from ({from, size?, lens?}): around names what it circles']);
-  assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 30, from: 'sideways' }, scene)), ["from.from must be a named view such as 'front-left high': one of the eight round the subject, one of high, level, low, or both"]);
+  assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 30, from: 'sideways' }, scene)), ["from.from must be a named view such as 'front-left high': one of the eight round the subject, one of high, level, low, or both; or its angles in degrees, { azimuth: 20, elevation: 45 }"]);
   assert.equal(planCameraMove({ do: 'orbit', around: 'db', by: 30, from: { from: 'back', lens: 'long' } }, scene).from.focal, 2.2);
 });
 
