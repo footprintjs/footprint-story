@@ -10,24 +10,27 @@
  *   {turned: [[r, y], …], sides?}     an outline spun about y, as a lathe cuts it
  *   {text: 'CPU', size, align?, font?} letters, standing, facing +z; `size` as type is measured, font 'plain' or 'mono'
  *   {sheet: [w, h], round?}           a flat sheet, standing, facing +z: a screen, a poster, a label. Only it takes a picture
+ *   {skin: […], melt?, fine?, comb?}  parts melted into one surface that bends (softParts.js says what is soft)
+ *   {cloth: [w, h], held?, …}         a cloth that hangs from where it is held
  *   {parts: […]}                      a group
  *
  * and with any of them: `at`, `turn` [x, y, z] in degrees, `grow`, `paint`, `repeat: {count, step?, turn?}` (the same part
- * again and again, each copy a step and a turn further on), `moves` (see nodes.js), `show` and `hole`: {at?, r, edge?, wide?},
+ * again and again, each copy a step and a turn further on), `moves` (see nodes.js), `loose`, `show` and `hole`: {at?, r, edge?, wide?},
  * a ball of nothing, so what lies behind the part is seen through it, its rim painted `edge`.
  */
 import { pointOf } from '../shot/fields.js';
+import { SKIN_SHAPES, clothFrom, furFrom, looseFrom, skinFrom, unfitForSkin } from './softParts.js';
 
 /** The most a model may hold: bounds, so no data can make a picture that never ends. */
 export const MODEL_LIMITS = Object.freeze({ parts: 40000, listed: 20000, deep: 12, paints: 256, dials: 64, points: 512, text: 200, copies: 2000, pictures: 2000 });
-export const SHAPES = Object.freeze(['box', 'ball', 'bar', 'pipe', 'ring', 'turned', 'text', 'sheet', 'parts']);
+export const SHAPES = Object.freeze(['box', 'ball', 'bar', 'pipe', 'ring', 'turned', 'text', 'sheet', 'skin', 'cloth', 'parts']);
 /** What a surface may be patterned with. */
 export const PATTERNS = Object.freeze(['wood', 'brushed', 'speckle']);
 
 /** The two kinds of type a renderer is asked for; which font each is, is the renderer's to say. */
 export const FONTS = Object.freeze(['plain', 'mono']);
-const PART = [...SHAPES, 'at', 'turn', 'grow', 'paint', 'round', 'thick', 'size', 'align', 'font', 'sides', 'repeat', 'moves', 'show', 'name', 'hole'];
-const PAINT = ['colour', 'metal', 'rough', 'glow', 'show', 'glass', 'pattern', 'lit', 'picture'], PATTERN = ['kind', 'colour', 'size', 'turn'], REPEAT = ['count', 'step', 'turn'], MOVE = ['by', 'from', 'to', 'at', 'turn', 'grow', 'show', 'hole'], HOLE = ['at', 'r', 'edge', 'wide'], PICTURE = ['of', 'by', 'rate'];
+const PART = [...SHAPES, 'at', 'turn', 'grow', 'paint', 'round', 'thick', 'size', 'align', 'font', 'sides', 'repeat', 'moves', 'show', 'name', 'hole', 'loose', 'melt', 'fine', 'comb', 'held', 'limp', 'airy'];
+const PAINT = ['colour', 'metal', 'rough', 'glow', 'show', 'glass', 'pattern', 'lit', 'picture', 'fur', 'soft', 'fuzz'], PATTERN = ['kind', 'colour', 'size', 'turn'], REPEAT = ['count', 'step', 'turn'], MOVE = ['by', 'from', 'to', 'at', 'turn', 'grow', 'show', 'hole'], HOLE = ['at', 'r', 'edge', 'wide'], PICTURE = ['of', 'by', 'rate'];
 const HEX = /^#[0-9a-f]{6}$/i, NAME = /^[\w. -]{1,48}$/, ALIGN = ['left', 'middle', 'right'];
 const share = { least: 0, most: 1 }, above = { least: 0, above: true };
 
@@ -59,7 +62,7 @@ function pictureOf(f, raw, at, dials) {
   return { of: Array.from(own.of, (v, i) => wordOf(f, v, typeof raw === 'string' ? at : `${at}.of[${i}]`)), by, rate: optional(own.rate, 1, (v) => f.number(v, `${at}.rate`, { least: 0, above: true, most: 1000 })) };
 }
 
-/** The paints by name. A paint is a colour and how light takes to it: `glow` is light of its own, `show` below 1 is see-through, `glass` bends what is behind it. A `picture` takes the colour's place, and white shows where it is clear unless a colour is given. */
+/** The paints by name. A paint is a colour and how light takes to it: `glow` is light of its own, `show` below 1 is see-through, `glass` bends what is behind it, `soft` lets light in as skin and wax do, `fuzz` catches it at the edge as cloth and velvet do, `fur` grows on a skin. A `picture` takes the colour's place, and white shows where it is clear unless a colour is given. */
 export function paintsFrom(f, raw, at, dials) {
   if (raw === undefined) return {};
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return f.say(at, "must be paints by name, such as {gold: {colour: '#fbb655', metal: 0.8}}") ?? {};
@@ -71,7 +74,8 @@ export function paintsFrom(f, raw, at, dials) {
     if (own.picture !== undefined && own.pattern !== undefined) f.say(`${here}.pattern`, 'is given with a picture: a surface has one or the other');
     out[name] = { colour: own.picture !== undefined && own.colour === undefined ? '#ffffff' : colourOf(f, own.colour, `${here}.colour`), metal: optional(own.metal, 0, (v) => f.number(v, `${here}.metal`, share)), rough: optional(own.rough, 0.45, (v) => f.number(v, `${here}.rough`, share)),
       glow: optional(own.glow, 0, (v) => f.number(v, `${here}.glow`, { least: 0, most: 1000 })), show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), glass: optional(own.glass, false, (v) => (typeof v === 'boolean' ? v : f.say(`${here}.glass`, 'must be true or false'))),
-      pattern: optional(own.pattern, null, (v) => patternOf(f, v, `${here}.pattern`)), lit: optional(own.lit, null, (v) => litOf(f, v, `${here}.lit`, dials)), picture: optional(own.picture, null, (v) => pictureOf(f, v, `${here}.picture`, dials)) };
+      pattern: optional(own.pattern, null, (v) => patternOf(f, v, `${here}.pattern`)), lit: optional(own.lit, null, (v) => litOf(f, v, `${here}.lit`, dials)), picture: optional(own.picture, null, (v) => pictureOf(f, v, `${here}.picture`, dials)),
+      soft: optional(own.soft, 0, (v) => f.number(v, `${here}.soft`, share)), fuzz: optional(own.fuzz, 0, (v) => f.number(v, `${here}.fuzz`, share)), fur: optional(own.fur, null, (v) => furFrom(f, v, `${here}.fur`)) };
   }
   return out;
 }
@@ -85,6 +89,7 @@ const pointsOf = (f, v, at, wide, words) => {
 /** The shape's own numbers, read. */
 function shapeOf(f, kind, own, at) {
   const v = own[kind], here = `${at}.${kind}`;
+  if (kind === 'cloth') return clothFrom(f, own, at);
   if (kind === 'box') { const size = f.numbers(v, here, 3, above, 'three sizes [width, height, depth], above 0'); return size && { size, round: optional(own.round, 0, (r) => f.number(r, `${at}.round`, { least: 0 })) }; }
   if (kind === 'ball') { const r = typeof v === 'number' ? [v, v, v] : v, size = f.numbers(r, here, 3, above, 'a radius, or three'); return size && { size }; }
   if (kind === 'sheet') { const size = f.numbers(v, here, 2, above, 'two sizes [width, height], above 0'); return size && { size, round: optional(own.round, 0, (r) => f.number(r, `${at}.round`, { least: 0 })) }; }
@@ -122,7 +127,7 @@ function moveOf(f, raw, at, dials, holed) {
 export const SIGNALS = Object.freeze(['time', 'talk', 'lids', 'smile', 'look x', 'look y', 'hand left', 'hand right', 'shown', 'glow']);
 
 /** A list of parts read into `f`: plain data, every default filled in. */
-export function partsFrom(f, raw, at, { paints, dials, holed = false }, deep = 0, count = { n: 0 }) {
+export function partsFrom(f, raw, at, { paints, dials, holed = false, melted = false }, deep = 0, count = { n: 0 }) {
   if (!Array.isArray(raw)) return f.say(at, 'must be a list of parts') ?? [];
   if (deep > MODEL_LIMITS.deep) return f.say(at, `is more than ${MODEL_LIMITS.deep} groups deep`) ?? [];
   const out = [];
@@ -133,18 +138,24 @@ export function partsFrom(f, raw, at, { paints, dials, holed = false }, deep = 0
     if (!own) continue;
     const kinds = SHAPES.filter((k) => own[k] !== undefined);
     if (kinds.length !== 1) { f.say(here, `must be exactly one of ${SHAPES.join(', ')}${kinds.length ? `, not ${kinds.join(' and ')}` : ''}`); continue; }
-    const [kind] = kinds, group = kind === 'parts';
+    const [kind] = kinds, group = kind === 'parts' || kind === 'skin';
+    if (melted && !SKIN_SHAPES.includes(kind)) { f.say(here, `is ${kind === 'skin' ? 'a skin in a skin' : `a ${kind}`}, and a skin is melted from ${SKIN_SHAPES.slice(0, -1).join(', ')} and groups of them: put it beside the skin`); continue; }
+    for (const key of ['show', 'hole']) if (melted && own[key] !== undefined) f.say(`${here}.${key}`, 'is of the whole skin: write it there');
+    if (own.melt !== undefined && !melted && kind !== 'skin') f.say(`${here}.melt`, 'is how far a part of a skin melts into the rest, and this is not in one');
     const part = { kind, at: optional(own.at, [0, 0, 0], (v) => pointOf(f, v, `${here}.at`)), turn: optional(own.turn, [0, 0, 0], (v) => f.numbers(v, `${here}.turn`, 3, {}, 'three turns [x, y, z] in degrees')), grow: optional(own.grow, [1, 1, 1], (v) => growOf(f, v, `${here}.grow`)),
-      show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), name: optional(own.name, null, (v) => wordOf(f, v, `${here}.name`)), moves: optional(own.moves, [], (v) => (Array.isArray(v) && v.length <= 32 ? v.map((m, j) => moveOf(f, m, `${here}.moves[${j}]`, dials, own.hole !== undefined)).filter(Boolean) : f.say(`${here}.moves`, 'must be a list of at most 32 moves') ?? [])), hole: optional(own.hole, null, (v) => (holed ? f.say(`${here}.hole`, 'is in a group that has a hole already: one part has one hole') : holeOf(f, v, `${here}.hole`, paints))), repeat: null };
+      show: optional(own.show, 1, (v) => f.number(v, `${here}.show`, share)), name: optional(own.name, null, (v) => wordOf(f, v, `${here}.name`)), moves: optional(own.moves, [], (v) => (Array.isArray(v) && v.length <= 32 ? v.map((m, j) => moveOf(f, m, `${here}.moves[${j}]`, dials, own.hole !== undefined)).filter(Boolean) : f.say(`${here}.moves`, 'must be a list of at most 32 moves') ?? [])), hole: optional(own.hole, null, (v) => (holed ? f.say(`${here}.hole`, 'is in a group that has a hole already: one part has one hole') : holeOf(f, v, `${here}.hole`, paints))), loose: optional(own.loose, null, (v) => (v === false ? null : looseFrom(f, v, `${here}.loose`))), repeat: null };
     if (own.repeat !== undefined) {
       const r = f.object(own.repeat, `${here}.repeat`, REPEAT);
       if (r) part.repeat = { count: f.number(r.count, `${here}.repeat.count`, { least: 1, most: MODEL_LIMITS.copies }), step: optional(r.step, [0, 0, 0], (v) => pointOf(f, v, `${here}.repeat.step`)), turn: optional(r.turn, [0, 0, 0], (v) => f.numbers(v, `${here}.repeat.turn`, 3, {}, 'three turns [x, y, z] in degrees')) };
       if (r && !Number.isInteger(r.count)) f.say(`${here}.repeat.count`, 'must be a whole number');
     }
-    if (group) part.parts = partsFrom(f, own.parts, `${here}.parts`, { paints, dials, holed: holed || own.hole !== undefined }, deep + 1, count);
-    else {
+    if (group) part.parts = partsFrom(f, own[kind], `${here}.${kind}`, { paints, dials, holed: holed || own.hole !== undefined, melted: melted || kind === 'skin' }, deep + 1, count);
+    if (kind === 'skin') Object.assign(part, skinFrom(f, own, here));
+    else if (melted && own.melt !== undefined) part.melt = f.number(own.melt, `${here}.melt`, { least: 0 });
+    if (!group) {
       part.paint = typeof own.paint === 'string' && Object.hasOwn(paints, own.paint) ? own.paint : f.say(`${here}.paint`, own.paint === undefined ? 'is missing: name one of the model\'s paints' : `"${String(own.paint).slice(0, 48)}" is not one of the model's paints`);
       if (part.paint && kind !== 'sheet' && paints[part.paint].picture) f.say(`${here}.paint`, `"${part.paint}" is a picture, and a picture goes on a sheet: {sheet: [width, height], paint: '${part.paint}'}`);
+      if (part.paint && melted && unfitForSkin(paints[part.paint])) f.say(`${here}.paint`, `"${part.paint}" is ${unfitForSkin(paints[part.paint])}, and a skin's paints are colours that run into one another: put what has it beside the skin`);
       Object.assign(part, shapeOf(f, kind, own, here) ?? {});
     }
     out.push(part);

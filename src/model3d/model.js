@@ -12,10 +12,10 @@
  */
 import { deepFreeze, orRefuse, pointOf, readAll } from '../shot/fields.js';
 import { MODEL_LIMITS, SIGNALS, paintsFrom, partsFrom, wordOf } from './parts.js';
-import { boundsOf, buildParts } from './build.js';
+import { boundsOf, buildParts, shapesOf } from './build.js';
 import { NOWHERE } from './matrix.js';
 
-const SPEC = ['parts', 'paints', 'dials', 'unit', 'body', 'pivot', 'looks'], BODY = ['arms', 'legs', 'folds'], ARMS = ['at', 'long', 'rest'], LEGS = ['at', 'long', 'foot', 'toes'], REST = ['raise', 'out', 'bend', 'twist'];
+const SPEC = ['parts', 'paints', 'dials', 'unit', 'body', 'pivot', 'looks'], BODY = ['arms', 'legs', 'folds', 'neck'], ARMS = ['at', 'long', 'rest'], LEGS = ['at', 'long', 'foot', 'toes'], REST = ['raise', 'out', 'bend', 'twist'];
 const above = { least: 0, above: true };
 /** The size a model is said to have in a way it has none, as letters have no depth: above 0, so it can be divided by. */
 const FLAT = 1e-6;
@@ -37,7 +37,7 @@ function bodyFrom(f, raw, at, dials) {
   if (raw === undefined) return null;
   const own = f.object(raw, at, BODY);
   if (!own) return null;
-  const arms = own.arms === undefined ? null : f.object(own.arms, `${at}.arms`, ARMS), legs = own.legs === undefined ? null : f.object(own.legs, `${at}.legs`, LEGS), long = (v, here) => f.numbers(v, here, 2, above, 'two lengths [upper, lower], above 0'), out = { arms: null, legs: null, folds: null };
+  const arms = own.arms === undefined ? null : f.object(own.arms, `${at}.arms`, ARMS), legs = own.legs === undefined ? null : f.object(own.legs, `${at}.legs`, LEGS), long = (v, here) => f.numbers(v, here, 2, above, 'two lengths [upper, lower], above 0'), out = { arms: null, legs: null, folds: null, neck: own.neck === undefined ? null : pointOf(f, own.neck, `${at}.neck`) };
   if (arms) {
     const rest = arms.rest === undefined ? {} : f.object(arms.rest, `${at}.arms.rest`, REST) ?? {};
     out.arms = { at: pointOf(f, arms.at, `${at}.arms.at`), long: long(arms.long, `${at}.arms.long`), rest: Object.fromEntries(REST.filter((k) => rest[k] !== undefined).map((k) => [k, f.number(rest[k], `${at}.arms.rest.${k}`, { least: -180, most: 180 })])) };
@@ -49,7 +49,7 @@ function bodyFrom(f, raw, at, dials) {
 
 /** The sole a foot rolls on, from the left foot as it is drawn: how far it goes under the ankle, before it and behind it. */
 function soleOf(nodes, solids, ankle) {
-  const foot = nodes.findIndex((n) => n.name === 'foot left'), inFoot = (i) => i === foot || (i > 0 && inFoot(nodes[i].parent)), own = foot < 0 ? [] : solids.filter((s) => inFoot(s.node));
+  const foot = nodes.findIndex((n) => n.name === 'foot left'), inFoot = (i) => i === foot || (i > 0 && inFoot(nodes[i].parent)), own = foot < 0 ? [] : shapesOf(solids).filter((s) => inFoot(s.node));
   if (!own.length) return { down: ankle, toe: 0, heel: 0 };
   // measured from the ankle, which is the foot's own zero: a limb is put where the body says, wherever it was written
   const [lo, hi] = boundsOf({ nodes: nodes.map((n, i) => (i === foot ? { parent: -1, m: NOWHERE } : n)), solids: own });
@@ -68,10 +68,11 @@ export function modelFrom(raw, f, at = '') {
   const { nodes, solids } = buildParts(parts, f);
   if (f.problems.length > before) return null;
   if (!solids.length) return f.say(here('parts'), 'has no shape in it');
+  if (body?.neck) { const heads = nodes.filter((n) => n.name === 'head'); if (!heads.length) return f.say(`${here('body')}.neck`, "turns a part named 'head', and the model has none"); for (const n of heads) n.at = body.neck; }
   if (body?.legs) body.legs.sole = soleOf(nodes, solids, body.legs.foot[1]);
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));
-  const [lo, hi] = boundsOf({ nodes, solids: body ? solids.filter((s) => !inLimb(s.node)) : solids }), bottom = body?.legs ? 0 : lo[1];
+  const [lo, hi] = boundsOf({ nodes, solids: body ? shapesOf(solids).filter((s) => !inLimb(s.node)) : solids }), bottom = body?.legs ? 0 : lo[1];
   return { unit, dials, paints, nodes, solids, body, looks, size: [hi[0] - lo[0], hi[1] - bottom, hi[2] - lo[2]].map((v) => Math.max(FLAT, v * unit)), middle: [(lo[0] + hi[0]) / 2, (bottom + hi[1]) / 2, (lo[2] + hi[2]) / 2].map((v) => v * unit), pivot: pivot ?? [0, (bottom + hi[1]) / 2, 0] };
 }
 

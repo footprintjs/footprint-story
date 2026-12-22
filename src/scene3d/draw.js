@@ -4,19 +4,23 @@
  *   buildScene3d(plan, models)  → { frame, look, paints, objects, pictures, … }                                  once
  *   drawScene3d(built, t)       → { t, camera, eye, at: {object: [12 numbers]}, lit, shown, holes, pictured }    each frame
  *
+ * A skin is one object, its `at` twelve numbers for each of its bones: how far that has gone since the skin was made. A cloth
+ * is one too, its `at` where each of its points is, [x, y, z …], in the scene.
+ *
  * An object is every solid of one paint on one node: a renderer makes a mesh of it and never opens it again. WHY the whole
  * of a pose is worked out here: a knee, a blink or a drawer is the same maths whoever draws it, so a renderer is told where
  * things are and never why, and two of them agree.
  */
 import { deepFreeze } from '../shot/fields.js';
 import { readModel, stretchOf } from '../model3d/model.js';
-import { inside, placed } from '../model3d/matrix.js';
+import { NOWHERE, inside, placed } from '../model3d/matrix.js';
 import { nodesAt } from '../model3d/nodes.js';
-import { limbsAt, sinkOf } from '../model3d/body.js';
+import { limbsAsMade, limbsAt, rigOf, sinkOf } from '../model3d/body.js';
+import { farOf, goneOf, madeAt, skinOf } from '../model3d/skin/skin.js';
 import { poseAt } from './pose.js';
+import { softOf } from './softly.js';
 
-const LIMB = /^(arm|leg) (left|right) (upper|lower)$|^(hand|foot) (left|right)$/;
-const digits = (v) => Math.round(v * 1e5) / 1e5 + 0;
+const digits = (v) => Math.round(v * 1e5) / 1e5 + 0, fine = (v) => Math.round(v * 1e7) / 1e7 + 0;
 
 /** A thing nobody drew yet: a block of its size, so a scene can be seen before it has models. */
 const standIn = ([w, h, d], round) => ({ paints: { body: { colour: '#8a94a6', rough: 0.6 } }, parts: [round ? { ball: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], paint: 'body' } : { box: [w, h, d], round: Math.min(w, h, d) * 0.12, at: [0, h / 2, 0], paint: 'body' }] });
@@ -48,6 +52,7 @@ export function buildScene3d(given, models = {}) {
       return name;
     };
     for (const s of model.solids) {
+      if (s.kind === 'skin' || s.kind === 'cloth') { objects.push(softObject(thing, model, s, painted)); continue; }
       const part = model.nodes[s.node].name, key = `${thing.name}/${s.node}${part ? ` ${part}` : ''}/${s.paint}`;
       if (!byKey.has(key)) { const hole = holeOver(model.nodes, s.node); byKey.set(key, { name: key, thing: thing.name, node: s.node, paint: painted(s.paint), solids: [], ...(hole ? { hole: { edge: hole.edge === null ? null : painted(hole.edge) } } : {}) }); }
       const { node, paint: _, ...solid } = s;
@@ -58,7 +63,21 @@ export function buildScene3d(given, models = {}) {
     things.push({ kind, name: thing.name, model, scale: model.unit * (kind === 'cast' ? thing.height / model.size[1] : 1), stretch });
     objects.push(...byKey.values());
   }
+  const tall = Math.max(0, ...plan.cast.map((c) => c.height));
+  for (const thing of things) Object.assign(thing, { tall, wind: plan.look.wind });
   return deepFreeze({ version: 1, seconds: plan.seconds, fps: plan.fps, frame: plan.frame, look: plan.look, plan, things, paints, objects, pictures: [...pictures].sort() });
+}
+
+/** A model's nodes as its skins are made: every dial at rest, a body's arms out from its sides. */
+const asMade = (model) => nodesAt(model.nodes, NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
+
+/** A skin or a cloth as an object of its own. A skin's surface is made here, once. */
+function softObject(thing, model, solid, painted) {
+  const name = `${thing.name}/${solid.node}/${solid.kind} ${model.solids.indexOf(solid)}`, same = { name, thing: thing.name, node: solid.node };
+  if (solid.kind === 'cloth') { const { node: _n, paint, m: _m, held: _h, limp: _l, airy: _a, ...cloth } = solid; return { ...same, solid: model.solids.indexOf(solid), paint: painted(paint), solids: [cloth] }; }
+  const places = asMade(model), others = model.solids.flatMap((s) => { const far = farOf(s, inside(places[s.node], s.m ?? NOWHERE)); return far ? [far] : []; });
+  const { bones, ...skin } = skinOf(solid, places, model.paints, others), paints = skin.paints.map(painted);
+  return { ...same, bones, made: madeAt(bones, places), paint: paints[0], solids: [{ ...skin, paints }] };
 }
 
 /** How far a thing leans the way it faces and to its own side, in degrees: `lean` is toward the scene's +x and +z, however it is turned. */
@@ -67,23 +86,32 @@ function leaning({ lean: [x, z], turn }) { const c = Math.cos(turn * Math.PI / 1
 const looking = (pose) => ({ 'look x': Math.max(-1, Math.min(1, (pose.eyes.yaw + pose.head.yaw * 0.5) / 30)), 'look y': Math.max(-1, Math.min(1, (pose.eyes.pitch + pose.head.pitch * 0.5) / 20)) });
 
 /** One of the cast's nodes: its body placed, its limbs moved, its face's dials turned. */
-function castNodes({ model, scale }, pose) {
+function castNodes({ model, scale }, pose, swung = null) {
   const { body, looks, pivot } = model, legs = Boolean(body?.legs), drop = legs ? (pose.squash - 1) * model.size[1] / model.unit : 0, breath = legs ? pose.breath * model.size[1] / model.unit * 0.008 : 0, lean = leaning(pose);
   const ground = placed(pose.at, [0, pose.turn, 0], scale), nod = pose.head.pitch * looks, stand = placed(pose.at, [0, pose.turn + pose.head.yaw * looks, 0], legs ? scale : [scale / Math.sqrt(pose.squash), scale * pose.squash, scale / Math.sqrt(pose.squash)]);
   const held = inside(inside(stand, placed([pivot[0], pivot[1] + drop + breath, pivot[2]], [pose.tilt + lean.ahead - nod, 0, -lean.aside + pose.sway + pose.head.roll * looks])), placed(pivot.map((v) => -v)));
   // a body in the air, or with its legs away, has nothing to reach the ground with
   const out = body?.folds ? pose.dials[body.folds] : 1, sink = (1 - pose.air) * Math.max(0, Math.min(1, out)) * sinkOf(body, { root: held, ground, feet: pose.feet, size: scale }), root = sink ? held.map((v, i) => (i === 10 ? v - sink : v)) : held;
   const state = { ...pose.dials, time: pose.t, shown: 1, talk: pose.mouth.open, lids: pose.lids, smile: Math.max(0, pose.smile), ...looking(pose), 'hand left': pose.arms.left.open, 'hand right': pose.arms.right.open };
-  const limbs = body ? limbsAt(body, { root, ground, arms: pose.arms, out, air: pose.air, size: scale, feet: pose.feet }) : null;
-  return { nodes: nodesAt(model.nodes, root, state, limbs && ((n) => (n.name && LIMB.test(n.name) && limbs[n.name] ? { m: limbs[n.name] } : null))), state };
+  const turned = [-pose.head.pitch, pose.head.yaw, pose.head.roll].map((v) => v * (1 - looks));
+  const limbs = body ? limbsAt(body, { root, ground, arms: pose.arms, out, air: pose.air, size: scale, feet: pose.feet, head: turned }) : null;
+  return { nodes: nodesAt(model.nodes, root, state, limbs && rigOf(limbs), swung), state };
 }
 
-function propNodes({ model, scale, stretch }, pose, t) {
+function propNodes({ model, scale, stretch }, pose, t, swung = null) {
   // stretched first and tipped after, about the middle it then has: the other way round, a tipped prop would lean out of square
   const pivot = model.pivot.map((v, i) => v * stretch[i]), lean = leaning(pose), tipped = placed(pivot, [pose.tilt + lean.ahead, 0, -lean.aside]);
   const root = inside(placed(pose.at, [0, pose.turn, 0], scale * Math.max(1e-4, pose.scale)), inside(tipped, placed(pivot.map((v) => -v), [0, 0, 0], stretch)));
   const state = { ...pose.dials, time: t, shown: pose.scale > 0.001 ? 1 : 0, glow: pose.glow };
-  return { nodes: nodesAt(model.nodes, root, state), state };
+  return { nodes: nodesAt(model.nodes, root, state, null, swung), state };
+}
+
+const nodesOf = (thing, pose, swung) => (thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }, swung) : propNodes(thing, pose.props[thing.name], pose.t, swung));
+/** What is loose in each built scene, worked out as far as it has been asked for. Beside the scene and not in it: a built scene is frozen. */
+const SOFT = new WeakMap();
+function softIn(built) {
+  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf(thing, (t, swung) => nodesOf(thing, poseAt(built.plan, t), swung).nodes)])));
+  return SOFT.get(built);
 }
 
 /** How bright a paint is with its dials as they are. */
@@ -99,12 +127,12 @@ function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?
  * `pictured` the name of the picture each picture paint shows.
  */
 export function drawScene3d(built, t) {
-  const pose = poseAt(built.plan, t), at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, things = new Map();
-  for (const thing of built.things) things.set(thing.name, thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }) : propNodes(thing, pose.props[thing.name], pose.t));
+  const pose = poseAt(built.plan, t), at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, things = new Map(), soft = softIn(built);
+  for (const thing of built.things) { const own = soft.get(thing.name)?.(pose.t); things.set(thing.name, { ...nodesOf(thing, pose, own?.swung), cloths: own?.cloths, model: thing.model }); }
   for (const o of built.objects) {
-    const { nodes, state } = things.get(o.thing), node = nodes[o.node], paint = built.paints[o.paint];
+    const { nodes, state, cloths, model } = things.get(o.thing), node = nodes[o.node], paint = built.paints[o.paint];
     if (node.show < 0.004) { shown[o.name] = 0; continue; }
-    at[o.name] = node.m.map(digits);
+    at[o.name] = o.bones ? goneOf(o.bones, o.made, nodes.map((n) => n.m)).map(fine) : o.solid === undefined ? node.m.map(digits) : Array.from(cloths.get(model.solids[o.solid]), digits);
     if (node.show < 1) shown[o.name] = digits(node.show);
     if (paint.lit) lit[o.name] = digits(litBy(paint, state));
     if (paint.picture) pictured[o.name] = pictureAt(paint.picture, state);
