@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { MODEL_LIMITS, faceScreen, modelProblems, readModel, robotLimbs } from '../model3d.js';
-import { buildScene3d, drawScene3d, planScene3d } from '../scene3d.js';
+import { buildScene3d, drawScene3d, planScene3d, sceneAt } from '../scene3d.js';
+import { inside, pointIn } from '../src/model3d/matrix.js';
 
 const paints = { shell: { colour: '#e4d2bb', metal: 0.3 }, joint: { colour: '#1a202b' }, light: { colour: '#67cbff', glow: 3, lit: { talk: 5 } } };
 const box = (size, at = [0, 0, 0], more = {}) => ({ box: size, at, paint: 'shell', ...more });
@@ -49,6 +50,28 @@ test('a dial moves its part from how it is written to where it says, and no furt
   assert.equal(lid(0.5)?.[1] ?? 0, 0, 'not there yet');
   near(lid(1.5), [2, 0.5], 'half way');
   near(lid(2.9), [3, 1], 'there');
+});
+
+test('a prop given a size is drawn at that size, where the camera framed it, and stays square when it is tipped and turned', () => {
+  const models = { chest: { paints, parts: [box([2, 1, 1], [0.5, 0.5, 0])] } }, prop = (more) => ({ name: 'chest', model: 'chest', at: [1, 0, 2], ...more });
+  const boxAt = (more) => {
+    const plan = planScene3d({ seconds: 1, models, props: [prop(more)], shots: [{ at: 0, on: 'chest', from: 'front' }] }), built = buildScene3d(plan, models), [o] = built.objects, m = drawScene3d(built, 0).at[o.name];
+    const { m: own, size } = o.solids[0], out = [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => pointIn(inside(m, own), [i * size[0], j * size[1], k * size[2]].map((v) => v / 2)))));
+    return { m, least: [0, 1, 2].map((k) => Math.min(...out.map((p) => p[k]))), most: [0, 1, 2].map((k) => Math.max(...out.map((p) => p[k]))), thing: sceneAt(plan, null, 0, null).things[0] };
+  };
+  const plain = boxAt({}), big = boxAt({ size: [6, 3, 0.5] });
+  near([...plain.least, ...plain.most], [0.5, 0, 1.5, 2.5, 1, 2.5], 'its own size');
+  near([...big.least, ...big.most], [-0.5, 0, 1.75, 5.5, 3, 2.25], 'stretched to the size it was given');
+  for (const b of [plain, big, boxAt({ size: [6, 3, 0.5], turn: 90 })]) near(b.thing.at, b.least.map((v, k) => (v + b.most[k]) / 2), 'what the camera frames is what is drawn');
+  const { m } = boxAt({ size: [6, 3, 0.5], tilt: 40, turn: 25 }), [x, y, z] = [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
+  for (const pair of [[x, y], [y, z], [z, x]]) assert.ok(Math.abs(dot(...pair)) < 1e-3, 'no lean between its sides');
+});
+
+test('a plan kept as JSON stays its owner\'s to edit once it is built', () => {
+  const plan = JSON.parse(JSON.stringify(planScene3d({ seconds: 1, props: [{ name: 'card', size: [1, 1, 1] }], shots: [{ at: 0, on: 'card' }] })));
+  const built = buildScene3d(plan);
+  plan.props[0].at = [9, 9, 9];
+  assert.notDeepEqual(built.plan.props[0].at, [9, 9, 9]);
 });
 
 test('arms and legs reach from their joints: bones keep their length, feet stand on the ground, and a body in the air tucks them', () => {

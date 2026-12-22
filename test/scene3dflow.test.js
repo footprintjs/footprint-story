@@ -25,7 +25,7 @@ test('a scene the camera can mend goes round again, and its record says what was
   try {
     const sink = fileSink(file), control = controlDepRecorder(), { plan, snapshot } = await runScene3dFlow(rushed, { sink, recorders: [control] });
     await sink.close();
-    assert.deepEqual(stages(snapshot), ['read', 'move', 'shoot', 'check', 'decide', 'fix', 'shoot', 'check', 'decide', 'done', 'collect']);
+    assert.deepEqual(stages(snapshot), ['read', 'move', 'shoot', 'decide', 'fix', 'shoot', 'decide', 'done', 'act', 'collect']);
     assert.match(plan.fixes[0], /shot 2 cuts: a comfortable flight takes/);
     const why = await whyFromRecord({ file, control: controlEdges(snapshot.commitLog, control), key: 'camera' });
     assert.match(why, /shoot/);
@@ -35,13 +35,17 @@ test('a scene the camera can mend goes round again, and its record says what was
 
 test('a scene with nothing to mend goes straight through', async () => {
   const { snapshot } = await runScene3dFlow({ seconds: 2, cast: [{ name: 'robo' }], shots: [{ at: 0, on: 'robo' }] });
-  assert.deepEqual(stages(snapshot), ['read', 'move', 'shoot', 'check', 'decide', 'done', 'collect']);
+  assert.deepEqual(stages(snapshot), ['read', 'move', 'shoot', 'decide', 'done', 'act', 'collect']);
   assert.equal(snapshot.sharedState.why, 'go on: nothing to put right');
 });
 
 test('a scene that cannot be read is refused in the planner\'s words, and options it does not know are too', async () => {
   let words; try { planScene3d({ seconds: 2 }); } catch (e) { words = e.message; }
   await assert.rejects(runScene3dFlow({ seconds: 2 }), { message: words });
+  const live = { ...rushed, cast: [{ name: () => 'robo' }] };
+  try { planScene3d(live); } catch (e) { words = e.message; }
+  await assert.rejects(runScene3dFlow(live), { message: words }, 'what a run cannot keep is refused in the same words');
+  await assert.rejects(runScene3dFlow(new Proxy(rushed, {})), { name: 'DataCloneError' }, 'and what can be read but not kept, in the copy\'s own');
   await assert.rejects(runScene3dFlow(rushed, { sinks: 1 }), /options are sink, recorders — not "sinks"/);
   await assert.rejects(runScene3dFlow(rushed, []), /not a list/);
   await assert.rejects(runScene3dFlow(rushed, { recorders: 1 }), /recorders are a list/);

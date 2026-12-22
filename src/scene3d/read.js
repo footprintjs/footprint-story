@@ -12,7 +12,8 @@ import { MOODS } from '../face/moods.js';
 import { GESTURES } from '../face/gestures.js';
 import { modelFrom } from '../model3d/model.js';
 import { colourOf } from '../model3d/parts.js';
-import { sceneAt } from './things.js';
+import { stretchOf } from '../model3d/matrix.js';
+import { bodyOf, isFace, sceneAt } from './things.js';
 
 /** The most a scene may hold: bounds, so no input can make a plan that never ends. */
 export const SCENE3D_LIMITS = Object.freeze({ seconds: 600, cast: 12, props: 64, shots: 64, acts: 1000, words: 5000, text: 400, models: 32, lights: 32 });
@@ -29,7 +30,9 @@ const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 's
 const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
 const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
 const PLAIN = ['robot', 'box', 'ball'];
-const KEPT = new Set(['camera', 'ahead', 'all']), HEX = /^#[0-9a-f]{6}$/i, FACE = '.face';
+const KEPT = new Set(['camera', 'ahead', 'all', '__proto__']), HEX = /^#[0-9a-f]{6}$/i, MOST_COLOURS = 24;
+/** The shortest a change or a flight may take, in seconds: less is no time at all to the maths. */
+const LEAST_SECONDS = 1e-3;
 
 const oneOf = (f, v, words, at) => (typeof v === 'string' && words.includes(v) ? v : f.say(at, `must be ${words.map((w) => `'${w}'`).join(' or ')}`));
 const flag = (f, v, otherwise, at) => (v === undefined ? otherwise : typeof v === 'boolean' ? v : f.say(at, 'must be true or false'));
@@ -43,8 +46,9 @@ const listOf = (f, v, most, at, each) => {
 function coloursFrom(f, v, at) {
   if (v === undefined) return {};
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return f.say(at, "must be colours by name, such as {body: '#f4f4f0'}");
-  const out = {};
-  for (const [key, colour] of Object.entries(v).slice(0, 24)) {
+  const out = {}, entries = Object.entries(v);
+  if (entries.length > MOST_COLOURS) return f.say(at, `has ${entries.length} colours, and ${MOST_COLOURS} is the most`) ?? out;
+  for (const [key, colour] of entries) {
     const name = f.name(key, `${at} name`, { most: 32 });
     if (typeof colour !== 'string' || !HEX.test(colour)) f.say(`${at}.${name}`, "must be a colour as six hex digits, such as '#1f6feb'");
     else if (name) out[name] = colour.toLowerCase();
@@ -55,7 +59,7 @@ function coloursFrom(f, v, at) {
 function nameOf(f, v, at, seen) {
   const name = f.name(v, at);
   if (!name) return null;
-  if (KEPT.has(name) || name.endsWith(FACE)) return f.say(at, `is "${name}", which a scene keeps for itself: choose another name`);
+  if (KEPT.has(name) || isFace(name)) return f.say(at, `is "${name}", which a scene keeps for itself: choose another name`);
   if (seen.has(name)) return f.say(at, `"${name}" is already in the scene: names must differ`);
   seen.add(name);
   return name;
@@ -112,8 +116,9 @@ function propFrom(f, raw, at, seen, models) {
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const text = own.text === undefined ? null : typeof own.text === 'string' && own.text.length <= SCENE3D_LIMITS.text ? own.text : f.say(`${at}.text`, `must be text, at most ${SCENE3D_LIMITS.text} characters`);
+  const size = own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0');
   return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'box', `${at}.model`, models),
-    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), size: own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0'), middle: own.size === undefined ? model?.middle ?? null : null,
+    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), size, middle: model && size ? stretchOf(size, model.size).map((k, i) => k * model.middle[i]) : null,
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), round: flag(f, own.round, own.model === 'ball', `${at}.round`),
     glow: own.glow === undefined ? 0 : f.number(own.glow, `${at}.glow`, { least: 0, most: 1 }), dials: dialsOf(f, own.set, model, `${at}.set`), colours: coloursFrom(f, own.colours, `${at}.colours`), text };
 }
@@ -135,9 +140,10 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
   if (!own) return null;
   const verbs = ACT_VERBS.filter((v) => own[v] !== undefined), who = f.name(own.who, `${at}.who`), actor = cast.find((c) => c.name === who), prop = props.find((p) => p.name === who);
   if (who && !actor && !prop) return f.say(`${at}.who`, `"${who}" is not in the scene (it has ${[...cast, ...props].map((x) => `"${x.name}"`).slice(0, 8).join(', ')})`);
+  if (!who) return null;
   if (verbs.length !== 1) return f.say(at, `must do exactly one of ${ACT_VERBS.join(', ')}${verbs.length ? `, not ${verbs.join(' and ')}: write two acts` : ''}`);
   const [verb] = verbs, v = own[verb], act = { who, at: timeOf(f, own.at, seconds, `${at}.at`), do: verb };
-  if (own.seconds !== undefined) act.seconds = f.number(own.seconds, `${at}.seconds`, { least: 0, most: SCENE3D_LIMITS.seconds, above: true });
+  if (own.seconds !== undefined) act.seconds = f.number(own.seconds, `${at}.seconds`, { least: LEAST_SECONDS, most: SCENE3D_LIMITS.seconds });
   if (own.hand !== undefined) act.hand = oneOf(f, own.hand, ['left', 'right'], `${at}.hand`);
   if (own.by !== undefined) act.by = oneOf(f, own.by, TRAVELS, `${at}.by`);
   if (own.hand !== undefined && verb !== 'gesture') f.say(`${at}.hand`, 'belongs to a gesture');
@@ -168,11 +174,13 @@ function shotFrom3d(f, raw, at, { seconds, scene }) {
   const words = Object.fromEntries(['on', 'from', 'size', 'place', 'lens', 'focus', 'blur'].filter((k) => own[k] !== undefined).map((k) => [k, own[k]]));
   const read = scene && shotFrom({ from: 'front', ...words }, scene, f, at), when = timeOf(f, own.at, seconds, `${at}.at`);
   const shot = { at: when, do: own.do === undefined ? null : oneOf(f, own.do, SHOT_DOS, `${at}.do`), ...(read ?? {}), chosen: own.from === undefined, asked: own.do !== undefined };
-  if (own.seconds !== undefined) shot.seconds = f.number(own.seconds, `${at}.seconds`, { least: 0, most: SCENE3D_LIMITS.seconds, above: true });
+  if (own.seconds !== undefined) shot.seconds = f.number(own.seconds, `${at}.seconds`, { least: LEAST_SECONDS, most: SCENE3D_LIMITS.seconds });
   if (own.seconds !== undefined && own.do === 'cut') f.say(`${at}.seconds`, 'belongs to a fly: a cut takes no time');
   shot.drift = own.drift === undefined ? null : oneOf(f, own.drift, DRIFTS, `${at}.drift`);
+  // a body has its face with it: named beside it, the face is no second subject, and neither hides the other
+  if (read) shot.on = read.on.filter((n) => !isFace(n) || !read.on.includes(bodyOf(n)));
   shot.follow = flag(f, own.follow, false, `${at}.follow`);
-  if (shot.follow && read && read.on.length !== 1) f.say(`${at}.follow`, 'follows one thing: name one in `on`');
+  if (shot.follow && read && shot.on.length !== 1) f.say(`${at}.follow`, 'follows one thing: name one in `on`');
   return shot;
 }
 

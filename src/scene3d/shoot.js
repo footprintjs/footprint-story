@@ -2,41 +2,51 @@
  * Shooting: the shots as one camera over time, each held view reached by a cut or a flight that starts from exactly where the
  * camera is. The views, the flights and their pace are the shot door's (src/shot/); this only puts them end to end.
  *
- * Two rules of its own. A shot that names no `from` takes the first view, from the front round, in which its subject is
- * clear. And the floor is solid: a view from below stands as low as the floor lets it (a fix the check asks for).
+ * A shot that names no `from` takes the first view, from the front round, in which its subject is clear. One that cannot be as
+ * it was asked is put right (mend.js) before the next is planned, because the next starts from where this one leaves the camera.
  */
 import { minJerk } from '../timing/minJerk.js';
-import { frameOf } from '../shot/camera.js';
+import { shotCamera } from '../shot/camera.js';
+import { orRefuse, readAll } from '../shot/fields.js';
 import { planCameraMove, sampleCameraMove } from '../shot/move.js';
+import { readScene } from '../shot/scene.js';
+import { FLOOR, mendFor, raised } from './mend.js';
 import { placeAt } from './moves.js';
-import { faultsAt, namedBy } from './seen.js';
-import { sceneAt } from './things.js';
+import { faultsAt } from './seen.js';
+import { bodyOf, sceneAt } from './things.js';
 
 /** `drift` is how far a held shot creeps, as a share of its distance, over the whole hold; `floor` how high the eye stays, as
  *  a share of the distance. `views` are tried in this order when a shot names none. Starting choices, ours. */
-export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: 0.02, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
+export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: FLOOR, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
 
 const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.place === undefined ? {} : { place: s.place }), ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
-export const eyeHeight = (c) => c.target[1] + c.distance * Math.sin(c.elevation);
-
-const bodyOf = (name) => name.replace(/\.face$/, '');
+/** Everything a shot names, its focus too. */
+const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : [])];
 
 /** When what a shot is on has come to rest in it: the end of the last travel that starts before the next view. */
 export const restsAt = (moves, on, from, until) => on.reduce((t, name) => moves[bodyOf(name)].places.reduce((n, m) => (m.at < until ? Math.max(n, m.at + m.seconds) : n), t), from);
 
+/** The first view in which a shot's subject is clear, else the one with least wrong: {from, camera}. A view the shot cannot
+ *  have (its focus is behind the camera from there) is passed over, and refused only when there is no other. */
+function clearView(plan, s, view, when) {
+  let best = null, refused = null;
+  for (const from of SHOOTING.views) {
+    const read = view(from);
+    if (read.problems.length) { refused ??= read; continue; }
+    const faults = faultsAt(plan, s, read.value, when).length;
+    if (!faults) return { from, camera: read.value };
+    if (!best || faults < best.faults) best = { from, camera: read.value, faults };
+  }
+  return best ?? orRefuse(refused, '3D scene');
+}
+
 /** The view of a shot: {camera, from}. WHY framed where its subject comes to rest: a held camera waits where the action
  *  arrives, so a body walks into the picture and not out of it. One that follows is framed where the subject is as it lands. */
-function viewOf3d(plan, s, landed, raise, until) {
-  const when = s.follow ? landed : Math.min(until, restsAt(plan.moves, s.on, landed, until));
-  const scene = sceneAt(plan, plan.moves, when, namedBy(s)), frame = (from) => frameOf(wordsOfShot(s, from), scene);
-  let from = s.from, camera = null;
-  if (s.chosen) {
-    const tried = SHOOTING.views.map((v) => { const c = frame(v); return { from: v, camera: c, faults: faultsAt(plan, s, c, when).length }; });
-    ({ from, camera } = tried.find((v) => !v.faults) ?? tried.reduce((a, b) => (b.faults < a.faults ? b : a)));
-  }
-  camera ??= frame(from);
-  if (raise) camera = { ...camera, elevation: Math.max(camera.elevation, Math.asin(Math.max(-1, Math.min(1, (SHOOTING.floor * camera.distance - camera.target[1]) / camera.distance)))) };
-  return { from, camera };
+function viewOf3d(plan, i, landed, raise, until) {
+  const s = plan.shots[i], when = s.follow ? landed : Math.min(until, restsAt(plan.moves, s.on, landed, until));
+  const scene = readScene(sceneAt(plan, plan.moves, when, namedBy(s))), view = (from) => readAll((f) => shotCamera(wordsOfShot(s, from), scene, f, `shots[${i}]`));
+  const { from, camera } = s.chosen ? clearView(plan, s, view, when) : { from: s.from, camera: orRefuse(view(s.from), '3D scene') };
+  return { from, camera: raise ? raised(camera) : camera };
 }
 
 /** A held camera creeping at t: in or out along its look, or to a side, from rest to rest. */
@@ -80,25 +90,32 @@ export function pathOf(segments, moves, s, rate = 12) {
   }) };
 }
 
-/** The shots as segments, end to end: [{at, landed, until, do, on, from, camera, move, drift, follow, leaves, reason}]. `fixes` are what a check asked for. */
-export function planShooting(plan, fixes = []) {
-  const segments = [];
-  plan.shots.forEach((s, i) => {
-    const until = plan.shots[i + 1]?.at ?? plan.seconds, mine = fixes.filter((x) => x.shot === i), raise = mine.some((x) => x.do === 'raise'), squeeze = mine.find((x) => x.do === 'seconds'), cut = mine.some((x) => x.do === 'cut');
-    const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? bodyOf(s.on[0]) : null, leaves: segments.at(-1)?.follow ?? null };
-    if (s.do === 'fly' && !cut) {
-      const from = cameraAt(segments, plan.moves, s.at), seconds = squeeze?.to ?? s.seconds;
-      const fly = (landed) => { const view = viewOf3d(plan, s, landed, raise, until); return { ...view, move: planCameraMove({ do: 'fly', from, to: view.camera, who: `shot ${i + 1}`, ...(seconds ? { seconds } : {}) }) }; };
-      // framed where things stand when it lands, and when that is depends on the flight: one more look settles it
-      let shot = fly(s.at + (seconds ?? 1.5));
-      if (shot.move.kind !== 'cut') shot = fly(s.at + shot.move.seconds);
-      if (shot.move.kind !== 'cut') { segments.push({ ...base, do: 'fly', from: shot.from, landed: +(s.at + shot.move.seconds).toFixed(4), camera: shot.move.to, move: shot.move, reason: shot.move.reason }); return; }
-      const view = viewOf3d(plan, s, s.at, raise, until);
-      segments.push({ ...base, do: 'cut', from: view.from, landed: s.at, camera: view.camera, move: null, reason: shot.move.reason });
-      return;
-    }
-    const { from, camera } = viewOf3d(plan, s, s.at, raise, until);
-    segments.push({ ...base, do: 'cut', from, landed: s.at, camera, move: null, reason: cut ? mine.find((x) => x.do === 'cut').why : i ? 'do: \'cut\', as asked' : 'the first view' });
-  });
+/** Shot `i` as a segment, reached from the segments before it, with the fixes it was given. */
+function segmentOf(plan, segments, i, fixes) {
+  const s = plan.shots[i], until = plan.shots[i + 1]?.at ?? plan.seconds, mine = (what) => fixes.find((x) => x.shot === i && x.do === what), raise = Boolean(mine('raise')), cut = mine('cut');
+  const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? bodyOf(s.on[0]) : null, leaves: segments.at(-1)?.follow ?? null };
+  let reason = cut ? cut.why : i ? 'do: \'cut\', as asked' : 'the first view';
+  if (s.do === 'fly' && !cut) {
+    const from = cameraAt(segments, plan.moves, s.at), seconds = mine('seconds')?.to ?? s.seconds;
+    const fly = (landed) => { const view = viewOf3d(plan, i, landed, raise, until); return { ...view, move: planCameraMove({ do: 'fly', from, to: view.camera, who: `shot ${i + 1}`, ...(seconds ? { seconds } : {}) }) }; };
+    // framed where things stand when it lands, and when that is depends on the flight: one more look settles it
+    let shot = fly(s.at + (seconds ?? 1.5));
+    if (shot.move.kind !== 'cut') shot = fly(s.at + shot.move.seconds);
+    if (shot.move.kind !== 'cut') return { ...base, do: 'fly', from: shot.from, landed: s.at + shot.move.seconds, camera: shot.move.to, move: shot.move, reason: shot.move.reason };
+    reason = shot.move.reason;
+  }
+  const { from, camera } = viewOf3d(plan, i, s.at, raise, until);
+  return { ...base, do: 'cut', from, landed: s.at, camera, move: null, reason };
+}
+
+/** The shots as segments, end to end: [{at, landed, until, do, on, from, camera, move, drift, follow, leaves, reason}], as far
+ *  as the first that needs putting right with a fix it was not given. `soFar` is what an earlier call gave, whose last shot the
+ *  newest fix is for: the shots before it are settled and stay as they are. */
+export function planShooting(plan, fixes = [], soFar = []) {
+  const segments = soFar.slice(0, -1);
+  while (segments.length < plan.shots.length) {
+    segments.push(segmentOf(plan, segments, segments.length, fixes));
+    if (mendFor(plan, segments, fixes)) break;
+  }
   return segments;
 }

@@ -23,16 +23,16 @@ read --> move
 move["move"]
 move --> shoot
 shoot["shoot"]
-shoot --> check
-check["check"]
-check --> decide
+shoot --> decide
 decide["decide"]
 decide --> fix
 fix["shoot again"]
 fix --> shoot
 decide --> done
-done["act"]
-decide --> collect
+done["check"]
+decide --> act
+act["act"]
+act --> collect
 collect["collect"]
 ```
 
@@ -40,11 +40,11 @@ collect["collect"]
 
 - **read** (`read`, stage) — Read the scene: who, what, the words, the acts and the shots; every problem at once
 - **move** (`move`, stage) — Where each thing is over time: travels, turns, what appears and what lights up
-- **shoot** (`shoot`, stage) — Put the shots end to end: frame each subject, fly or cut to it, take the fixes the check asked for
-- **check** (`check`, stage) — Look through the camera with no renderer: is the subject seen, does each flight land in time, is the eye above the floor
-- **decide** (`decide`, decision) — Shoot again with what can be put right, or go on
-- **shoot again** (`fix`, stage) — Shoot again with the fixes taken
-- **act** (`done`, stage) — Give each of the cast a mouth, looks, blinks, nods, moods and gestures
+- **shoot** (`shoot`, stage) — Put the shots end to end: frame each subject, fly or cut to it, and stop at one that cannot be as it was asked
+- **decide** (`decide`, decision) — Put the shot it stopped at right and go on from there, or go on when every shot has its time and its place
+- **shoot again** (`fix`, stage) — Shoot again from that shot, with its fix taken
+- **check** (`done`, stage) — Look through the camera with no renderer: is each subject there and seen, does each flight go at a pace an eye follows, is the eye above the floor
+- **act** (`act`, stage) — Give each of the cast a mouth, looks, blinks, nods, moods and gestures
 - **collect** (`collect`, stage) — The plan: small tracks any renderer turns into frames
 
 ## Loops
@@ -55,7 +55,11 @@ collect["collect"]
 **Why the same steps.** `planScene3d` runs the steps at once, for a tool that compiles a film on a synchronous path; this
 chart runs the very same functions. The plans are equal for any scene (a property test), so the two cannot drift.
 
-**Why it ends.** Each time round, `decide` takes at least one fix it has not taken, and a shot can take each kind once.
+**Why a shot at a time.** `shoot` stops at the first shot that cannot be as it was asked, `decide` takes its one fix, and `shoot`
+goes on from there. A flight starts from where the shot before it left the camera, so each reason in the record is true of the
+finished plan. It ends because a shot can take each kind of fix once.
+
+An intent that holds what a run cannot keep, such as a function, is refused in the planner's words with no record.
 
 `scene3dFlow()` is the chart itself. Its input is `{intent}` and its result the state's `plan`, so a film's own chart can
 mount it as one step. `footprintjs` is an optional peer, the caller's.

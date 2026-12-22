@@ -24,9 +24,9 @@ export const ROUNDS: Readonly<Record<ViewRound, number>>;
 export const HEIGHTS: Readonly<Record<ViewHeight, number>>;
 /** How much of the frame's height the subject fills, by size word. Starting choices, not measurements. */
 export const SIZES: Readonly<Record<ShotSize, number>>;
-/** A lens as a share of the frame's height. */
 /** Where in the frame the subject sits, by thirds: shares from the left and from the top. */
 export const PLACES: Readonly<Record<ShotPlace, readonly [number, number]>>;
+/** A lens as a share of the frame's height. */
 export const LENSES: Readonly<Record<ShotLens, number>>;
 /** The most things a scene or a shot may hold. */
 export const MOST_THINGS: number;

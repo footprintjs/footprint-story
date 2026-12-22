@@ -16,7 +16,7 @@ export type Dials = Readonly<Record<string, number>>;
 /** One of the cast. `at` is the middle of its foot; `turn` 0 faces the viewer. `head` says where its head's middle is and
  *  its radius, as shares of the height: a model draws it there and the camera frames `<name>.face`. */
 export interface CastMember { readonly name: string; readonly model?: string; readonly at?: Vector; /** Its model's own height unless given; 1.6 with no model. */ readonly height?: number; readonly turn?: number; /** Tipped about its middle, in degrees: -90 lies on its back. */ readonly tilt?: number; /** Its model's dials as it starts. */ readonly set?: Dials; readonly speaks?: boolean; readonly head?: { readonly at?: number; readonly r?: number }; /** How much it breathes and sways: 1 is usual, 0 stands dead still. */ readonly idle?: number; readonly colours?: PartColours }
-/** A thing that stands there. `size` is [width, height, depth], and its model's own when it has one; `round` makes it a ball to the camera. */
+/** A thing that stands there. `size` is [width, height, depth]: its model's own unless given, and a model given one is stretched to it; `round` makes it a ball to the camera. */
 export interface Prop3d { readonly name: string; readonly model?: string; readonly at?: Vector; readonly size?: Vector; readonly turn?: number; readonly tilt?: number; readonly set?: Dials; readonly round?: boolean; readonly glow?: number; readonly colours?: PartColours; readonly text?: string }
 /** A camera view held from `at`. With no `from`, the first view in which the subject is clear; with no `do`, a flight where
  *  there is time for one. `<name>.face` names a face. */

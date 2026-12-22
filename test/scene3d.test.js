@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { planScene3d, poseAt, sceneAt, SCENE3D_LIMITS, SHOOTING } from '../scene3d.js';
 import { boxOf, checkShot } from '../shot.js';
-import { LEAST_HOLD } from '../src/scene3d/check.js';
+import { LEAST_HOLD, mendFor } from '../src/scene3d/mend.js';
+import { planShooting } from '../src/scene3d/shoot.js';
+import { SCENE3D_STEPS } from '../src/scene3d/steps.js';
 import { RUNS, scenes } from './scene3d-scenes.js';
 
 const robo = { name: 'robo', speaks: true }, card = { name: 'card', at: [1.6, 0.8, 0.3], size: [1, 0.7, 0.05] };
@@ -70,7 +72,68 @@ test('a flight with no time to land is flown faster when that is comfortable, an
   assert.match(plan.camera[1].reason, /^shot 2 cuts: a comfortable flight takes/);
   assert.equal(plan.camera[2].do, 'fly');
   assert.ok(plan.fixes.some((f) => f.startsWith('shot 2 cuts')) && plan.fixes.some((f) => f.startsWith('shot 4')));
-  assert.ok(!critics(plan).includes('lands-late'));
+  for (const s of plan.camera.filter((x) => x.move)) assert.ok(s.landed <= s.until);
+});
+
+test('a shot is measured from where the camera really is: one that must cut never makes the next cut too', () => {
+  const shots = [{ at: 0, on: 'a', from: 'front' }, { at: 1.8, on: 'b', from: 'front high' }, { at: 2.49, on: 'b.face', from: 'front' }, { at: 5.35, on: 'a', from: 'front', do: 'cut' }];
+  const plan = planScene3d({ seconds: 7.35, cast: [{ name: 'a' }, { name: 'b', at: [4, 0, -3.8] }], shots });
+  assert.deepEqual(plan.camera.map((c) => c.do), ['cut', 'cut', 'fly', 'cut']);
+  assert.equal(plan.fixes.length, 1);
+});
+
+test('any scene: every fix is still wanted, for the very same reason, in the finished plan', () => {
+  fc.assert(fc.property(scenes, (intent) => {
+    const state = { intent }, run = (name) => { const s = SCENE3D_STEPS.find((x) => x.name === name); Object.assign(state, s.run(state)); };
+    run('read'); run('move');
+    do { run('shoot'); run('decide'); } while (state.decision === 'fix');
+    const plan = { ...state.scene, moves: state.moves }, { fixes, camera } = state;
+    fixes.forEach((x, k) => {
+      if (fixes.slice(k + 1).some((y) => y.shot === x.shot)) return;   // the last one of its shot: the ones before it are why it is measured as it is
+      const others = fixes.filter((y) => y !== x), again = planShooting(plan, others, camera.slice(0, x.shot + 1));
+      assert.deepEqual(mendFor(plan, again.slice(0, x.shot + 1), others), x);
+    });
+  }), RUNS);
+});
+
+test('a flight that lands exactly as the scene ends, or exactly in time to look, is on time whatever its digits', () => {
+  for (const [seconds, at] of [[20 / 3, 14 / 3], [6.6667, 4.6667], [2.3, 0.3], [0.1 + 0.2 + 2, 0.3]]) {
+    const plan = planScene3d(scene({ seconds, shots: [{ at: 0, on: 'robo' }, { at, on: 'card', do: 'fly', seconds: 2 }] }));
+    assert.deepEqual([plan.camera[1].do, plan.fixes], ['fly', []], `${at} + 2 in ${seconds}`);
+  }
+});
+
+test('a body and its own face in one shot: neither hides the other, in `on` or as the focus', () => {
+  const two = [robo, { name: 'ana', at: [-1.5, 0, 0] }];
+  for (const shot of [{ on: 'robo', focus: 'robo.face' }, { on: ['robo', 'robo.face'] }, { on: 'robo.face', focus: 'robo' }, { on: ['robo', 'ana'], focus: 'robo.face', size: 'wide' }, { on: ['robo.face', 'ana'], focus: 'robo', size: 'wide' }])
+    for (const from of [undefined, 'front']) assert.deepEqual(planScene3d(scene({ cast: two, props: [], shots: [{ at: 0, ...shot, ...(from ? { from } : {}) }] })).findings, [], JSON.stringify({ ...shot, from }));
+  assert.deepEqual(planScene3d(scene({ shots: [{ at: 0, on: ['robo', 'robo.face'], from: 'front', follow: true }] })).camera[0].on, ['robo'], 'a body has its face with it');
+});
+
+test('a view its focus cannot be seen from is passed over when the camera chooses, and refused where it was asked for', () => {
+  const close = { at: 0, on: 'robo.face', size: 'close', focus: 'card' }, plan = planScene3d(scene({ shots: [close] }));
+  assert.ok(SHOOTING.views.includes(plan.camera[0].from));
+  assert.deepEqual(problems(scene({ shots: [{ at: 0, on: 'robo' }, { ...close, at: 3, from: 'right' }] })), ['shots[1].focus: "card" is behind the camera from right level: focus on what it can see']);
+  const vast = { name: 'vast', at: [0, 0, 0], size: [1e9, 1e9, 1] };
+  assert.match(problems(scene({ props: [vast], shots: [{ at: 0, on: 'vast', size: 0.02 }] }))[0], /^shots\[0\]\.on: would need the camera/, 'refused when no view can be had');
+});
+
+test('a shot on what never shows while it holds is said; one it shows in is not', () => {
+  const plan = (at) => planScene3d(scene({ shots: [{ at: 0, on: 'robo' }, { at: 3, on: 'card', do: 'cut' }, { at: 6, on: 'robo' }], acts: [{ who: 'card', at, show: true }] })).findings.filter((x) => x.critic === 'not-there').map((x) => x.shot);
+  assert.deepEqual([plan(8), plan(4), plan(1)], [[1], [], []]);
+});
+
+test('a hop on the spot is a hop, and the shortest change is still a number at every moment', () => {
+  for (const by of ['hop', 'leap']) assert.ok(poseAt(planScene3d(scene({ acts: [{ who: 'robo', at: 1, to: [0, 0, 0], by }] })), 1.25).cast.robo.at[1] > 0.2, by);
+  assert.match(problems(scene({ acts: [{ who: 'robo', at: 1, to: [1, 0, 0], seconds: 1e-200 }] }))[0], /^acts\[0\]\.seconds: is 1e-200: it must be at least 0\.001/);
+  const pose = poseAt(planScene3d(scene({ acts: [{ who: 'robo', at: 1, to: [1, 0, 0], seconds: 0.001 }] })), 1.0005);
+  assert.ok(!JSON.stringify(pose).includes('null'));
+});
+
+test('nothing an author wrote is dropped in silence', () => {
+  assert.deepEqual(problems(scene({ look: { colours: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`c${i}`, '#112233'])) } })), ['look.colours: has 25 colours, and 24 is the most']);
+  assert.deepEqual(problems(scene({ acts: [{ at: 1, set: { open: 1 } }, { who: 'robo', at: 99, turn: 3 }] })).map((p) => p.split(':')[0]), ['acts[0].who', 'acts[1].at'], 'an act with no name hides no other problem');
+  assert.match(problems(scene({ cast: [{ name: '__proto__' }] }))[0], /which a scene keeps for itself/);
 });
 
 test('the seconds an author gives a flight are kept, and one too fast is said, not changed', () => {
@@ -182,7 +245,7 @@ test('any scene: the camera only jumps at a cut, every flight leaves time to loo
       if (s.do === 'fly' && s.landed < s.until) near(poseAt(plan, s.landed - e).eye, poseAt(plan, s.landed + e).eye, 0.02);
       assert.ok(s.camera.target[1] + s.camera.distance * Math.sin(s.camera.elevation) > 0, `shot ${i + 1} is under the floor`);
     });
-    assert.ok(!critics(plan).includes('lands-late') && !critics(plan).includes('under-the-floor'));
+    assert.ok(!critics(plan).includes('under-the-floor'));
     assert.deepEqual(plan, planScene3d(intent), 'the same scene, the same plan');
   }), RUNS);
 });

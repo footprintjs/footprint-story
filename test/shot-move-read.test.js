@@ -41,6 +41,15 @@ test('a fly needs both ends; a shot needs the scene; orbit words do not belong',
   assert.deepEqual(problems(() => planCameraMove({ do: 'fly', from: { on: 'dot', from: 'front' }, to: cam }, scene)), ['from.on "dot" has no size to frame: give it an r or a size, or name more things']);
 });
 
+test('an orbit starts from a named view, from degrees, or from a view with its size and lens: the same words the same way', () => {
+  const start = (from) => planCameraMove({ do: 'orbit', around: 'db', by: 40, ...(from === undefined ? {} : { from }) }, scene).from;
+  assert.deepEqual(start({ azimuth: 45, elevation: 30 }), start('front-right high'));
+  assert.deepEqual(start({ azimuth: 45, elevation: 30 }), start({ from: { azimuth: 45, elevation: 30 } }));
+  assert.deepEqual(start({ elevation: 30 }), start('front high'));
+  assert.deepEqual(start(), start('front'));
+  assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', around: 'db', by: 40, from: { azimuth: 45, tilt: 2 } }, scene)), ['from.from.tilt is not a field here (the fields are azimuth, elevation)']);
+});
+
 test('an orbit names what it circles, how far, and a view to start from that names no subject', () => {
   assert.deepEqual(problems(() => planCameraMove({ do: 'orbit', to: cam, cutPast: 10 }, scene)), [
     "to belongs to do: 'fly'; an orbit says how far round: by, in degrees",

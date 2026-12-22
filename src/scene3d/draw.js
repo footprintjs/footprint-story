@@ -10,7 +10,7 @@
  */
 import { deepFreeze } from '../shot/fields.js';
 import { readModel } from '../model3d/model.js';
-import { inside, placed } from '../model3d/matrix.js';
+import { inside, placed, stretchOf } from '../model3d/matrix.js';
 import { nodesAt } from '../model3d/nodes.js';
 import { limbsAt } from '../model3d/body.js';
 import { poseAt } from './pose.js';
@@ -22,8 +22,10 @@ const digits = (v) => Math.round(v * 1e5) / 1e5 + 0;
 const standIn = ([w, h, d], round) => ({ paints: { body: { colour: '#8a94a6', rough: 0.6 } }, parts: [round ? { ball: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], paint: 'body' } : { box: [w, h, d], round: Math.min(w, h, d) * 0.12, at: [0, h / 2, 0], paint: 'body' }] });
 
 /** The scene's shapes: every thing's model built and sorted into objects. `models` are the specs the scene was planned with. */
-export function buildScene3d(plan, models = {}) {
-  if (plan?.version !== 1 || !plan.camera) throw new TypeError('buildScene3d takes a plan from planScene3d');
+export function buildScene3d(given, models = {}) {
+  if (given?.version !== 1 || !given.camera) throw new TypeError('buildScene3d takes a plan from planScene3d');
+  // a plan kept as JSON is the caller's own to edit: what is built holds a copy
+  const plan = Object.isFrozen(given) ? given : structuredClone(given);
   const read = new Map(), things = [], paints = {}, objects = [];
   const modelOf = (thing, size) => {
     const key = Object.hasOwn(models, thing.model) ? thing.model : null;
@@ -41,7 +43,9 @@ export function buildScene3d(plan, models = {}) {
       const { node, paint: _, ...solid } = s;
       byKey.get(key).solids.push(solid);
     }
-    things.push({ kind, name: thing.name, model, scale: model.unit * (kind === 'cast' ? thing.height / model.size[1] : 1) });
+    // a body grows as one; a prop given a size is stretched to it, so what is drawn is what the camera framed
+    const stretch = kind === 'props' && Object.hasOwn(models, thing.model) ? stretchOf(thing.size, model.size) : [1, 1, 1];
+    things.push({ kind, name: thing.name, model, scale: model.unit * (kind === 'cast' ? thing.height / model.size[1] : 1), stretch });
     objects.push(...byKey.values());
   }
   return deepFreeze({ version: 1, seconds: plan.seconds, fps: plan.fps, frame: plan.frame, look: plan.look, plan, things, paints, objects });
@@ -59,8 +63,10 @@ function castNodes({ model, scale }, pose) {
   return { nodes: nodesAt(model.nodes, root, state, limbs && ((n) => (n.name && LIMB.test(n.name) && limbs[n.name] ? { m: limbs[n.name] } : null))), state };
 }
 
-function propNodes({ model, scale }, pose, t) {
-  const root = inside(placed(pose.at, [0, pose.turn, 0], scale * Math.max(1e-4, pose.scale)), inside(placed(model.pivot, [pose.tilt + pose.lean[1], 0, -pose.lean[0]]), placed(model.pivot.map((v) => -v))));
+function propNodes({ model, scale, stretch }, pose, t) {
+  // stretched first and tipped after, about the middle it then has: the other way round, a tipped prop would lean out of square
+  const pivot = model.pivot.map((v, i) => v * stretch[i]), tipped = placed(pivot, [pose.tilt + pose.lean[1], 0, -pose.lean[0]]);
+  const root = inside(placed(pose.at, [0, pose.turn, 0], scale * Math.max(1e-4, pose.scale)), inside(tipped, placed(pivot.map((v) => -v), [0, 0, 0], stretch)));
   const state = { ...pose.dials, time: t, shown: pose.scale > 0.001 ? 1 : 0, glow: pose.glow };
   return { nodes: nodesAt(model.nodes, root, state), state };
 }

@@ -27,7 +27,8 @@ middle of a thing's foot. Angles are degrees, but the camera's, which are the sh
 and `<name>.face` is a thing a shot can be on.
 
 **Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
-`model: name`, its size with it, and its dials start where `set` says. With no models, `model` is a name for the renderer.
+`model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
+the cast grows whole to its `height`. With no models, `model` is a name for the renderer.
 `look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down; `look.light` and
 `colours` are the renderer's own words.
 
@@ -45,7 +46,7 @@ speaking, and at the viewer when it is their turn; a `point` goes to what they l
   (`'left high'`, by thirds) or two shares; `blur` how soft what is out of focus goes.
 - With no `do`, it flies there if there is time and cuts if there is not. `drift` creeps while it holds; `follow` keeps a
   moving subject in the same place, and a flight to one is carried along by it, so it starts from rest and never loses it; otherwise a held camera waits where the action arrives.
-- What the camera can put right by itself it does: a flight with no time to land and half a second to look is flown faster or cut (one whose own `seconds` fit is kept, so views can be flown through), a view from
+- What the camera can put right by itself it does, a shot at a time from the first: a flight with no time to land and half a second to look is flown faster or cut (one whose own `seconds` fit is kept, so views can be flown through), a view from
   below stops at the floor. What an author asked for is changed only when it cannot be; the rest is a finding with its fix.
 
 **Why balls and cards.** The camera's maths sees a body as a ball and a prop as its front card (`round: true`: a ball). A prop
@@ -60,7 +61,8 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `things.js` | the scene as the camera knows it at a moment |
 | `seen.js` | what the camera sees of a shot's subjects |
 | `shoot.js` | the shots put end to end |
-| `check.js` | what is wrong with them, and what can be put right |
+| `mend.js` | what the camera puts right by itself, a shot at a time |
+| `check.js` | what is wrong with them, for the author |
 | `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |

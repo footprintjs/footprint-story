@@ -27,7 +27,8 @@ export function planMoves({ cast, props, acts }) {
     for (const a of mine) {
       if (a.do === 'to') {
         const from = placeAt(track, a.at).ground, far = Math.hypot(...a.to.map((v, i) => v - from[i])), hops = a.by === 'hop' ? Math.max(1, Math.round(far / (height * M.hopLength))) : a.by === 'leap' ? 1 : 0;
-        if (far > 0) track.places.push({ at: a.at, seconds: a.seconds ?? +Math.max(M.least, hops * 0.42, far / (height * M.pace)).toFixed(3), from, to: a.to, hops, high: a.high ?? height * M.hopHeight * (a.by === 'leap' ? 4 : 1), leap: a.by === 'leap' });
+        // a hop on the spot goes nowhere and is still a hop
+        if (far > 0 || hops) track.places.push({ at: a.at, seconds: a.seconds ?? +Math.max(M.least, hops * 0.42, far / (height * M.pace)).toFixed(3), from, to: a.to, hops, high: a.high ?? height * M.hopHeight * (a.by === 'leap' ? 4 : 1), leap: a.by === 'leap' });
       } else if (a.do === 'turn') {
         const from = turnAt(track, a.at), by = Math.abs(a.to) > 180 ? a.to - from : shortestTurn(from * DEG, a.to * DEG) / DEG;
         track.turns.push({ at: a.at, seconds: a.seconds ?? +Math.max(M.least, Math.abs(by) / M.turnPace).toFixed(3), from, to: from + by });
