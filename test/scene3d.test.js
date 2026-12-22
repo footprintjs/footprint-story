@@ -134,6 +134,43 @@ test('a shot on what never shows while it holds is said; one it shows in is not'
   assert.ok(shown(3, [{ at: 0.52, show: true }, { at: 0.9, show: false }]));
 });
 
+test('a subject hidden as its shot begins is not there, though for an instant it was', () => {
+  const says = (acts, seconds = 4) => planScene3d(scene({ seconds, acts: acts.map((a) => ({ who: 'card', ...a })), shots: [{ at: 0, on: 'card', from: 'front' }] })).findings.filter((x) => x.critic === 'not-there').length;
+  assert.equal(says([{ at: 0, show: false }]), 1);
+  assert.equal(says([{ at: 3.8, show: true }]), 1, 'nor is one that comes as it ends');
+  assert.equal(says([{ at: 0, show: false }, { at: 2, show: true }]), 0);
+  assert.equal(says([{ at: 0.3, show: true }], 0.5), 1, 'half of a short shot'); assert.equal(says([{ at: 0.1, show: true }], 0.5), 0);
+});
+
+test('a prop that lies flat is framed by its width, from above when nobody says from where', () => {
+  const on = (size, more = {}) => planScene3d({ seconds: 2, props: [{ name: 'mat', size, at: [1, 0, 0] }], shots: [{ at: 0, on: 'mat', ...more }] }), eye = (plan) => poseAt(plan, 1).eye;
+  for (const size of [[4, 0.001, 3], [4, 0.5, 3], [1, 0.02, 9]]) {
+    const plan = on(size);
+    assert.ok(Math.hypot(eye(plan)[0] - 1, eye(plan)[2]) > Math.max(...size) / 2, `outside it: ${eye(plan)}`); assert.match(plan.camera[0].from, /high$/); assert.deepEqual(plan.findings, []);
+    assert.equal(on(size, { from: 'front' }).camera[0].camera.distance, plan.camera[0].camera.distance, 'as far, from where its author says');
+  }
+  assert.equal(on([1.6, 0.7, 0.8]).camera[0].from, 'front', 'a desk stands'); assert.equal(on([1.6, 0.7, 0.8]).camera[0].camera.distance, on([1.6, 0.7, 0.1]).camera[0].camera.distance, 'and is framed by its height');
+  assert.equal(on([6, 0.3, 0.1]).camera[0].from, 'front', 'so does a low rail: it has no top to look at');
+});
+
+test('a shot that follows a face goes where its body tips it: in the same place, and sharp; one that does not says what helps', () => {
+  const bow = { who: 'ana', at: 1, tilt: 40, seconds: 0.5 }, hop = { who: 'ana', at: 2, to: [1, 0, 0.5], by: 'hop' };
+  const plan = (shot, acts = [bow]) => planScene3d({ seconds: 4, cast: [{ name: 'ana' }], acts, shots: [{ at: 0, on: 'ana.face', size: 'close', from: 'front', ...shot }] });
+  const held = plan({}).findings; assert.deepEqual(held.map((x) => x.critic), ['cut-off', 'soft']);
+  assert.deepEqual(held.map((x) => x.fix), ['use a wider size, or follow: true if it moves', 'give the shot a smaller blur, or follow: true if it moves']);
+  // what is said to help does
+  assert.deepEqual(plan({ size: 'medium', blur: 0.2 }).findings, []); assert.deepEqual(plan({ follow: true }).findings, []);
+  // and what is soft because the lens is on something else is told to be the focus
+  assert.deepEqual(plan({ size: 'medium', focus: 'ana' }).findings.map((x) => x.fix), ['name it as the focus']);
+  const follows = plan({ follow: true }, [bow, hop]);
+  assert.deepEqual(follows.findings, []); assert.equal(follows.camera[0].follow, 'ana.face');
+  const from = poseAt(follows, 0).camera.target, to = poseAt(follows, 1.6).camera.target, half = follows.cast[0].height * follows.cast[0].head.at - follows.cast[0].pivot[1];
+  [0, half * (Math.cos(40 * Math.PI / 180) - 1), half * Math.sin(40 * Math.PI / 180)].forEach((v, i) => assert.ok(Math.abs(to[i] - from[i] - v) < 1e-3, `${to} from ${from}`));
+  // a plan kept from before it did is drawn as it was: along with the body
+  const kept = structuredClone(follows); kept.camera[0].follow = 'ana';
+  assert.deepEqual(poseAt(kept, 1.6).camera.target, from);
+});
+
 test('a hop on the spot is a hop, and the shortest change is still a number at every moment', () => {
   for (const by of ['hop', 'leap']) assert.ok(poseAt(planScene3d(scene({ acts: [{ who: 'robo', at: 1, to: [0, 0, 0], by }] })), 1.25).cast.robo.at[1] > 0.2, by);
   assert.match(problems(scene({ acts: [{ who: 'robo', at: 1, to: [1, 0, 0], seconds: 1e-200 }] }))[0], /^acts\[0\]\.seconds: is 1e-200: it must be at least 0\.001/);

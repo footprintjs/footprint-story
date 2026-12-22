@@ -2,19 +2,26 @@
  * The scene as the camera knows it at a moment: the cast as balls, their faces as smaller ones, a prop as a card or a ball.
  *
  * WHY so plain: the camera needs how big a thing is and where, not its mesh, so a scene is planned and checked with no
- * renderer at all. A box prop is its front, w by h, whose back is fine to see; `round: true` makes it a ball.
+ * renderer at all. A box prop is its front, w by h, whose back is fine to see; `round: true` makes it a ball. So does a shot
+ * on it alone when it lies flat: framed by a front that is hardly there, the camera would stand inside it.
  */
 import { pointIn, placed } from '../model3d/matrix.js';
 import { placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
 
+/** What is lower than this share of its width and of its depth lies flat: a rug, a closed book. Ours. */
+const LIES = 0.25;
 const DEG = Math.PI / 180, FACE = '.face', HIDDEN = 0.02;
 /** A cast member's face, by name; whose face a name is; and a thing's own name, a face's being its body's. */
 export const faceName = (name) => `${name}${FACE}`;
 export const isFace = (name) => name.endsWith(FACE);
 export const bodyOf = (name) => (isFace(name) ? name.slice(0, -FACE.length) : name);
-/** Whether a thing is on screen at t, and whether it ever is from one moment to another: only a change of its own can bring it or take it. */
+/** Whether a thing is on screen at t. */
 export const isThere = (track, t) => shownAt(track, t) >= HIDDEN;
-export const isEverThere = (track, from, to) => [from, to, ...track.shows.flatMap((m) => [m.at, m.at + m.seconds])].some((t) => t >= from && t <= to && isThere(track, t));
+/** For how many seconds it is, from one moment to another: only a change of its own can bring it or take it, so it is asked once between each two. */
+export function thereFor(track, from, to) {
+  const turns = [from, ...track.shows.flatMap((m) => [m.at, m.at + m.seconds]).filter((t) => t > from && t < to).sort((a, b) => a - b), to];
+  return turns.slice(1).reduce((n, t, i) => (isThere(track, (turns[i] + t) / 2) ? n + t - turns[i] : n), 0);
+}
 
 /** How a thing stands at t: {at, turn, tilt}, in degrees; as the scene begins when there are no moves yet. */
 export const standsAt = (thing, moves, t) => { const track = moves?.[thing.name]; return track ? { at: placeAt(track, t).at, turn: turnAt(track, t), tilt: tiltAt(track, t) } : thing; };
@@ -23,6 +30,17 @@ const pointOn = ({ pivot }, { at, turn, tilt }, point) => pointIn(placed(at, [0,
 /** Where the middle of a thing is, however it stands; and the middle of a head. */
 export const middleOf = (thing, stands) => pointOn(thing, stands, thing.middle ?? [0, thing.height / 2, 0]);
 export const headOf = (c, stands) => pointOn(c, stands, [0, c.height * c.head.at, 0]);
+
+/** Where what a camera follows is, its hops left out so that the picture does not hop: a thing on the ground, or a face, which goes where its body tips it. */
+export function wayOf({ cast, moves }, name, t) {
+  const { way } = placeAt(moves[bodyOf(name)], t);
+  if (!isFace(name)) return way;
+  const c = cast.find((x) => x.name === bodyOf(name));
+  return headOf(c, { ...standsAt(c, moves, t), at: way });
+}
+
+/** Whether all a shot is on is one prop that lies flat. */
+export const liesFlat = ({ props }, named) => props.some((p) => named?.length === 1 && named[0] === p.name && p.size[1] < LIES * Math.min(p.size[0], p.size[2]));
 
 const front = (deg) => [Math.sin(deg * DEG), 0, Math.cos(deg * DEG)];
 const smaller = ([w, h, d]) => Math.max(w, h, d) / 2;
@@ -37,7 +55,7 @@ function holds(p, middle, turn, point) {
  *  the face is read without the body round it, and any other without the face; one that names both gets both. A thing not on screen yet blocks nothing.
  *  Nor does a prop the subject stands in: its box is what is known of it, and what holds a thing is open where the thing is. */
 export function sceneAt({ cast, props }, moves, t, named) {
-  const things = [];
+  const things = [], flat = liesFlat({ props }, named);
   for (const c of cast) {
     const stands = standsAt(c, moves, t), face = faceName(c.name), all = named === null, faced = all || named.includes(face);
     if (all || !faced || named.includes(c.name)) things.push({ name: c.name, at: middleOf(c, stands), r: c.height / 2 });
@@ -46,7 +64,7 @@ export function sceneAt({ cast, props }, moves, t, named) {
   for (const p of props) {
     const stands = standsAt(p, moves, t), { turn } = stands, middle = middleOf(p, stands);
     if (named !== null && !named.includes(p.name) && ((moves && !isThere(moves[p.name], t)) || things.some((x) => named.includes(x.name) && holds(p, middle, turn, x.at)))) continue;
-    things.push(p.round ? { name: p.name, at: middle, r: smaller(p.size) } : { name: p.name, at: middle, size: [p.size[0], p.size[1]], normal: front(turn), back: true });
+    things.push(p.round || (flat && named[0] === p.name) ? { name: p.name, at: middle, r: smaller(p.size) } : { name: p.name, at: middle, size: [p.size[0], p.size[1]], normal: front(turn), back: true });
   }
   return { up: 'y', things };
 }

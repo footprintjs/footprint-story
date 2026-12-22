@@ -9,6 +9,12 @@
   `moves: [{by: 'opened', hole: 14}]` opens it, its rim growing with it. What lies behind is seen through it, so a lid can melt away from its middle.
 - **For a renderer**: a scene's objects may have the solid `sheet` and a `hole`, `buildScene3d(…).pictures` names every picture it
   may show, and each frame of `drawScene3d` has `holes` and `pictured`. A model without them is drawn as it was.
+- **Fixed, in a 3D scene's shots** (`footprint-story/scene3d`):
+  - A shot on one prop that lies flat put the camera inside it. It is framed by its width now, and with no `from`, from above.
+  - A face that its body tips out of a close shot was told `follow: true`, which did nothing. A shot that follows a face now goes
+    where the face goes, and a subject that is out of focus is no longer told to be the focus it already is.
+  - A shot on something hidden as the shot begins said nothing. `not-there` is said when its subject is seen for less than half a
+    second of it, or half of a shorter shot.
 
 ## 0.49.0 — legs that step
 

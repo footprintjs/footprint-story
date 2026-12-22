@@ -11,9 +11,8 @@ import { orRefuse, readAll } from '../shot/fields.js';
 import { planCameraMove, sampleCameraMove } from '../shot/move.js';
 import { readScene } from '../shot/scene.js';
 import { FLOOR, mendFor, raised } from './mend.js';
-import { placeAt } from './tracks.js';
 import { faultsAt } from './seen.js';
-import { bodyOf, sceneAt } from './things.js';
+import { bodyOf, liesFlat, sceneAt, wayOf } from './things.js';
 
 /** `drift` is how far a held shot creeps, as a share of its distance, over the whole hold; `floor` how high the eye stays, as
  *  a share of the distance. `views` are tried in this order when a shot names none. Starting choices, ours. */
@@ -26,11 +25,14 @@ const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : 
 /** When what a shot is on has come to rest in it: the end of the last travel that starts before the next view. */
 export const restsAt = (moves, on, from, until) => on.reduce((t, name) => moves[bodyOf(name)].places.reduce((n, m) => (m.at < until ? Math.max(n, m.at + m.seconds) : n), t), from);
 
+/** The views tried for a shot that names none: for what lies flat, those from above first, for from the front it is a line. */
+const viewsFor = (plan, on) => (liesFlat(plan, on) ? [...SHOOTING.views].sort((a, b) => b.endsWith('high') - a.endsWith('high')) : SHOOTING.views);
+
 /** The first view in which a shot's subject is clear, else the one with least wrong: {from, camera}. A view the shot cannot
  *  have (its focus is behind the camera from there) is passed over, and refused only when there is no other. */
 function clearView(plan, s, view, when) {
   let best = null, refused = null;
-  for (const from of SHOOTING.views) {
+  for (const from of viewsFor(plan, s.on)) {
     const read = view(from);
     if (read.problems.length) { refused ??= read; continue; }
     const faults = faultsAt(plan, s, read.value, when).length;
@@ -60,43 +62,44 @@ function driftedAt(segment, t) {
 }
 
 /** How far the named thing has come from a moment to t. */
-const goneBy = (moves, name, from, t) => { const a = placeAt(moves[name], from).way, b = placeAt(moves[name], t).way; return b.map((v, i) => v - a[i]); };
+const goneBy = (scene, name, from, t) => { const a = wayOf(scene, name, from), b = wayOf(scene, name, t); return b.map((v, i) => v - a[i]); };
 const shifted = (camera, by, share = 1) => ({ ...camera, target: camera.target.map((v, i) => v + share * by[i]) });
 
-/** The camera at t: flying, or held with its creep, and carried along with what it follows. WHY a flight is carried at both
+/** The camera at t: flying, or held with its creep, and carried along with what it follows. `scene` is the plan as far as it is
+ *  made: its cast and its moves. WHY a flight is carried at both
  *  ends: one that leaves a moving thing lets go of it as it goes, and one that lands on a moving thing is taken up by it, so
  *  the camera has no sudden start and its subject stays in sight. */
-export function cameraAt(segments, moves, t) {
+export function cameraAt(segments, scene, t) {
   let now = segments[0];
   for (const s of segments) { if (s.at > t) break; now = s; }
   if (now.move && t < now.landed) {
     const { camera, progress } = sampleCameraMove(now.move, t - now.at);
-    const left = now.leaves ? shifted(camera, goneBy(moves, now.leaves, now.at, t), 1 - progress) : camera;
-    return now.follow ? shifted(left, goneBy(moves, now.follow, now.landed, t), progress) : left;
+    const left = now.leaves ? shifted(camera, goneBy(scene, now.leaves, now.at, t), 1 - progress) : camera;
+    return now.follow ? shifted(left, goneBy(scene, now.follow, now.landed, t), progress) : left;
   }
   const camera = driftedAt(now, Math.min(t, now.until));
-  return now.follow ? shifted(camera, goneBy(moves, now.follow, now.landed, t)) : camera;
+  return now.follow ? shifted(camera, goneBy(scene, now.follow, now.landed, t)) : camera;
 }
 
 /** A flight as the eye judges it: the planned move, or, when it is carried, its path beside what it follows, which then stands
  *  still where it lands. WHY beside it: a camera that keeps up with a runner does not rush past anything it is looking at. */
-export function pathOf(segments, moves, s, rate = 12) {
+export function pathOf(segments, scene, s, rate = 12) {
   if (!s.follow && !s.leaves) return s.move;
   const n = Math.max(2, Math.ceil(s.move.seconds * rate));
   return { samples: Array.from({ length: n + 1 }, (_, i) => {
     // the last look is a hair before it lands, so it is the flight's and not the hold's
-    const t = i === n ? s.landed - 1e-6 : s.at + (s.move.seconds * i) / n, camera = cameraAt(segments, moves, t);
-    return { t: t - s.at, progress: sampleCameraMove(s.move, t - s.at).progress, camera: s.follow ? shifted(camera, goneBy(moves, s.follow, s.landed, t), -1) : camera };
+    const t = i === n ? s.landed - 1e-6 : s.at + (s.move.seconds * i) / n, camera = cameraAt(segments, scene, t);
+    return { t: t - s.at, progress: sampleCameraMove(s.move, t - s.at).progress, camera: s.follow ? shifted(camera, goneBy(scene, s.follow, s.landed, t), -1) : camera };
   }) };
 }
 
 /** Shot `i` as a segment, reached from the segments before it, with the fixes it was given. */
 function segmentOf(plan, segments, i, fixes) {
   const s = plan.shots[i], until = plan.shots[i + 1]?.at ?? plan.seconds, mine = (what) => fixes.find((x) => x.shot === i && x.do === what), raise = Boolean(mine('raise')), cut = mine('cut');
-  const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? bodyOf(s.on[0]) : null, leaves: segments.at(-1)?.follow ?? null };
+  const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? s.on[0] : null, leaves: segments.at(-1)?.follow ?? null };
   let reason = cut ? cut.why : i ? 'do: \'cut\', as asked' : 'the first view';
   if (s.do === 'fly' && !cut) {
-    const from = cameraAt(segments, plan.moves, s.at), seconds = mine('seconds')?.to ?? s.seconds;
+    const from = cameraAt(segments, plan, s.at), seconds = mine('seconds')?.to ?? s.seconds;
     const fly = (landed) => { const view = viewOf3d(plan, i, landed, raise, until); return { ...view, move: planCameraMove({ do: 'fly', from, to: view.camera, who: `shot ${i + 1}`, ...(seconds ? { seconds } : {}) }) }; };
     // framed where things stand when it lands, and when that is depends on the flight: one more look settles it
     let shot = fly(s.at + (seconds ?? 1.5));

@@ -32,7 +32,7 @@ export const SCENE3D_STEPS = Object.freeze([
   step('check', 'Look through the camera with no renderer: is each subject there and seen, does each flight go at a pace an eye follows, is the eye above the floor', ['scene', 'moves', 'camera'], ['cameraFindings'],
     ({ scene, moves, camera }) => ({ cameraFindings: checkShooting({ ...scene, moves }, camera) })),
   step('act', 'Give each of the cast a mouth, looks, blinks, nods, moods and gestures', ['scene', 'moves', 'camera'], ['faces', 'actingFindings'],
-    ({ scene, moves, camera }) => { const { faces, findings } = planActing({ ...scene, moves }, (t) => eyeOf(cameraAt(camera, moves, Math.max(0, t)))); return { faces, actingFindings: findings }; }),
+    ({ scene, moves, camera }) => { const { faces, findings } = planActing({ ...scene, moves }, (t) => eyeOf(cameraAt(camera, { ...scene, moves }, Math.max(0, t)))); return { faces, actingFindings: findings }; }),
   step('collect', 'The plan: small tracks any renderer turns into frames', ['scene', 'moves', 'camera', 'faces', 'cameraFindings', 'walkFindings', 'actingFindings', 'fixes'], ['plan'],
     ({ scene, moves, camera, faces, cameraFindings, walkFindings, actingFindings, fixes }) => ({ plan: { version: 1, seconds: scene.seconds, fps: scene.fps, frame: scene.frame, look: scene.look, models: scene.models, cast: scene.cast, props: scene.props, moves, camera, faces,
       findings: [...cameraFindings, ...walkFindings, ...actingFindings], fixes: fixes.map((x) => x.why) } })),
