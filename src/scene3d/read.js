@@ -19,7 +19,7 @@ export const SCENE3D_LIMITS = Object.freeze({ seconds: 600, cast: 12, props: 64,
 /** What an act may do: exactly one of these. */
 export const ACT_VERBS = Object.freeze(['look', 'mood', 'gesture', 'to', 'turn', 'tilt', 'set', 'show', 'glow']);
 /** How a shot is reached, how a held one creeps, and how a thing travels. */
-export const SHOT_DOS = Object.freeze(['cut', 'fly']), DRIFTS = Object.freeze(['in', 'out', 'left', 'right']), TRAVELS = Object.freeze(['glide', 'hop', 'leap']);
+export const SHOT_DOS = Object.freeze(['cut', 'fly']), DRIFTS = Object.freeze(['in', 'out', 'left', 'right']), TRAVELS = Object.freeze(['glide', 'hop', 'leap', 'walk']);
 /** What a light may be: a soft panel, a bulb, a lamp with a cone, or the sun. */
 export const LIGHTS_3D = Object.freeze(['panel', 'bulb', 'spot', 'sun']);
 
@@ -77,7 +77,17 @@ function dialsOf(f, raw, model, at) {
   return out;
 }
 
-/** What a planner needs to know of each model: how big it is, its dials, and how its arms hang. The drawing itself stays out of the plan. */
+/** The legs a planner walks a body on, in the scene's units: how high its hip and its ankle are, how long a leg is, how far a foot stands from under its hip, and the dial that folds them away. */
+function legsOf({ body, unit }) {
+  if (!body?.legs) return null;
+  const { at, long, foot } = body.legs;
+  return { hip: at[1] * unit, ankle: foot[1] * unit, long: (long[0] + long[1]) * unit, apart: Math.hypot(foot[0] - at[0], foot[2] - at[2]) * unit, folds: body.folds };
+}
+/** The legs of a body whose model the scene does not bring, as shares of its height. */
+const USUAL_LEGS = Object.freeze({ hip: 0.5, ankle: 0.05, long: 0.46, apart: 0, folds: null });
+const grown = (legs, k) => ({ hip: legs.hip * k, ankle: legs.ankle * k, long: legs.long * k, apart: legs.apart * k, folds: legs.folds });
+
+/** What a planner needs to know of each model: how big it is, its dials, how its arms hang and its legs. The drawing itself stays out of the plan. */
 function modelsFrom(f, raw) {
   if (raw === undefined) return {};
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return f.say('models', 'must be models by name') ?? {};
@@ -85,7 +95,7 @@ function modelsFrom(f, raw) {
   if (entries.length > SCENE3D_LIMITS.models) f.say('models', `has ${entries.length}, and ${SCENE3D_LIMITS.models} is the most`);
   for (const [key, spec] of entries.slice(0, SCENE3D_LIMITS.models)) {
     const at = `models.${key.slice(0, 40)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(spec, f, at);
-    if (model) out[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null };
+    if (model) out[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: legsOf(model) };
   }
   return out;
 }
@@ -108,7 +118,7 @@ function castFrom(f, raw, at, seen, models) {
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), speaks: flag(f, own.speaks, false, `${at}.speaks`),
     // where the head's middle is, and its radius, as shares of the height: a model draws its head there, and the camera frames it
     head: { at: head.at === undefined ? 0.72 : f.number(head.at, `${at}.head.at`, part), r: head.r === undefined ? 0.24 : f.number(head.r, `${at}.head.r`, part) },
-    idle: own.idle === undefined ? 1 : f.number(own.idle, `${at}.idle`, { least: 0, most: 3 }), dials: dialsOf(f, own.set, model, `${at}.set`), rest: model?.rest ?? null, colours: coloursFrom(f, own.colours, `${at}.colours`) };
+    idle: own.idle === undefined ? 1 : f.number(own.idle, `${at}.idle`, { least: 0, most: 3 }), dials: dialsOf(f, own.set, model, `${at}.set`), rest: model?.rest ?? null, legs: model ? model.legs && grown(model.legs, height / model.size[1]) : grown(USUAL_LEGS, height), colours: coloursFrom(f, own.colours, `${at}.colours`) };
 }
 
 /** A prop's box in its own space: how big, where its middle is, and what it tips about. Its model's, stretched to the size asked for. */
@@ -156,6 +166,8 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
   if (own.by !== undefined) act.by = oneOf(f, own.by, TRAVELS, `${at}.by`);
   if (own.hand !== undefined && verb !== 'gesture') f.say(`${at}.hand`, 'belongs to a gesture');
   if (own.by !== undefined && verb !== 'to') f.say(`${at}.by`, 'says how a thing travels: it belongs to a `to`');
+  if (act.by === 'walk' && verb === 'to' && !actor) f.say(`${at}.by`, `"${who}" is a prop: only the cast can walk`);
+  if (act.by === 'walk' && actor && !actor.legs) f.say(`${at}.by`, `"${who}" has no legs to walk on: give its model \`body: {legs}\`, or say how else it goes (${TRAVELS.filter((x) => x !== 'walk').map((x) => `'${x}'`).join(', ')})`);
   if (own.high !== undefined) { act.high = f.number(own.high, `${at}.high`, { least: 0, above: true }); if (own.by !== 'leap') f.say(`${at}.high`, 'is how high a leap goes: it belongs to `by: \'leap\'`'); }
   if (['look', 'mood', 'gesture'].includes(verb) && !actor) return f.say(`${at}.who`, `"${who}" is a prop: only the cast can ${verb === 'look' ? 'look' : `have a ${verb}`}`);
   if (['show', 'glow'].includes(verb) && !prop) return f.say(`${at}.who`, `"${who}" is in the cast: only a prop can ${verb}`);

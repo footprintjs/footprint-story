@@ -12,6 +12,7 @@ const act = fc.oneof(
   fc.record({ who: pick(cast), at: tenths(0, 20), mood: pick(['happy', 'sad', 'curious']) }),
   fc.record({ who: pick(cast), at: tenths(0, 20), gesture: pick(['wave', 'point', 'nod', 'think']) }),
   fc.record({ who: pick(names), at: tenths(0, 20), to: place, by: pick(['glide', 'hop', 'leap']) }),
+  fc.record({ who: pick(cast), at: tenths(0, 20), to: place, by: fc.constant('walk') }),
   fc.record({ who: pick(names), at: tenths(0, 20), tilt: fc.integer({ min: -90, max: 90 }) }),
   fc.record({ who: pick(names), at: tenths(0, 20), turn: fc.integer({ min: -180, max: 180 }) }),
   fc.record({ who: pick(props), at: tenths(0, 20), show: fc.boolean() }),

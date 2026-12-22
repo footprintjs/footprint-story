@@ -2,14 +2,15 @@
  * Acting: each of the cast's mouth, looks, blinks, nods, moods and gestures, from what is said and what the acts ask.
  *
  * WHY some of it is worked out: an author writes the looks that matter; someone who stands and stares while another speaks
- * is a fault nobody wrote. So a body with no looks of its own looks at whoever is speaking, and at the viewer when it speaks.
+ * is a fault nobody wrote. So a body with no looks of its own looks at whoever is speaking, at the viewer when it speaks, and
+ * where it is going while it walks.
  */
 import { GAZE } from '../face/gaze.js';
 import { planBlinks } from '../face/blinks.js';
 import { planMouth } from '../face/mouth.js';
 import { planNods } from '../face/nods.js';
 import { GESTURES } from '../face/gestures.js';
-import { turnAt } from './moves.js';
+import { turnAt } from './tracks.js';
 import { headOf, middleOf, standsAt } from './things.js';
 
 const DEG = Math.PI / 180, BEFORE = -10, TURN_GAP = 0.8, REACTS = 0.22, SEES = 0.6;
@@ -47,13 +48,22 @@ function turnsOf(plan) {
   return out;
 }
 
+/** Looks with the walks put in: ahead from when the body turns to go until it is there, then wherever they would be by then. */
+function whileWalking(looks, places) {
+  return places.filter((m) => m.walk?.turned).reduce((list, m) => {
+    const until = +(m.at + m.seconds).toFixed(4), then = list.filter((l) => l.at <= until).at(-1);
+    return [...list.filter((l) => l.at < m.at), { at: m.at, to: 'ahead', asked: false }, { ...then, at: until }, ...list.filter((l) => l.at > until)];
+  }, looks);
+}
+
 function looksOf(plan, c, turns) {
-  const own = plan.acts.filter((a) => a.who === c.name && a.do === 'look').map((a) => ({ at: a.at, to: a.to, asked: true }));
+  const own = plan.acts.filter((a) => a.who === c.name && a.do === 'look').map((a) => ({ at: a.at, to: a.to, asked: true })), { places } = plan.moves[c.name];
   const start = { at: BEFORE, to: 'camera', asked: false };
-  if (own.length || !turns.some((s) => s.who !== c.name)) return [start, ...own];
+  if (own.length) return [start, ...own];
+  if (!turns.some((s) => s.who !== c.name)) return whileWalking([start], places);
   const looks = [start];
   for (const s of turns) { const to = s.who === c.name ? 'camera' : s.who; if (looks.at(-1).to !== to) looks.push({ at: +(s.start + (s.who === c.name ? 0 : REACTS)).toFixed(4), to, asked: false }); }
-  return looks;
+  return whileWalking(looks, places);
 }
 
 /** Each of the cast's acting, and what is wrong with it: {faces: {name: {mouth, looks, blinks, nods, moods, gestures}}, findings}. */

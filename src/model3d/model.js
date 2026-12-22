@@ -13,6 +13,7 @@
 import { deepFreeze, orRefuse, pointOf, readAll } from '../shot/fields.js';
 import { MODEL_LIMITS, SIGNALS, paintsFrom, partsFrom, wordOf } from './parts.js';
 import { boundsOf, buildParts } from './build.js';
+import { NOWHERE } from './matrix.js';
 
 const SPEC = ['parts', 'paints', 'dials', 'unit', 'body', 'pivot', 'looks'], BODY = ['arms', 'legs', 'folds'], ARMS = ['at', 'long', 'rest'], LEGS = ['at', 'long', 'foot', 'toes'], REST = ['raise', 'out', 'bend', 'twist'];
 const above = { least: 0, above: true };
@@ -46,6 +47,15 @@ function bodyFrom(f, raw, at, dials) {
   return out;
 }
 
+/** The sole a foot rolls on, from the left foot as it is drawn: how far it goes under the ankle, before it and behind it. */
+function soleOf(nodes, solids, ankle) {
+  const foot = nodes.findIndex((n) => n.name === 'foot left'), inFoot = (i) => i === foot || (i > 0 && inFoot(nodes[i].parent)), own = foot < 0 ? [] : solids.filter((s) => inFoot(s.node));
+  if (!own.length) return { down: ankle, toe: 0, heel: 0 };
+  // measured from the ankle, which is the foot's own zero: a limb is put where the body says, wherever it was written
+  const [lo, hi] = boundsOf({ nodes: nodes.map((n, i) => (i === foot ? { parent: -1, m: NOWHERE } : n)), solids: own });
+  return { down: Math.max(0, -lo[1]), toe: Math.max(0, hi[2]), heel: Math.max(0, -lo[2]) };
+}
+
 /** A model read into `f`; null when it has a problem. */
 export function modelFrom(raw, f, at = '') {
   const own = f.object(raw, at, SPEC), here = (key) => (at ? `${at}.${key}` : key);
@@ -58,6 +68,7 @@ export function modelFrom(raw, f, at = '') {
   const { nodes, solids } = buildParts(parts, f);
   if (f.problems.length > before) return null;
   if (!solids.length) return f.say(here('parts'), 'has no shape in it');
+  if (body?.legs) body.legs.sole = soleOf(nodes, solids, body.legs.foot[1]);
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && /^(arm|leg|hand|foot) (left|right)/.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));
   const [lo, hi] = boundsOf({ nodes, solids: body ? solids.filter((s) => !inLimb(s.node)) : solids }), bottom = body?.legs ? 0 : lo[1];

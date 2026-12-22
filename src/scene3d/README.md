@@ -35,10 +35,27 @@ the cast grows whole to its `height`. With no models, `model` is a name for the 
 **To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
 blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
 
-**Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`, or
-`'leap'` with how `high`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
+**Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`,
+`'leap'` with how `high`, or `'walk'`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
 worked out: the mouth from the words, blinks and nods, breathing; someone with no looks of their own looks at whoever is
 speaking, and at the viewer when it is their turn; a `point` goes to what they look at, with the arm on that side.
+
+**A walk** is for one of the cast with legs: its model's (`body: {legs}`), or the usual ones when it has no model.
+
+- **Nobody writes a speed.** The stride and the pace come from the leg (`src/timing/gait.js`), so a small robot takes many
+  quick steps and a tall one a few slow ones. Give `seconds` and the steps are fitted to them.
+- **A foot on the floor stays where it was put** until it is lifted. It lands on its heel and leaves from its toes, about the
+  edge of its own sole; the knees take up the rest, and the body comes down when a foot is out of its leg's reach.
+- **It turns the way it goes**, opening a foot first when that is far round, looks there, and turns back when it has
+  arrived, unless something else comes within 0.6 s. A `turn` of its own at the same moment says which way it faces all the
+  way (backwards, sideways); one on the way says how it ends.
+- A turn on the spot is stepped too, past 12 degrees. A gesture takes its arm from the swing. A hop, a glide and a leap carry
+  the feet along.
+- What is said of it: `faster-than-a-walk` (with the seconds it needs), `legs-away`, `still-walking` as the scene or its next
+  travel comes, `goes-nowhere`.
+
+`poseAt(…).cast[name].feet` is `{left: {at, turn, roll}, right}`: the ground a body would stand on for that foot to be there,
+so a model's own stance is kept. A travel that is cut short lets go of its height, its lean and its bend softly.
 
 **The camera** is the shot door's (`src/shot/`): its words, its flights, its limits.
 - With no `from`, a shot takes the first view, from the front round, in which its subject is clear. `from` may be a name or
@@ -57,15 +74,19 @@ a renderer whose model is wider than its height says can still cross the edge of
 | file | its one job |
 |---|---|
 | `read.js` | the intent read, every problem at once |
-| `moves.js` | travels, turns, what appears and lights up |
+| `moves.js` | travels, turns, what appears and lights up, planned |
+| `tracks.js` | the same read at a moment: every file that asks where a thing is asks here |
+| `walk.js` | how many steps a distance takes on those legs, and how the body goes over them |
+| `feet.js` | where each foot is, step by step |
 | `things.js` | the scene as the camera knows it at a moment, and where a thing is however it stands |
 | `seen.js` | what the camera sees of a shot's subjects |
 | `shoot.js` | the shots put end to end |
 | `mend.js` | what the camera puts right by itself, a shot at a time |
 | `check.js` | what is wrong with them, for the author |
+| `checkWalks.js` | what is wrong with the walks |
 | `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
 | `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |
 
-Not here yet: legs that step as a body walks, hands that hold things, hair and fur, things that push one another.
+Not here yet: a run, a floor that is not flat, hands that hold things, hair and fur, things that push one another.

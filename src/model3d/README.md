@@ -49,7 +49,8 @@ turns dials of its own (`SIGNALS`): `talk`, `lids`, `smile`, `look x`, `hand lef
 
 **A body.** `body: {arms, legs, folds?}` says where limbs start and how long they are; the pieces are parts named for what
 they are (`arm left upper`, `foot right`). The feet stay where they stand and the knees take up the rest; off the ground they
-tuck. `robotLimbs` makes the pieces of a plain robot, and `faceScreen` a screen with two eyes: take them, change them, or
+tuck. A scene walks the body on its legs (src/scene3d/README.md): give each foot a sole that is flat, for it rolls on the edge
+of the one that is drawn. `robotLimbs` makes the pieces of a plain robot, and `faceScreen` a screen with two eyes: take them, change them, or
 write others.
 
 **Counted before it is built.** Repeats inside repeats multiply, so a model says how many shapes it makes before one is

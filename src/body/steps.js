@@ -31,21 +31,13 @@
  */
 import { finite, readList, readPoint, readRecord, refuse, shown, stored } from './read.js';
 import { infoOf, rigOf } from './rig.js';
+import { DOUBLE_SHARE, PACE_FROUDE, STANCE_SHARE, WALK_RUN_FROUDE, strideOf } from '../timing/gait.js';
+
+/** Walking's own numbers, one law for every door that walks (src/timing/gait.js). */
+export { DOUBLE_SHARE, PACE_FROUDE, STANCE_SHARE, WALK_RUN_FROUDE };
 
 /** The package's gravity, px/s² (1.75 m at 350 px: 200 px a metre, 9.8 m/s²) — the human door's (physics/step.js). */
 export const GRAVITY = 1960;
-/** The Froude number each pace word means (ours): 0.2 gives about 1.35 m/s at a 0.93 m leg, near measured preferred
- *  speeds; all under the walk–run change. */
-export const PACE_FROUDE = Object.freeze({ stroll: 0.1, walk: 0.2, brisk: 0.35 });
-/** Past this Froude number a body runs (Alexander 1984): a walk asked past it is refused. */
-export const WALK_RUN_FROUDE = 0.5;
-/** The stride from the leg (Alexander 1976): λ = STRIDE_FACTOR · L · Fr^STRIDE_POWER. */
-export const STRIDE_FACTOR = 2.3;
-export const STRIDE_POWER = 0.3;
-/** A cycle's stance share, and each double support's share of the cycle (Perry & Burnfield): 0.6 and 0.1, so the
- *  swing is 0.4 and each foot lifts 0.1 of a cycle — 0.2 of a step — after the other lands. */
-export const STANCE_SHARE = 0.6;
-export const DOUBLE_SHARE = 0.1;
 /** The bounds (§10): a walk at most 512 footsteps; a path at most 1024 points and 1e5 px. */
 export const MOST_STEPS = 512;
 export const MOST_PATH_POINTS = 1024;
@@ -97,7 +89,7 @@ export function gaitOf(rig, gait = {}) {
     if (typeof word !== 'string' || !Object.hasOwn(PACE_FROUDE, word)) refuse(`a walk's pace is ${Object.keys(PACE_FROUDE).map((p) => `'${p}'`).join(', ')} — not ${shown(word)}`);
     froude = PACE_FROUDE[word];
   }
-  const v = speed ?? Math.sqrt(froude * GRAVITY * L), stride = STRIDE_FACTOR * L * froude ** STRIDE_POWER, step = stride / 2, cadence = v / step;
+  const v = speed ?? Math.sqrt(froude * GRAVITY * L), stride = strideOf(L, froude), step = stride / 2, cadence = v / step;
   return Object.freeze({ pace: speed === undefined ? pace ?? 'walk' : null, legLength: L, froude, speed: v, stride, step, cadence, perMinute: cadence * 60, stepSeconds: 1 / cadence });
 }
 
