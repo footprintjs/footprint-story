@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.51.1 — nothing comes through a cloth
+
+0.51.0 was never put on npm: this is the first release there with skin, fur and cloth, and all that 0.51.0 says below is in it.
+
+- **Fixed: a cloth was kept out of things at its points alone.** The edge of a table or a crate came through between them, and a towel on a rail, a
+  sheet on a line or a cloth over the back of a chair fell through to the floor. The sheet between the points is kept out as well now.
+  Where two things press on it with no room for it, as a vase that stands right on a laid table, it goes by its points as before, and an edge may
+  show there: leave a cloth's thickness of room (`src/model3d/README.md`).
+- **A cloth that has come to rest lies quite still**, until something about it moves or a wind blows, and costs nothing while it does.
+- A thin cloth is kept a little farther off (a twelfth of the gap between its points at the least), so that a renderer which rounds it does not cut into what it
+  lies on. On fur it lies on the longer hairs too, and they no longer prick through.
+- It costs more to work out while it moves: a second of a creature with a scarf about 0.15 s, where it was 0.1 s.
+
 ## 0.51.0 — skin, fur and cloth in 3D
 
 - **A skin** (`footprint-story/model3d`): `{skin: [balls, bars, pipes, boxes, turned outlines]}` melts them into one surface that bends with
