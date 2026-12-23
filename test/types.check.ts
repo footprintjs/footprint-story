@@ -568,3 +568,21 @@ export const noColour: Paint3d = { metal: 1 };
 export const both: Paint3d = { picture: 'a', pattern: { kind: 'wood' } };
 // @ts-expect-error a rim has a width
 export const thinRim: Hole3d = { r: 1, edge: 'light' };
+
+// 0.51.0: what bends and hangs — a skin with fur, a cloth, a loose part, a neck, and the wind
+import { SOFT_LIMITS, softLimbs } from 'footprint-story/model3d';
+import { bentBy } from 'footprint-story/scene3d';
+import type { Fur3d, HeldBy, SkinPart3d } from 'footprint-story/model3d';
+const coat: Fur3d = { long: 2, lie: 0.4 }, heldBy: HeldBy = 'corners', chest3d: SkinPart3d = { ball: [7, 10, 6], paint: 'coat', melt: 1 };
+const softModel: Model3d = { body: { neck: [0, 28, 0] }, paints: { coat: { colour: '#c06020', fur: coat, soft: 0.2 }, wool: { colour: '#207090', fuzz: 0.6 } }, parts: [{ skin: [chest3d, { name: 'head', parts: [{ ball: 7, paint: 'coat' }] }, { name: 'tail', loose: { swings: 2 }, parts: [{ bar: [[0, 0, 0], [0, 9, 0]], thick: 4, paint: 'coat' }] }], fine: 60, comb: [0, -1, 0] }, { cloth: [4, 12], held: heldBy, limp: 0.3, paint: 'wool' }] };
+const softBuilt = buildScene3d(planScene3d({ seconds: 1, models: { it: softModel }, cast: [{ name: 'it', model: 'it' }], look: { wind: { way: [1, 0, 0], gusts: 0.2 } }, shots: [{ at: 0, on: 'it' }] }), { it: softModel }), first3d = softBuilt.objects[0]!.solids[0]!;
+export const soft: unknown[] = [softLimbs({ arms: { at: [6, 24, 0], long: [5, 5], thick: [4, 3] }, paints: { limb: 'coat' } }).parts.length, SOFT_LIMITS.skins, softBuilt.look.wind.gusts, first3d.kind === 'skin' ? bentBy(first3d, drawScene3d(softBuilt, 0).at.x ?? [])[0] : first3d.kind === 'cloth' ? first3d.across : first3d.m[0], readModel(softModel).body?.neck?.[1], readModel(softModel).paints.coat?.fur?.wild];
+// @ts-expect-error a skin is melted from solid shapes, not from letters
+export const lettersInSkin: Part3d = { skin: [{ text: 'x', size: 1, paint: 'coat' }] };
+// @ts-expect-error a ball is all round its joint: a loose one goes in a group
+export const looseBall: Part3d = { ball: 1, loose: true, paint: 'coat' };
+// @ts-expect-error how much shows is of the whole skin
+export const fadesInSkin: Part3d = { skin: [{ ball: 1, paint: 'coat', moves: [{ by: 'time', show: 0 }] }] };
+export const notLoose: Part3d = { ball: 1, loose: false, paint: 'coat' };
+// @ts-expect-error a cloth is held by its top, its corners, a side, or nothing
+export const heldBelow: Part3d = { cloth: [1, 1], held: 'bottom', paint: 'wool' };

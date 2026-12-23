@@ -29,13 +29,18 @@ and `<name>.face` is a thing a shot can be on.
 **Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
 `model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
 the cast grows whole to its `height`. With no models, `model` is a name for the renderer.
-`look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down; `look.light` and
+`look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down, `look.wind` the air, `[x, y, z]` in units a
+second or `{way, gusts}`, for what hangs loose; `look.light` and
 `colours` are the renderer's own words.
 
 **To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
 blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
-A frame says `at` (twelve numbers for each object), `lit` and `shown` where they are not as painted, `holes` (the ball of nothing
+A frame says `at` (twelve numbers for each object; for a skin twelve for each of its bones, for a cloth where each of its points is), `lit` and `shown` where they are not as painted, `holes` (the ball of nothing
 an object has now, in the scene's space, with its rim) and `pictured` (the name of the picture on each sheet).
+
+**What hangs and swings** (a model's cloths and `loose` parts) is worked out sixty times a second from the scene's first moment, once it has
+settled there, and any moment can be asked for: one far on waits for what comes before it, and the same moment is always the same. How
+heavy things are goes by the tallest of the cast, as someone 1.75 m tall, so a small creature's scarf falls as in a film of small creatures and not as in life.
 
 **Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`,
 `'leap'` with how `high`, or `'walk'`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
@@ -92,6 +97,8 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
+| `softly.js` | what hangs and swings in each thing, at a moment: who wears which cloth, and what it stays out of |
+| `carried.js` | a cloth, and all round it, taken along when what wears it is stretched: a curtain that opens stays on its rail, and under its roof |
 | `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |
 
-Not here yet: a run, a floor that is not flat, hands that hold things, hair and fur, things that push one another.
+Not here yet: a run, a floor that is not flat, hands that hold things, things that push one another, a cloth on one thing that lies on another.

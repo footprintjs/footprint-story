@@ -1,5 +1,5 @@
 import type { CameraMove, Frame, ReadCamera, ReadScene, ShotLens, ShotPlace, ShotSize, Vector, ViewDegrees, ViewName } from './shot.js';
-import type { Model3d, PaintRead, Solid3d } from './model3d.js';
+import type { Cloth3d, Model3d, PaintRead, Skin3d, Solid3d } from './model3d.js';
 import type { ArmNumbers, Gaze, GestureName, HeadNumbers, MoodName, MouthKey, MouthNumbers, SaidWord } from './face.js';
 
 /** Colours by the part's name, each six hex digits ('#1f6feb'); which parts a model has is the renderer's to say. */
@@ -42,7 +42,7 @@ export interface Scene3dIntent {
   /** What things look like, by the name a thing calls its `model`: see `footprint-story/model3d`. */
   readonly models?: Readonly<Record<string, Model3d>>;
   /** `light` is the renderer's own word for a set of lights; `lights` says each, `sky` the colour round everything, `bright` stops up or down. */
-  readonly look?: { readonly light?: string; readonly colours?: PartColours; readonly lights?: readonly Light3d[]; readonly sky?: string; readonly bright?: number };
+  readonly look?: { readonly light?: string; readonly colours?: PartColours; readonly lights?: readonly Light3d[]; readonly sky?: string; readonly bright?: number; /** The air, for what hangs loose: the way it goes, in units a second, and how much it comes and goes (`gusts`, 0 … 1, 0.5). Still when left out. */ readonly wind?: Vector | { readonly way?: Vector; readonly gusts?: number } };
   readonly shots: readonly Shot3d[];
   readonly acts?: readonly Act3d[];
 }
@@ -69,7 +69,7 @@ export interface FacePlan { readonly mouth: readonly MouthKey[]; readonly looks:
 export interface Scene3dPlan {
   readonly version: 1;
   readonly seconds: number; readonly fps: number; readonly frame: Frame;
-  readonly look: { readonly light: string; readonly colours: PartColours; readonly lights: readonly Required<Light3d>[] | null; readonly sky: string | null; readonly bright: number };
+  readonly look: { readonly light: string; readonly colours: PartColours; readonly lights: readonly Required<Light3d>[] | null; readonly sky: string | null; readonly bright: number; readonly wind: { readonly way: Vector; readonly gusts: number } };
   /** What the planner knows of each model: its box, where that box's middle is, what it tips about, its dials, how its arms hang, and its legs. */
   readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly pivot: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; readonly legs: Legs3d | null }>>;
   readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set'>> & { readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; /** The usual ones for its height with no model; null for a model with none. */ readonly legs: Legs3d | null; readonly pivot: Vector } & { readonly head: { readonly at: number; readonly r: number } })[];
@@ -90,11 +90,13 @@ export interface Scene3dPose { readonly t: number; readonly camera: ReadCamera; 
 export function planScene3d(intent: Scene3dIntent): Scene3dPlan;
 /** Everything a renderer needs to draw the scene at t seconds. The camera's angles are radians, as the shot door's are. */
 export function poseAt(plan: Scene3dPlan, t: number): Scene3dPose;
-/** Every solid of one paint on one part of a thing that moves: a renderer makes one mesh of it. `hole` when its part has one: the paint of the rim, or null. */
-export interface SceneObject { readonly name: string; readonly thing: string; readonly node: number; readonly paint: string; readonly solids: readonly Solid3d[]; readonly hole?: { readonly edge: string | null } }
+/** Every solid of one paint on one part of a thing that moves: a renderer makes one mesh of it. `hole` when its part has one: the paint of the rim, or null.
+ *  A skin and a cloth are each an object of their own, the only solid in it. */
+export interface SceneObject { readonly name: string; readonly thing: string; readonly node: number; readonly paint: string; readonly solids: readonly Solid3d[] | readonly [Skin3d] | readonly [Cloth3d]; readonly hole?: { readonly edge: string | null } }
 /** A scene's shapes, built once. `things` is the drawing's own; a renderer reads `objects`, `paints`, `look` and `frame`. `pictures` names every picture it may show. */
 export interface BuiltScene3d { readonly version: 1; readonly seconds: number; readonly fps: number; readonly frame: Frame; readonly look: Scene3dPlan['look']; readonly plan: Scene3dPlan; readonly things: readonly unknown[]; readonly paints: Readonly<Record<string, PaintRead>>; readonly objects: readonly SceneObject[]; readonly pictures: readonly string[] }
-/** Twelve numbers that place an object: where its x, y and z go, three each, then where its zero is. */
+/** Twelve numbers that place an object: where its x, y and z go, three each, then where its zero is. For a skin, twelve for each of
+ *  its bones: how far that has gone since the skin was made (`bentBy`). For a cloth, where each of its points is, [x, y, z …], in the scene. */
 export type Placing = readonly number[];
 /** A ball of nothing in an object, in the scene's space: its rim is `wide` beyond `r`, and as bright as `glow`. */
 export interface HoleNow { readonly at: Vector; readonly r: number; readonly wide: number; readonly glow: number }
@@ -104,6 +106,8 @@ export interface DrawnScene3d { readonly t: number; readonly camera: ReadCamera;
 export function buildScene3d(plan: Scene3dPlan, models?: Readonly<Record<string, Model3d>>): BuiltScene3d;
 /** What moved, at t: knees, blinks, drawers and all, so a renderer only places what it is told to. */
 export function drawScene3d(built: BuiltScene3d, t: number): DrawnScene3d;
+/** Where a skin's points are, [x, y, z …] in the scene, from what a frame says of its object (`at[name]`). */
+export function bentBy(skin: Pick<Skin3d, 'points' | 'carried'>, gone: readonly number[]): Float64Array;
 /** The scene at t as the shot door reads one (balls and cards), for `boxOf`, `project` and `checkShot`: everything, or what `named` needs. */
 export function sceneAt(plan: Pick<Scene3dPlan, 'cast' | 'props'>, moves: Scene3dPlan['moves'] | null, t: number, named: readonly string[] | null): ReadScene;
 

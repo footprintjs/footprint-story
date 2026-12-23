@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.51.0 — skin, fur and cloth in 3D
+
+- **A skin** (`footprint-story/model3d`): `{skin: [balls, bars, pipes, boxes, turned outlines]}` melts them into one surface that bends with
+  the body, its paints running into one another. An animal is written as shapes and looks like an animal.
+- **Fur** is of a paint, `fur: {long, full, thick, lie, wild, curl}`, and grows where a skin has that paint; it keeps clear of eyes and collars.
+  Two more things a paint can say: `soft` (light goes in, as in skin and wax) and `fuzz` (it catches at the edge, as on wool).
+- **A cloth**: `{cloth: [w, h], held: 'top'}` hangs, swings, blows, and lies on the body that wears it. `look.wind` is a scene's air.
+  A few ways of writing one are not right yet, as a flag on a part that opens in height alone: `src/model3d/README.md` lists them, and what
+  to write instead.
+- **Loose parts**: `loose: true` makes a tail or an ear come late and swing past. It swings about its `at`, so a ball or a box goes in a loose group.
+- **A head on a neck**: with `body.neck`, the part named `head` turns with the looks, nods and tilts a scene plans, and the body stays.
+- `softLimbs` makes an animal's arms, legs, mittens and feet for a skin, with `robotLimbs`' settings. `SOFT_LIMITS` says how much of what is slow a model may hold.
+- **For a renderer**: a scene's objects may have the solid `skin` or `cloth`, each alone in an object of its own, so in TypeScript `SceneObject.solids` is now
+  one of three lists: look at `solids[0].kind` first. For a skin `at[name]` is twelve numbers a
+  bone, and `bentBy(skin, at[name])` (`footprint-story/scene3d`) where its points are; for a cloth it is the points themselves. A model with none of these is drawn as it was.
+
 ## 0.50.0 — a picture on a sheet, a hole in a part
 
 - **A picture on a flat sheet** (`footprint-story/model3d`): a new part `{sheet: [w, h], round?}`, and a paint with a `picture`

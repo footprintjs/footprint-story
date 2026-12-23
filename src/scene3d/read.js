@@ -25,7 +25,7 @@ export const LIGHTS_3D = Object.freeze(['panel', 'bulb', 'spot', 'sun']);
 
 const INTENT = ['seconds', 'fps', 'frame', 'words', 'models', 'cast', 'props', 'look', 'shots', 'acts'];
 const CAST = ['name', 'model', 'at', 'height', 'turn', 'speaks', 'tilt', 'head', 'idle', 'set', 'colours'], HEAD = ['at', 'r'];
-const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 'set', 'colours', 'text'], LOOK = ['light', 'colours', 'lights', 'sky', 'bright'];
+const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 'set', 'colours', 'text'], LOOK = ['light', 'colours', 'lights', 'sky', 'bright', 'wind'], WIND = ['way', 'gusts'];
 const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
 const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
 const PLAIN = ['robot', 'box', 'ball'];
@@ -213,6 +213,12 @@ function lightFrom(f, raw, at) {
     size: own.size === undefined ? 1 : f.number(own.size, `${at}.size`, { least: 0, above: true }), power: f.number(own.power, `${at}.power`, { least: 0 }), colour: own.colour === undefined ? '#ffffff' : colourOf(f, own.colour, `${at}.colour`), cone: own.cone === undefined ? 45 : f.number(own.cone, `${at}.cone`, { least: 1, most: 180 }) };
 }
 
+/** The air: which way it goes and how fast, in the scene's units a second, and how much it comes and goes. Still when nobody says. */
+function windFrom(f, raw) {
+  const own = raw === undefined ? {} : Array.isArray(raw) ? { way: raw } : f.object(raw, 'look.wind', WIND) ?? {};
+  return { way: own.way === undefined ? [0, 0, 0] : f.numbers(own.way, 'look.wind', 3, { least: -1000, most: 1000 }, 'a way [x, y, z], in units a second'), gusts: own.gusts === undefined ? 0.5 : f.number(own.gusts, 'look.wind.gusts', { least: 0, most: 1 }) };
+}
+
 /** The intent read into `f`; null when it has a problem. */
 export function scene3dFrom(raw, f) {
   const own = f.object(raw, '', INTENT);
@@ -236,6 +242,6 @@ export function scene3dFrom(raw, f) {
   if (f.problems.length) return null;
   const byTime = (a, b) => a.at - b.at;
   return { seconds, fps, frame, words: words.sort((a, b) => a.start - b.start || a.end - b.end), models, cast, props, look: { light: look.light === undefined ? 'studio' : f.name(look.light, 'look.light', { most: 40 }), colours: coloursFrom(f, look.colours, 'look.colours'),
-      lights: look.lights === undefined ? null : listOf(f, look.lights, L.lights, 'look.lights', (l, at) => lightFrom(f, l, at)), sky: look.sky === undefined ? null : colourOf(f, look.sky, 'look.sky'), bright: look.bright === undefined ? 0 : f.number(look.bright, 'look.bright', { least: -10, most: 10 }) },
+      lights: look.lights === undefined ? null : listOf(f, look.lights, L.lights, 'look.lights', (l, at) => lightFrom(f, l, at)), sky: look.sky === undefined ? null : colourOf(f, look.sky, 'look.sky'), bright: look.bright === undefined ? 0 : f.number(look.bright, 'look.bright', { least: -10, most: 10 }), wind: windFrom(f, look.wind) },
     shots: shots.map((s, i) => ({ ...s, do: s.do ?? (i ? 'fly' : 'cut') })), acts: acts.sort(byTime) };
 }

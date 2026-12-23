@@ -4,11 +4,12 @@
  * A model says where its limbs start and how long they are; the pieces are parts named for what they are ('arm left upper',
  * 'arm left lower', 'hand left', 'leg left upper', 'leg left lower', 'foot left', and the same on the right), each drawn from
  * its own joint at [0, 0, 0] along +y to the next. This moves them. Its left is the viewer's right when it faces the viewer.
+ * A body with a `neck` has a part named 'head' that turns there, drawn from the neck's own zero unless it says where it is; its dials move it as they do any part.
  *
  * WHY the feet are not part of the body: a body that breathes, dips as it lands or leans keeps its feet where they stand, and
  * the knees take it up. A body that walks says where each foot is. In the air there is no ground, so the feet hang from the body.
  */
-import { alongFrom, inside, placed, pointIn, wayIn } from './matrix.js';
+import { NOWHERE, alongFrom, inside, placed, pointIn, wayIn } from './matrix.js';
 
 const DEG = Math.PI / 180, SIDES = Object.freeze({ left: 1, right: -1 });
 const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
@@ -64,9 +65,10 @@ export function sinkOf(body, { root, ground, feet, size }) {
  * The places of every limb piece in the scene, by the piece's name: {m}. `root` is the body's place, `ground` where it stands
  * (its foot and the way it faces, nothing else), `out` how far its limbs are out (0 folded away … 1), `air` 0 on the ground … 1 off it.
  * `feet` says where each foot stands by itself, {left: {at, turn, roll}, right}, as `ground` says it for both; null when both stand under the body.
+ * `head` is how a head on a neck is turned, in degrees; what is given for it is that turn about the neck, in the model's own space.
  */
-export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, feet = null }) {
-  const places = {}, front = wayIn(root, [0, 0, 1]), k = Math.max(1e-4, out);
+export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, feet = null, head = [0, 0, 0] }) {
+  const places = body.neck ? { head: inside(placed(body.neck, head), placed(body.neck.map((v) => -v))) } : {}, front = wayIn(root, [0, 0, 1]), k = Math.max(1e-4, out);
   for (const side of ['left', 'right']) {
     const s = SIDES[side];
     if (body.arms) {
@@ -89,3 +91,16 @@ export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, 
   }
   return places;
 }
+
+const LIMB = /^(arm|leg) (left|right) (upper|lower)$|^(hand|foot) (left|right)$/;
+/** The rig `nodesAt` takes, for a body whose limbs are at `limbs` (limbsAt): the nodes the body moves, by their names. A limb is only
+ *  where the body puts it; a head on the neck (model.js · putOnNeck) stays in what it is in, turned about where the neck is in that. */
+export const rigOf = (limbs) => (n) => (n.neck ? { turn: inside(n.neck.back, inside(limbs.head, n.neck.from)) } : n.name && LIMB.test(n.name) && limbs[n.name] ? { m: limbs[n.name] } : null);
+/** How a body stands while its skin is made, in degrees: arms well out and legs apart, or they would melt into its sides and into each other. */
+const MADE = Object.freeze({ arm: Object.freeze({ raise: 0, out: 42, bend: 6 }), leg: 16 });
+/** Where a foot stands with its leg swung out by that much, straight as it is. */
+function madeFoot({ at, foot }, side) {
+  const s = SIDES[side], a = MADE.leg * DEG, across = (foot[0] - at[0]) * s, down = foot[1] - at[1];
+  return { at: [across * Math.cos(a) - down * Math.sin(a) * s - across, across * Math.sin(a) * s + down * Math.cos(a) - down, 0], turn: 0, roll: 0 };
+}
+export const limbsAsMade = (body) => limbsAt(body, { root: NOWHERE, ground: NOWHERE, arms: { left: MADE.arm, right: MADE.arm }, feet: body.legs && { left: madeFoot(body.legs, 'left'), right: madeFoot(body.legs, 'right') } });

@@ -1,5 +1,5 @@
 /**
- * A few made-up things most machines share, as parts: a face on a screen, and the pieces of a robot's arms and legs. Each
+ * A few made-up things many characters share, as parts: a face on a screen, a robot's arms and legs, an animal's. Each
  * gives plain parts back, in the words of parts.js, so an author can take one as it is, change it, or write another.
  */
 const SLATS = 11;
@@ -66,11 +66,34 @@ const foot = (side, [w, h, d], { shell, trim, joint, inset }) => ({ name: `foot 
  * arms {at: the left shoulder, long: [upper, lower], thick: [upper, lower], hand}; legs {at: the left hip, long, thick, foot: where the
  * left ankle stands, size: the foot's}. Paints by name: shell, trim, joint, inset.
  */
-export function robotLimbs({ arms = null, legs = null, paints }) {
+export const robotLimbs = (settings) => limbsOf(settings, { segment, hand, foot });
+
+/** A piece of an arm or a leg that is one with the rest of its skin. */
+const plump = (name, long, thick, { limb }) => ({ name, parts: [{ bar: [[0, 0, 0], [0, long, 0]], thick, paint: limb }] });
+
+/** A mitten from its wrist along +y, its back to +z: a palm, the fingers as one, and a thumb; `hand left`/`hand right` open it. */
+const mitten = (side, size, { limb, hand: paint = limb }) => {
+  const s = side === 'left' ? 1 : -1, by = `hand ${side}`, melt = size * 0.14, z = size * 0.1;
+  return { name: by, parts: [
+    { ball: [size * 0.46, size * 0.5, size * 0.36], at: [0, size * 0.42, 0], paint },
+    { at: [0, size * 0.72, 0], turn: [36, 0, 0], moves: [{ by, turn: [4, 0, 0] }], parts: [{ ball: [size * 0.42, size * 0.42, size * 0.28], at: [0, size * 0.22, 0], paint, melt }] },
+    { at: [-s * size * 0.34, size * 0.3, z], turn: [18, 0, s * 30], moves: [{ by, turn: [6, 0, s * 62] }], parts: [{ bar: [[0, 0, 0], [0, size * 0.42, 0]], thick: size * 0.28, paint, melt }] },
+  ] };
+};
+const paw = (side, [w, h, d], { limb, foot: paint = limb }) => ({ name: `foot ${side}`, parts: [{ box: [w, h, d], round: h * 0.46, at: [0, -h * 0.12, d * 0.14], paint }] });
+
+/**
+ * An animal's or a person's arms and legs, both sides, for a skin: {parts, body}, with `robotLimbs`' settings. `parts` go in the
+ * list of the `skin`, beside what they grow from, and `body` is the model's `body`. Paints by name: limb, hand and foot (the
+ * limb's when left out).
+ */
+export const softLimbs = (settings) => limbsOf(settings, { segment: plump, hand: mitten, foot: paw });
+
+function limbsOf({ arms = null, legs = null, paints }, make) {
   const parts = [], body = {};
   for (const side of ['left', 'right']) {
-    if (arms) parts.push(segment(`arm ${side} upper`, arms.long[0], arms.thick[0], paints), segment(`arm ${side} lower`, arms.long[1], arms.thick[1], paints), hand(side, arms.hand ?? arms.thick[1] * 0.95, paints));
-    if (legs) parts.push(segment(`leg ${side} upper`, legs.long[0], legs.thick[0], paints), segment(`leg ${side} lower`, legs.long[1], legs.thick[1], paints), foot(side, legs.size, paints));
+    if (arms) parts.push(make.segment(`arm ${side} upper`, arms.long[0], arms.thick[0], paints), make.segment(`arm ${side} lower`, arms.long[1], arms.thick[1], paints), make.hand(side, arms.hand ?? arms.thick[1] * 0.95, paints));
+    if (legs) parts.push(make.segment(`leg ${side} upper`, legs.long[0], legs.thick[0], paints), make.segment(`leg ${side} lower`, legs.long[1], legs.thick[1], paints), make.foot(side, legs.size, paints));
   }
   if (arms) body.arms = { at: arms.at, long: arms.long, ...(arms.rest ? { rest: arms.rest } : {}) };
   if (legs) body.legs = { at: legs.at, long: legs.long, foot: legs.foot, ...(legs.toes === undefined ? {} : { toes: legs.toes }) };
