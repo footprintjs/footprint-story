@@ -30,8 +30,8 @@ function wereApart(model, a, b) {
 /** Whether what two shapes share is a fault: half of the thinner one, and no thin plate that a big one only brushes. */
 const isDeep = (a, b, deep) => deep >= INTO.part * Math.min(thickOf(a), thickOf(b)) && deep >= INTO.brush * Math.min(middleSize(a.box), middleSize(b.box), Math.max(thickOf(a), thickOf(b)));
 
-/** Every fault of the kind at one moment: {sinks: [{thing, on, by, high, foot, at, shapes}], into: [[{thing, part, other, otherPart, by, way, at, shapes}]], touching: Set}. Each of `into` is one fault: every
- *  place where the two are in each other, the worst first; `way` is the way out of another thing, null in one. */
+/** Every fault of the kind at one moment: {sinks: [{thing, on, by, high, foot, beside, at, shapes}], into: [[{thing, part, other, otherPart, by, way, at, raise, shapes}]], touching: Set}. Each of `into` is one fault: every
+ *  place where the two are in each other, the worst first; `beside` is of a thing that stands on the ground the other stands on, a table over a crate; `way` is the way out of another thing, null in one, and `raise` that other thing when it is the one to go, up. */
 export function whatIsIn(shapes, things, models) {
   const met = new Map(), own = new Map(), sinks = [], into = [];
   const light = new Set([...things].filter(([, own]) => isAiry(own)).map(([name]) => name));
@@ -54,8 +54,8 @@ export function whatIsIn(shapes, things, models) {
   return { sinks, into: [...into, ...own.values()], touching: new Set(met.keys()) };
 }
 /** One shape in another as a fact, the one `first` says is smaller before the other: it is what goes in. */
-function told(a, b, { by, way, at }, first = middleSize(a.box) <= middleSize(b.box)) {
+function told(a, b, { by, way, at, raise = null }, first = middleSize(a.box) <= middleSize(b.box)) {
   const [x, y] = first ? [a, b] : [b, a];
-  return { thing: x.thing, part: x.part, named: x.named, other: y.thing, otherPart: y.part, otherNamed: y.named, by, way, at, shapes: [x, y] };
+  return { thing: x.thing, part: x.part, named: x.named, other: y.thing, otherPart: y.part, otherNamed: y.named, by, way, at, raise, shapes: [x, y] };
 }
 const pairKey = (a, b) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);

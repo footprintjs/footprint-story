@@ -10,6 +10,9 @@ import { fallOf, gapOf, nearest, overlapOf } from '../src/check3d/meet.js';
 import { pastBy, wayOut } from '../src/check3d/out.js';
 import { momentsOf } from '../src/check3d/moments.js';
 import { gathered } from '../src/check3d/look.js';
+import { sightOf } from '../src/check3d/sight.js';
+import { outOfSight } from '../src/check3d/hidden.js';
+import { eyeOf } from '../src/scene3d/pose.js';
 import { lengthOf, sayAll } from '../src/check3d/say.js';
 import { MODELS, RIGHT, TOLD, WRONG, prop, scene, withMore } from './support/roomScenes.js';
 
@@ -39,6 +42,7 @@ test('how far apart, how deep and how far to fall are what geometry says', () =>
   close(overlapOf(ball(1, [0, 0, 0]), ball(1, [1.7, 0.2, 0])).deep, 2 - Math.hypot(1.7, 0.2));
   close(overlapOf(box([2, 1, 2], [0, 0, 0]), box([0.2, 1, 0.2], [0.3, 0.9, 0.3])).deep, 0.1);
   assert.equal(overlapOf(ball(1, [0, 0, 0]), ball(1, [1.5, 1.5, 0])), null, 'their boxes meet and they do not');
+  close(overlapOf(box([1, 1, 1], [0, 0, 0]), box([1, 0.2, 0.2], [0.4, -0.7, 0], [54, 14, 49])).deep, 0.0114, 5e-4);   // a corner's tip, which no place tried first is in
   close(fallOf(ball(0.5, [0, 3, 0]), box([4, 1, 4], [0, 0, 0]), 10), 2);
   close(fallOf(box([4, 0.1, 4], [0, 3, 0]), ball(0.5, [1, 0, 1]), 10), 2.45);
   assert.equal(fallOf(ball(0.5, [9, 3, 0]), box([4, 1, 4], [0, 0, 0]), 10), 10, 'it falls past');
@@ -119,6 +123,65 @@ test('a thing wholly inside another is not seen, and one that sticks out of it i
   assert.deepEqual([bar(), bar(prop('crate2', [0.4, 0, 0.6]))], [['warn'], ['note']]);
 });
 
+test('a shot that shows nothing of what it is on is told, the first of all; one that shows it a while is only noted', () => {
+  const box = [prop('floor'), prop('box'), prop('ball', [0.05, 0.02, 0])], hidden = (intent, asked) => check(intent, { metres: 1, ...asked }).findings.filter((x) => x.critic === 'hidden').map((x) => [x.level, x.thing, x.on, x.message]);
+  const first = check(scene([...box, prop('mug', [0.32, 0.02, 0])], { on: 'ball' }), { times: [0], metres: 1 }).findings;
+  assert.deepEqual(first.map((x) => [x.critic, x.level]), [['hidden', 'warn'], ['floats', 'warn']]);
+  assert.deepEqual(hidden(scene(box, { acts: [{ who: 'ball', at: 2, to: [0.05, 0.35, 0], seconds: 1 }], from: { azimuth: 0, elevation: 0 } }), { times: [0, 1, 3, 4] }), [['note', 'ball', 'box', 'shot 1 (ball): the camera sees nothing of it: "box" is in the way from 0 s to 1 s']], 'it comes out');
+  const two = (more) => ({ ...scene(box), shots: [{ at: 0, on: 'ball', size: 'wide', from: { azimuth: 20, elevation: 18 } }, { at: 2, on: 'ball', size: 'wide', do: 'cut', from: { azimuth: 20, elevation: 70 }, ...more }] });
+  assert.deepEqual(hidden(two(), { times: [0, 1, 2, 3, 4] }), [['warn', 'ball', 'box', 'shot 1 (ball): the camera sees nothing of it: "box" is in the way from 0 s to 1 s']], 'for the whole of its shot');
+  assert.deepEqual(hidden(two({ from: { azimuth: 90, elevation: 18 } }), { times: [0, 1, 4] }).map(([level]) => level), ['warn'], 'as the last shot ends too');
+  // what the planner says of a shot is not said again
+  const wall = scene([prop('floor'), prop('wall', [0, 0, 0.5]), prop('mug', [0, 0, 0])], { from: 'front' });
+  assert.deepEqual([built(wall).plan.findings.map((x) => x.critic), hidden(wall)], [['blocked'], []]);
+});
+
+test('a shot shows nothing when all that is in the picture is covered by something else', () => {
+  const things = new Map([['cup', [{ ...box([1, 1, 1], [0, 0, 0]), thing: 'cup' }]], ['hat', [{ ...box([1, 1, 1], [0, 3, 0]), thing: 'hat' }]]]), shot = (at, landed, until, on = ['cup']) => ({ at, landed, until, on }), wall = { thing: 'wall' }, post = { thing: 'post' };
+  const told = (hiderOf, { t = 1, camera = [shot(0, 0, 4)], findings = [], isPictured = () => true } = {}) => outOfSight({ camera, findings }, t, things, { isPictured, hiderOf });
+  const [x] = told(() => wall);
+  assert.deepEqual([x.shot, x.names, x.by, x.share, x.from, x.until], [0, ['cup'], 'wall', 1, 0, null]);
+  assert.deepEqual([told(() => undefined), told(([, , z]) => (z > -0.4 ? wall : undefined))], [[], []], 'some of it shows');
+  assert.deepEqual(told(([, , z]) => (z > 0 ? post : wall))[0].by, 'wall', 'what hides the most of it: one side of the block and its middle');
+  assert.deepEqual(told((p) => (p[0] > 0 ? wall : undefined)), []);
+  assert.equal(told((p) => (p[0] > 0 ? wall : undefined), { isPictured: (p) => p[0] > 0 }).length, 1, 'what is out of the picture is not asked');
+  assert.deepEqual(told(() => wall, { isPictured: () => false }), [], 'nothing of it is in the picture: the planner tells that');
+  assert.equal(told((p, but) => (but({ thing: 'cup' }) && but({ thing: 'hat' }) ? undefined : wall), { camera: [shot(0, 0, 4, ['cup', 'hat'])] }).length, 0, 'what the shot is on hides none of itself');
+  assert.deepEqual(told(() => wall, { camera: [shot(0, 0, 4, ['cup.face', 'gone'])] })[0].names, ['cup']);
+  const two = [shot(0, 0, 2), shot(2, 3, 4)];
+  assert.deepEqual([1, 2.5, 3, 4].map((t) => told(() => wall, { t, camera: two }).map((y) => [y.shot, y.from, y.until])), [[[0, 0, 2]], [], [[1, 3, null]], [[1, 3, null]]], 'not on its way to a shot, and to the last moment of the last');
+  assert.deepEqual(told(() => wall, { findings: [{ critic: 'blocked', shot: 0 }] }), []);
+  let left = 3;
+  const some = told(() => (left-- > 0 ? undefined : wall));
+  assert.ok(some[0].share < 1 && some[0].share >= 0.95);
+  const say = (share, from, until, times, looked) => sayAll([{ critic: 'hidden', key: 'a', from: looked[0], to: looked.at(-1), at: 0, times, much: 1, seen: true, view: null, worst: { shot: 0, names: ['cup'], by: 'wall', share, from, until } }], looked, 1)[0];
+  assert.deepEqual([say(1, 0, null, 2, [0, 4]), say(0.97, 0, null, 2, [0, 4])].map((y) => y.message), ['shot 1 (cup): the camera sees nothing of it: "wall" is in the way', 'shot 1 (cup): the camera sees next to nothing of it: "wall" is in the way']);
+  assert.deepEqual([say(1, 0, null, 1, [0, 4]).level, say(1, 0, 4, 1, [0, 4]).level], ['note', 'warn'], 'the last moment is the last shot\'s');
+});
+
+test('a close view is from a side where the fault shows, and never from within something', () => {
+  const slab = (size) => ({ ...box(size, [0, 0, 0]), clear: false }), from = (azimuth, elevation, distance) => { const camera = { target: [0, 0, 0], azimuth, elevation, distance, focal: 35 }; return { camera, eye: eyeOf(camera) }; };
+  const wide = slab([4, 0.1, 4]), under = sightOf(from(0, -0.7, 5), [1280, 720], [wide]), but = () => true;
+  assert.ok(under.viewOf([0, 0.05, 0], 0.5, { but }).elevation < 0, 'nothing says what has to show');
+  assert.ok(under.viewOf([0, 0.05, 0], 0.5, { but, shows: [[0, 0.1, 0.1]] }).elevation > 0.5, 'from above, though the camera is far below');
+  const inside = sightOf(from(0, 0, 9), [1280, 720], [wide]).viewOf([0, 0.02, 1], 0.1, { but });
+  assert.ok(Math.abs(eyeOf(inside)[1]) > 0.05, `${eyeOf(inside)} is in the slab`);
+  const low = sightOf(from(0, -0.3, 9), [1280, 720], []);
+  assert.ok(low.viewOf([0, 0.1, 0], 0.5).elevation > 0, 'nor from under the ground');
+  assert.ok(low.viewOf([0, -0.1, 0], 0.5).elevation < 0, 'but of what is down there');
+});
+
+const eyeOfView = (intent, f) => drawScene3d(built(intent), f.at, f.view).eye;
+test('a close view stands in nothing and above the ground, and has what is wrong before it', () => {
+  for (const [name, [intent]] of [...Object.entries(WRONG), ...Object.entries(TOLD)]) for (const f of check(intent).findings) assert.ok(eyeOfView(intent, f)[1] > 0, `${name}: ${f.message}`);
+  // a camera lower than the table top: from there the mug is seen through the wood
+  const low = scene([prop('floor'), prop('table'), prop('mug', [0, 0.735, 0])], { on: 'table', from: { azimuth: 0, elevation: -2 } }), sunk = check(low).findings.find((x) => x.critic === 'sinks');
+  assert.ok(eyeOfView(low, sunk)[1] > 0.8, `${eyeOfView(low, sunk)}`);
+  // a crate before the lower half of another: its foot is covered, though its middle is not
+  const row = (...before) => check(scene([prop('floor'), prop('ball', [0, 0.03, 0]), ...before], { on: 'ball', from: { azimuth: 0, elevation: 12 } }), { times: [0], metres: 1 }).findings.find((x) => x.thing === 'ball').view.azimuth;
+  assert.ok(Math.abs(row()) < 0.01 && Math.abs(row(prop('book', [0.12, 0, 0.3], { size: [0.2, 0.2, 0.1] }))) > 0.5, `${row()}`);
+});
+
 test('a gap beside a thing is looked at from its side, where it is', () => {
   const { findings: [x] } = check(WRONG['a picture off its wall'][0]);
   assert.ok(Math.abs(x.view.azimuth) > 0.9 && Math.abs(x.view.azimuth) < 2.2, `${x.view.azimuth} looks along the wall`);
@@ -141,8 +204,15 @@ test('what is said of two things in each other says how to bring the one named o
   }
 });
 
+test('of two on one ground, what is in the other is lifted, or the other made lower', () => {
+  const fixOf = (name) => check(TOLD[name][0], { metres: 1, times: [0] }).findings.find((x) => x.level === 'warn').fix;
+  assert.match(fixOf('a crate too high for its table'), /^lift it 3 cm: its foot at .* high, or make "crate" as much lower; or nothing/);
+  assert.doesNotMatch(fixOf('a crate in the ground of a room'), /lower/);
+  assert.match(fixOf('a ball too high for the table over it'), /^raise "table" 3 cm, or make "ball" as much lower; or nothing/);
+});
+
 test('tea that is a little into the bottom of its cup, and fills it, sinks by what it is into the bottom', () => {
-  const r = check(scene([prop('table'), prop('mug', [0, 0.74, 0]), prop('tea', [0, 0.746, 0], { size: [0.07, 0.07, 0.07] })]), { times: [0], metres: 1 });
+  const r = check(scene([prop('table'), prop('mug', [0, 0.74, 0]), prop('tea', [0, 0.746, 0], { size: [0.07, 0.07, 0.07] })], { on: 'mug' }), { times: [0], metres: 1 });
   assert.deepEqual(r.findings.map((x) => x.message), ['"tea" sinks 4 mm into "mug", where the camera does not see it']);
 });
 
@@ -173,7 +243,8 @@ test('of looks that saw it and looks that did not, it is shown at the worst that
 test('many of one kind between two things are one, with the others\' words', () => {
   const found = Array.from({ length: 20 }, (_, i) => ({ critic: 'goes-into', key: `${i}`, from: 0, to: 0, at: 0, times: 1, much: i, seen: true, view: null, worst: { thing: 'a', other: 'b', part: `p${i}`, named: true, otherPart: 'q', otherNamed: true, by: i / 100, way: null } }));
   const [one, ...more] = sayAll(found, [0], 1);
-  assert.deepEqual([more.length, one.more.length, one.message], [0, 12, 'the "p19" of "a" goes 19 cm into the "q" of "b", and 19 more like it']);
+  assert.deepEqual([more.length, one.more.length, one.message], [0, 13, 'the "p19" of "a" goes 19 cm into the "q" of "b", and 19 more like it']);
+  assert.deepEqual([one.more.at(-1), sayAll(found.slice(0, 13), [0], 1)[0].more.at(-1)], ['and 7 more', 'the "p0" of "a" goes 0.1 mm into the "q" of "b"'], 'what it leaves out, it counts');
 });
 
 test('a thing with a part that never rests stands where it stands, and one that is carried is on its way', () => {

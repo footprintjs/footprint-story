@@ -15,8 +15,9 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
 
 | `critic` | what is wrong | what is meant, and not told |
 |---|---|---|
+| `hidden` | the camera sees next to nothing of anything the shot is on: a wall is in the way | what comes into sight, or goes out of it, while the shot lasts is a note; what the planner told as `blocked` is not told again |
 | `floats` | nothing holds it: it touches neither the floor nor anything that is held, and hangs a little above something, or a little beside it | what is on its way, what is light or mist |
-| `sinks` | it is in what is under it, and the shortest way out is up | less than a thirtieth of how big it is |
+| `sinks` | it is in what is under it, and the shortest way out is up | less than a thirtieth of how big it is, for `goes-into` too |
 | `goes-into` | one thing is in another, and the shortest way out is to a side or down; or a part of a thing is in a part it was well apart from as it was made | parts drawn into each other, the arms of a round body where they hang, and what a dial brings out from nothing, limbs that fold out too |
 | `flickers` | two flat fronts in one plane, facing one way, in two paints that look different: a renderer shows stripes of both | what lies back to back |
 | `comes-loose` | a part near the rest of its thing that touches none of it, as the thing is first there | what is far from it, as a moon is |
@@ -25,9 +26,13 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
   something where the camera does not see it is a `note`, and says so. Something high in the air is a note too: it may be meant.
 - **`by`** is how far a thing has to go to be clear, and the `fix` says which way: "lift it 2 cm", "move it 8 cm back, by [0, 0, 0.08]". One move
   clears it of that one part; where things stand close, look again after it. `goes-into` names the smaller of two things as the one that is in the other.
+- **Of two things on one ground** neither is told to go over the other: a crate half in a crate is moved aside, however low they are. Nor is a thing told to go into
+  the ground: of a ball too high for its table the table is raised.
+- **What is set into something on purpose is told too**, when it is a thing of its own: a door in its wall, two walls that cross at a corner. That is what "or nothing, if it is
+  meant to be in it" is for; parts of one model are never told so.
 - **A length** is in the scene's units, or in mm, cm and m with `metres`, how many of them a unit is.
-- **`at`** is the moment it was worst, `from` and `until` the first and the last look that saw it, and `more` the words of others like it.
-- **`view`** is a camera close to the fault, on a side from which nothing stands before it, the scene's own when it can be:
+- **`at`** is the moment it was worst, `from` and `until` the first and the last look that saw it, and `more` the words of others like it: of twelve, and then how many more.
+- **`view`** is a camera close to the fault, on a side from which it shows and nothing stands before it, the scene's own when it can be, and where every side has something before it the one with the least:
   `drawScene3d(built, finding.at, finding.view)` is the frame a renderer draws of it.
 - **The moments** are the scene's beginning and end, the end of each move, and one at least every half second, 60 at most; `most` and
   `times` say otherwise. `looked` has them and `every` the longest stretch between two: what is wrong only in between is not told.
@@ -60,7 +65,8 @@ other. How far a thing is in another is how far it has to go to be out, tried up
 | `between.js` | of two things in each other: which is in the other, and whether it is lifted out or moved |
 | `flicker.js` | fronts in one plane |
 | `loose.js` | parts that touch nothing |
-| `sight.js` | what the camera sees |
+| `sight.js` | what the camera sees, and from where a place is seen best |
+| `hidden.js` | a shot that shows nothing of what it is on |
 | `moments.js` | when to look |
 | `look.js` | one look, as facts; and the looks added up |
 | `say.js` | the facts in words |

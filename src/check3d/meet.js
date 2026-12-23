@@ -7,6 +7,8 @@
 import { pointsOn } from './shapes.js';
 
 const STEPS = 12, HALVINGS = 9, MOST_LOOKS = 30, GRID = 5, FALLS = 60;
+/** How many steps away from being in both a point may still be, and be stepped on: from further it does not get there. */
+const FAR_OFF = 8;
 
 /** How far two boxes are from each other, 0 where they meet. */
 export const boxesApart = ([a, b], [c, d]) => Math.hypot(...a.map((v, r) => Math.max(0, c[r] - b[r], v - d[r])));
@@ -61,6 +63,7 @@ export function overlapOf(a, b) {
       let [e, to] = leastOf(round, both);
       if (e >= d) [e, to] = leastOf(slants(a, b, at, Math.max(...step)), both);
       if (e < d) { d = e; at = to; } else { step = step.map((v) => v / 2); halved++; }
+      if (d > FAR_OFF * Math.max(...step)) break;
     }
     if (d < 0 && (!best || -2 * d > best.deep)) best = { deep: -2 * d, at };
   }

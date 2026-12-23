@@ -6,7 +6,9 @@ import { buildScene3d, checkScene3d, planScene3d } from '../scene3d.js';
 import { prop, scene } from './support/roomScenes.js';
 import { RUNS, scenes } from './scene3d-scenes.js';
 
-const check = (intent, asked = { times: [0] }) => checkScene3d(buildScene3d(planScene3d(intent), intent.models ?? {}), asked).findings;
+const all = (intent, asked = { times: [0] }) => checkScene3d(buildScene3d(planScene3d(intent), intent.models ?? {}), asked).findings;
+/** What is wrong with where things are: a thing deep in a floor or behind a wall is out of sight besides, and that is asked by itself. */
+const check = (intent, asked) => all(intent, asked).filter((x) => x.critic !== 'hidden');
 const table = prop('table'), TOP = 0.74;
 
 test('a mug anywhere over a table floats by what is under it, and one in it sinks by what it is in', () => {
@@ -26,7 +28,7 @@ test('a crate pushed into a wall, however they are turned, goes in by what it is
     const said = (p) => check(scene([prop('floor'), prop('wall', [0, 0, 0], { turn }), prop('crate', p, { turn: (turn + own) % 360 })])), [found, ...more] = said(at);
     assert.equal(more.length, 0);
     if (mm < 15) return assert.equal(found, undefined);
-    if (mm < 22) return undefined;   // a thing turned in its box is as big as the box
+    if (mm < 23) return undefined;   // a thing turned in its box is as big as the box, and how far in it is is an estimate
     assert.deepEqual([found?.critic, found?.thing, found?.on], ['goes-into', 'crate', 'wall'], `${mm} mm`);
     assert.ok(Math.abs(found.by - Math.min(mm / 1000, half * 2 + 0.1 - mm / 1000)) < 2e-3, `${found.by} is not ${mm} mm`);
     const back = found.fix.match(/by \[(.*?)\]/)[1].split(', ').map(Number);
@@ -53,6 +55,13 @@ test('a scene moved, turned round or grown has the same faults', () => {
     const found = check(grown);
     assert.deepEqual(found.map((f) => [f.critic, f.thing, f.on]), [['floats', 'mug', 'table']]);
     assert.ok(Math.abs(found[0].by / k - mm / 1000) < 3e-4);
+  }), RUNS);
+});
+
+test('a ball in a box is out of sight from a side and in sight from above, whichever way they stand', () => {
+  fc.assert(fc.property(fc.integer({ min: 0, max: 359 }), fc.integer({ min: -180, max: 180 }), fc.integer({ min: 0, max: 20 }), fc.integer({ min: 65, max: 85 }), fc.constantFrom(1, 10), (turn, azimuth, low, high, k) => {
+    const grown = { size: [0.5 * k, 0.31 * k, 0.4 * k], turn }, seen = (elevation) => all(scene([prop('floor'), prop('box', [0, 0, 0], grown), prop('ball', [0, 0.02 * k, 0], { size: [0.16 * k, 0.16 * k, 0.16 * k] })], { from: { azimuth, elevation } })).filter((x) => x.critic === 'hidden').map((x) => [x.level, x.thing, x.on]);
+    assert.deepEqual([seen(low), seen(high)], [[['warn', 'ball', 'box']], []]);
   }), RUNS);
 });
 
