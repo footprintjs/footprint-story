@@ -4,7 +4,7 @@
  * WHY the faces: a table's edge comes up between two points that are both well outside it, and a rail or a pole thinner than the
  * gap between them goes through the cloth and meets neither. So the deepest place on each face is found on the shape's own
  * distance and put out, and takes the face's corners with it: after Macklin and others, "Local Optimization for Robust Signed
- * Distance Field Collision" (2020).
+ * Distance Field Collision" (2020). Where two things have pressed on the cloth with no room for it between them, only its points are.
  */
 
 /** From a face's middle, how many times it is gone down along a line, and how many places on a line are looked at between its ends. */
@@ -13,7 +13,6 @@ const LINES = 3, LOOKS = 3;
 const NEARER = 0.75;
 /** How many times the faces that touch one shape settle among themselves what they want of their corners. */
 const ROUNDS = 6;
-
 /**
  * A point that is `deep` in something, put on it: `o` is the way out, `went` how what it lies on moved. It is held back along it by
  * `rub` of how deep it was, and being put out gives it no speed of its own. WHY: what is worn lies on its wearer from the start,
@@ -92,11 +91,12 @@ export function deepestOn(far, room, want) {
 const isIn = (far, c) => { for (let k = 0; k < 12; k += 3) if (far(c[k], c[k + 1], c[k + 2]) < 0) return true; return false; };
 
 /**
- * Where faces are, or may come to be, too near a shape: [{on: its corners, share, all, way, base}], a face being `base` + `way` · its
- * place out of it there. How near it is, and on which side, is asked where it stood as the step began, gone along with the shape.
- * WHY: a whole cloth hangs from the few points round a pole's tip, and pulls them past it in one step; from in there the nearest
- * way out is sideways. A face that hangs from a point held in the shape or on it is let be: a curtain comes through the roof
- * it is held on top of. So is one with a corner in the shape, which would be folded between corners that are put out other ways.
+ * Where faces are, or may come to be, too near a shape: [{q: the face, on: its corners, share, all, way, base, at}], a face being
+ * `base` + `way` · its place out of it there, and `at` that place. How near it is, and on which side, is asked where it stood as the
+ * step began, gone along with the shape. WHY: a whole cloth hangs from the few points round a pole's tip, and pulls them past it in
+ * one step; from in there the nearest way out is sideways. A face that hangs from a point held in the shape or on it is let be: a
+ * curtain comes through the roof it is held on top of. So is one with a corner in the shape, which would be folded between corners
+ * that are put out other ways.
  */
 function touching({ faces: corner }, { x, start, still, room }, { far, went, near, faces }, want) {
   const { from, gone, one, share, corners } = room, found = [];
@@ -112,29 +112,59 @@ function touching({ faces: corner }, { x, start, still, room }, { far, went, nea
     for (let c = 0; c < 4; c++) { const p = corner[q + c]; reach = Math.max(reach, gone[p]); corners[c * 3] = from[p * 3]; corners[c * 3 + 1] = from[p * 3 + 1]; corners[c * 3 + 2] = from[p * 3 + 2]; }
     if (reach === Infinity) continue;
     reach += want;
-    let base = deepestOn(far, room, reach), all = 0;
-    if (base >= reach || (base < 0 && isIn(far, corners))) continue;
+    const out = deepestOn(far, room, reach);
+    if (out >= reach) continue;
+    if (out < 0 && isIn(far, corners)) continue;
+    let base = out, all = 0;
     for (let c = 0; c < 4; c++) { all += share[c] * share[c]; for (let r = 0; r < 3; r++) base -= share[c] * one[r] * corners[c * 3 + r]; }
-    found.push({ on: [corner[q], corner[q + 1], corner[q + 2], corner[q + 3]], share: [...share], all, way: [...one], base });
+    found.push({ on: [corner[q], corner[q + 1], corner[q + 2], corner[q + 3]], share: [...share], all, way: [...one], base, q, at: [...room.at] });
   }
   return found;
 }
 
 /**
- * A cloth put out of one shape, {far(x, y, z, way), thick, went, near, faces} (cloth.js · stepped): its points, `thick` off it, half
- * the cloth's own depth, and then its faces, let come nearer so that they may lie across what is round as cloth does. What the
- * faces want of their corners is settled among them first, to and fro, and then each point is moved once. WHY: a face put out by
- * itself leans on the last one, always the same way, and a cloth that lies still by rubbing would creep and slip for ever.
+ * Marks in `pressed` the points of the faces that two shapes press on from either side with less room between them than the cloth
+ * takes: `met` is what touching found for each shape, and the room is asked from where the one comes nearest to the face to the
+ * other. WHY such faces are let be: no place is right for them, and put out of the one and then the other the cloth is flung. WHY
+ * from then on: let be, a face goes where nothing presses on it, and would be caught and let go for ever.
  */
-export function keptOut(cloth, step, shape) {
-  const { x, before, still, thick, rub, room } = step;
-  const { near, far, went } = shape, { one, hung } = room, off = shape.thick + thick, want = shape.thick + thick * NEARER;
-  for (let k = 0; k < near.length; k++) {
-    const p = near[k], i = p * 3, deep = off - far(x[i], x[i + 1], x[i + 2], one);
+function pressedOn({ thick, pressed, room: { one } }, shapes, met) {
+  const by = new Map();
+  met.forEach((faces, k) => { for (const face of faces) by.has(face.q) ? by.get(face.q).push([k, face]) : by.set(face.q, [[k, face]]); });
+  if (by.size) shapes.forEach((other, k) => {
+    for (const q of other.faces) for (const [mine, { at: [x, y, z], way, on }] of by.get(q) ?? []) {
+      if (mine === k || on.every((p) => pressed[p])) continue;
+      const off = other.far(x, y, z, one);
+      if (way[0] * one[0] + way[1] * one[1] + way[2] * one[2] >= 0) continue;   // one that lies on the other puts it out the same way
+      if (shapes[mine].far(x - one[0] * off, y - one[1] * off, z - one[2] * off, one) < shapes[mine].thick + other.thick + 2 * thick) for (const p of on) pressed[p] = 1;
+    }
+  });
+}
+
+/**
+ * A cloth put out of what it meets, `shapes` of {far(x, y, z, way), thick, went, near, faces} (cloth.js · stepped): its points, `thick`
+ * off each, half the cloth's own depth, and then its faces, let come nearer so that they may lie across what is round as cloth does.
+ * A face that hangs from a point two things have pressed on is let be.
+ */
+export function keptOut(cloth, step, shapes) {
+  const { x, before, still, thick, rub, room: { one } } = step;
+  for (const { near, far, went, thick: own } of shapes) for (let k = 0; k < near.length; k++) {
+    const p = near[k], i = p * 3, deep = own + thick - far(x[i], x[i + 1], x[i + 2], one);
     if (deep > 0 && !still[p]) putOut(x, before, i, one, deep, rub, went);
   }
-  const met = touching(cloth, step, shape, want);
+  const met = shapes.map((shape) => touching(cloth, step, shape, shape.thick + thick * NEARER)), { pressed } = step;
+  if (shapes.length > 1) pressedOn(step, shapes, met);
+  shapes.forEach((shape, k) => settled(step, shape, met[k].filter(({ on }) => !on.some((p) => pressed[p]))));
+}
+
+/**
+ * The faces that touch one shape, put out of it. What they want of their corners is settled among them first, to and fro, and then
+ * each point is moved once. WHY: a face put out by itself leans on the last one, always the same way, and a cloth that lies still by
+ * rubbing would creep and slip for ever.
+ */
+function settled({ x, before, still, thick, rub, room: { hung } }, { near, went, thick: own }, met) {
   if (!met.length) return;
+  const want = own + thick * NEARER;
   for (let k = 0; k < near.length; k++) { const i = near[k] * 3; hung[i] = x[i]; hung[i + 1] = x[i + 1]; hung[i + 2] = x[i + 2]; }
   for (let round = 0; round < ROUNDS; round++) for (let k = 0; k < met.length; k++) {
     const { on, share, all, way, base } = met[round % 2 ? met.length - 1 - k : k];

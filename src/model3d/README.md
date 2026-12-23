@@ -114,24 +114,29 @@ const cub = {
 stays with its part: its `top`, its `corners`, its `left` or `right` side, or `none`. `limp` 0 is stiff and 1 falls in folds; `airy` is how
 much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the floor; it knows nothing of
 other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out of the largest. Nothing
-it lies on comes through between its points either: a table's edge, a rail, the back of a chair. With no wind and nothing about it moving,
+it lies on comes through between its points either: a table's edge, a rail, the back of a chair. A thing may stand on it, or a belt or a hat
+hold it: leave a cloth's thickness of room there (2 cm, or what `thick` says), and it lies under that as well as anywhere. With no wind and nothing about it moving,
 it comes to rest and then lies quite still. Written inside what it should stay out of, it is pushed out by the nearest side as the scene
 begins: write it on the side it is worn. It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth
 as it would hang; on a part, it begins to swing once that is a quarter open. One that comes up through the floor with the part that holds it
 is laid on the floor only when all of it has been out.
 
 Not right yet, and what to write instead:
-- Laid on the end of one thin post, or on a needle's point: it may come through. For a cloth 1 m long that is a post under 1.2 cm, and up to 3 cm
-  when the cloth has 40 cells. Give the cloth fewer cells (`fine: 10`), or the post a blunter end.
+- Pressed between two things with less room than that: it lies there, but where it has been pressed an edge may show through by 1 or 2 cm, and
+  a thin plate goes under. Leave the room, or keep the thing away from the edge. A loose veil under a hat may slip off: hold it by its `top`.
+- Laid on the end of one thin post, or on a sharp point: it may come through. For a cloth 1 m long that is a post under 1.2 cm, and up to 3 cm
+  when the cloth has 40 cells, and any point, a party hat's too. Give the cloth fewer cells (`fine: 10`), or the thing a blunter end.
+- Over a post that shoots up in a third of a second: the post may show for a few frames. Give it more time.
+- A large one on a table, in a light breeze or before it has come to rest: a point by a corner may stir by 2 or 3 mm.
 - Held by its `left` or `right`, or turned on its side, or laid flat and held by its `corners`: on a part that opens or shuts more one way
   than another (`grow: [1, 0, 1]`) it may be drawn far too long while that is nearly shut. Let the part grow evenly (`grow: 0`). One that hangs
   upright by its `top` or its `corners` is right however its part grows.
 - Held by `none`: on a part that comes up through the floor, it lies on the floor before that and is lifted; on one shut flat above the floor
   it falls through. Let the part grow from the floor, evenly or in height.
-- Close under a roof, in a thing that sinks through the floor and comes back: it may end on the roof. Make the thing small where it stands,
+- Close under a roof, in a thing that sinks through the floor and comes back: it may, now and then, be caught on the roof. Make the thing small where it stands,
   or take the prop away with `show`.
-- In a group that opens while a roof outside that group comes up past it: it is caught on the roof. Put it in the group of its roof, or open
-  it once the roof is up.
+- In a group that opens while a roof outside that group comes up past it: it is often caught on the roof. Put it in the group of its roof, or
+  open it once the roof is up.
 - On a thing that goes or turns far in a third of a second, open or opening: it is flung, as a real one would be, and may come down on a roof.
   Give it more time, or open it once the thing is there.
 

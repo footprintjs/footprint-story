@@ -151,7 +151,7 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
       const taking = grew && stretchOf(c.on, before, after), stood = taking ? (i) => inside(taking, before[i]) : (i) => before[i], way = taking && wayTo(was, inside(taking, was));
       if (way) {
         own.x = carried(c.cloth, own.x, way, spreadIn(was).spread, spread); taken(own.held, way);
-        eased(c.cloth, own.x, dt, { held: own.held, bends, keepsOut: outsOf(firm, c.cloth, own.x, stood, stood, by, thick), floor, thick, spread });
+        eased(c.cloth, own, dt, { held: own.held, bends, keepsOut: outsOf(firm, c.cloth, own.x, stood, stood, by, thick), floor, thick, spread });
       }
       const pad = Math.hypot(...own.v.reduce((n, v, i) => { n[i % 3] = Math.max(n[i % 3], Math.abs(v)); return n; }, [0, 0, 0])) * dt * 1.5 + weight * dt * dt * 4 + Math.max(0, ...held.map((v, i) => Math.abs(v - own.held[i])));
       stepped(c.cloth, own, dt, { held, heldBefore: own.held, weight, wind: air, airy: 0.4 + c.solid.airy * 6, bends, calm: 0.3 + calm * 6, keepsOut: outsOf(firm, c.cloth, own.x, stood, (i) => after[i], by, pad + thick), floor, thick, rub: 0.3, spread });
@@ -198,7 +198,7 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
       return Object.assign(state, { root });
     },
     step: (state, k) => move(state, standsAt(k / RATE), k / RATE, 0),
-    copy: (s) => ({ ...s, tips: new Map([...s.tips].map(([i, p]) => [i, { x: [...p.x], v: [...p.v] }])), cloths: s.cloths.map((c) => ({ ...c, x: c.x.slice(), v: c.v.slice(), held: [...c.held] })) }),
+    copy: (s) => ({ ...s, tips: new Map([...s.tips].map(([i, p]) => [i, { x: [...p.x], v: [...p.v] }])), cloths: s.cloths.map((c) => ({ ...c, x: c.x.slice(), v: c.v.slice(), pressed: c.pressed?.slice(), held: [...c.held] })) }),
   });
   return (t) => {
     const [a, b, u] = read(t * RATE);

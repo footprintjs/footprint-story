@@ -68,7 +68,8 @@ function facings({ faces, n }, x) {
 }
 
 /**
- * One step on: `state` {x, v} is moved in place. `held` and `heldBefore` are where the held points are now and were, [x, y, z …];
+ * One step on: `state` {x, v, pressed} is moved in place, `pressed` 1 for each point two things have pressed on so far (meets.js).
+ * `held` and `heldBefore` are where the held points are now and were, [x, y, z …];
  * `weight` the pull down; `wind` the air's own speed; `airy` how much the air takes it; `bends` 0 stiff … 1 limp; `calm` how soon it
  * rests; `keepsOut(u, was)` the shapes at a share u of the step, each {far(x, y, z, way), thick, went, near, faces}: `far` how far a
  * point is out of it, which gives the way out into `way`; `went` the twelve numbers it has moved by since the share `was`; `near` and
@@ -77,7 +78,7 @@ function facings({ faces, n }, x) {
  * share of how hard it is pressed on (Coulomb's law); `spread` how it is stretched (longIn).
  */
 export function stepped(cloth, state, dt, { held, heldBefore, weight, wind, airy, bends, calm, keepsOut, floor, thick, rub, spread = AS_CUT }) {
-  const { n, links, ties } = cloth, longs = cloth.cuts.map(([a, b]) => longIn(spread, a, b)), tied = ties.to.length && ties.to[0] >= 0 ? Float64Array.from(ties.to, (_, p) => longIn(spread, ties.way[p * 2], ties.way[p * 2 + 1])) : null, { x, v } = state, h = dt / SUBSTEPS, still = new Uint8Array(n), before = new Float64Array(n * 3), faces = facings(cloth, x), slower = Math.exp(-calm * h), start = new Float64Array(n * 3), met = { x, start, before, still, thick, rub, room: roomFor(n) };
+  const { n, links, ties } = cloth, longs = cloth.cuts.map(([a, b]) => longIn(spread, a, b)), tied = ties.to.length && ties.to[0] >= 0 ? Float64Array.from(ties.to, (_, p) => longIn(spread, ties.way[p * 2], ties.way[p * 2 + 1])) : null, { x, v } = state, h = dt / SUBSTEPS, still = new Uint8Array(n), before = new Float64Array(n * 3), faces = facings(cloth, x), slower = Math.exp(-calm * h), start = new Float64Array(n * 3), pressed = state.pressed ??= new Uint8Array(n), met = { x, start, before, still, thick, rub, pressed, room: roomFor(n) };
   cloth.held.forEach((p) => { still[p] = 1; });
   const give = [0, 2e-5 / (h * h) * bends, 4e-3 / (h * h) * bends];
   for (let s = 1; s <= SUBSTEPS; s++) {
@@ -102,7 +103,7 @@ export function stepped(cloth, state, dt, { held, heldBefore, weight, wind, airy
       const i = p * 3, j = ties.to[p] * 3, dx = x[i] - x[j], dy = x[i + 1] - x[j + 1], dz = x[i + 2] - x[j + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d > tied[p]) { const k = tied[p] / d; x[i] = x[j] + dx * k; x[i + 1] = x[j + 1] + dy * k; x[i + 2] = x[j + 2] + dz * k; }
     }
-    for (const shape of keepsOut(u, (s - 1) / SUBSTEPS)) keptOut(cloth, met, shape.near ? shape : { ...shape, ...cloth.all });
+    keptOut(cloth, met, keepsOut(u, (s - 1) / SUBSTEPS).map((shape) => (shape.near ? shape : { ...shape, ...cloth.all })));
     for (let p = 0; p < n; p++) { const under = floor + thick - x[p * 3 + 1]; if (under > 0 && !still[p]) putOut(x, before, p * 3, UP, under, rub, null); }
     for (let i = 0; i < n * 3; i++) v[i] = (x[i] - before[i]) / h;
   }
@@ -110,9 +111,9 @@ export function stepped(cloth, state, dt, { held, heldBefore, weight, wind, airy
 
 /**
  * Where a cloth's points come to when its threads take the lengths `spread` now gives them and nothing else moves it: x, changed in
- * place. It lies on what it lies on all the while (`keepsOut`, `floor`, `thick`, as in a step). WHY apart from a step: threads that
+ * place. It lies on what it lies on all the while (`keepsOut`, `pressed`, `floor`, `thick`, as in a step). WHY apart from a step: threads that
  * are suddenly too short for themselves open like springs, and in a step that is speed.
  */
-export function eased(cloth, x, dt, { held, bends, keepsOut, floor, thick, spread }) {
-  stepped(cloth, { x, v: new Float64Array(x.length) }, dt, { held, heldBefore: held, weight: 0, wind: [0, 0, 0], airy: 0, bends, calm: 60, keepsOut, floor, thick, rub: 0.3, spread });
+export function eased(cloth, { x, pressed }, dt, { held, bends, keepsOut, floor, thick, spread }) {
+  stepped(cloth, { x, v: new Float64Array(x.length), pressed }, dt, { held, heldBefore: held, weight: 0, wind: [0, 0, 0], airy: 0, bends, calm: 60, keepsOut, floor, thick, rub: 0.3, spread });
 }

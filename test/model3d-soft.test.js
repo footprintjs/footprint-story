@@ -229,6 +229,54 @@ test('a towel stays on its rail, a sheet on its line, and a cloth on the back of
   }
 });
 
+/** The fastest any point of a cloth goes from one frame to the next, in units a second. */
+const fastest = (built, from, to) => { let last = null, most = 0; for (let k = Math.round(from * 60); k <= to * 60; k++) { const x = [...clothAt(built, k / 60)]; if (last) for (let i = 0; i < x.length; i += 3) most = Math.max(most, Math.hypot(x[i] - last[i], x[i + 1] - last[i + 1], x[i + 2] - last[i + 2]) * 60); last = x; } return most; };
+const top = { box: [0.9, 0.04, 0.6], at: [0, 0.7, 0], paint: 'dark' }, turnedAt = (outline, at) => ({ turned: outline, at, paint: 'dark' });
+const vase = (at) => turnedAt([[0, 0], [0.05, 0], [0.07, 0.1], [0.03, 0.2], [0.04, 0.24], [0, 0.24]], at), cup = (at) => turnedAt([[0, 0], [0.03, 0], [0.04, 0.09], [0.036, 0.09], [0.027, 0.005], [0, 0.005]], at), foot = (at) => turnedAt([[0, 0], [0.08, 0], [0.08, 0.02], [0, 0.02]], at);
+
+test('a cloth lies between a table and what stands on it, however little room there is, and is not flung', () => {
+  for (const [name, on] of [['a vase', vase([0.1, 0.72, 0])], ['a vase 6 mm up', vase([0.1, 0.726, 0])], ['a cup, thinner than the cloth is kept off', cup([-0.2, 0.726, 0.1])], ['the foot of a lamp the cloth is written in', foot([0, 0.72, 0])], ['a book', { box: [0.2, 0.04, 0.15], at: [0.1, 0.743, 0.05], turn: [0, 20, 0] }], ['a lamp', [foot([0, 0.72, 0]), { bar: [[0, 0.72, 0], [0, 1.02, 0]], thick: 0.02 }]]]) {
+    const built = laid([top].concat(on), [1.3, 1], 0.735), [low, high] = reach(clothAt(built, 3.9), 1), fast = fastest(built, 0, 3.9), end = fastest(built, 3, 3.9);
+    assert.ok(high > 0.7 && low > 0.35, `under ${name} it ends from ${low} to ${high}`); assert.ok(fast < 1, `under ${name} it goes at ${fast}`); assert.ok(end < 0.25, `under ${name} it still goes at ${end}`);
+  }
+  const sets = () => onStage([top, { cloth: [1.3, 1], held: 'none', at: [0.013, 0.735, 0.021], turn: [-90, 0, 0], paint: 'wool' }, { at: [0, 0.4, 0], moves: [{ by: 'x', at: [0, 0, 0] }], parts: [{ box: [0.2, 0.04, 0.15], at: [-0.42, 0.74, 0.05], turn: [0, 20, 0], paint: 'dark' }] }], { dials: { x: 0 }, acts: [{ who: 'it', at: 1, set: { x: 1 }, seconds: 0.6 }] }), down = sets(), fast = fastest(down, 0, 3.9);
+  assert.ok(reach(clothAt(down, 3.9), 1)[1] > 0.7, 'a book was set down on it'); assert.ok(fast < 3, `it went at ${fast} as a book was set down`);
+  assert.deepEqual(clothAt(down, 1.4), clothAt(sets(), 1.4), 'and a moment is the same when what comes after it was asked for first');
+});
+
+test('a cloth is kept out of two things at once where there is room for it between them', () => {
+  const box = (size, at, turn = 0) => ({ box: size, at, turn: [0, turn, 0] });
+  for (const [name, on, y] of [['two books under it', [box([0.24, 0.04, 0.17], [0.1, 0.74, 0.05], 20), box([0.18, 0.04, 0.13], [0.1, 0.78, 0.05], 45)], 0.83], ['steps under it', [box([0.45, 0.04, 0.6], [0.225, 0.74, 0]), box([0.2, 0.04, 0.6], [0.35, 0.78, 0])], 0.84], ['a shelf 4 cm over it', [box([0.9, 0.02, 0.6], [0.1, 0.77, 0.02])], 0.732]]) {
+    const built = laid([top, ...on], [1.3, 1], y), out = clearOf(built, 3.9), fast = fastest(built, 0, 3.9); assert.ok(out > 0, `${name}: ${-out} shows`); assert.ok(fast < 0.5, `${name}: it goes at ${fast}`);
+  }
+});
+
+test('property: a cloth stays on its table under whatever is put on it', () => {
+  fc.assert(fc.property(fc.constantFrom(vase, cup, foot), fc.double({ min: -0.35, max: 0.35, noNaN: true }), fc.double({ min: -0.2, max: 0.2, noNaN: true }), fc.double({ min: 0, max: 0.02, noNaN: true }), (thing, x, z, room) => {
+    const built = laid([top, thing([x, 0.72 + room, z])], [1.3, 1], 0.735), high = reach(clothAt(built, 3.9), 1)[1], fast = fastest(built, 0, 3.9);
+    assert.ok(high > 0.7, `it ends at ${high}`); assert.ok(fast < 2, `it goes at ${fast}`);
+  }), { ...RUNS, numRuns: Math.min(RUNS.numRuns, 8) });
+});
+
+test('an apron lies under a belt, and is not flung', () => {
+  const body = [{ ball: [0.22, 0.4, 0.17], at: [0, 0.75, 0], paint: 'dark' }, { ball: 0.17, at: [0, 1.3, 0], paint: 'dark' }];
+  const apron = onStage([...body, { cloth: [0.4, 0.5], held: 'top', at: [0, 0.75, 0.18], paint: 'wool' }, { ring: 0.2, thick: 0.02, at: [0, 0.8, 0], paint: 'dark' }]), worn = fastest(apron, 0, 3.9); assert.ok(worn < 0.5, `an apron under a belt goes at ${worn}`);
+});
+
+test('a skirt under a belt comes to rest, thick or thin, on a body that breathes too', () => {
+  const body = [{ ball: [0.22, 0.4, 0.17], at: [0, 0.75, 0], paint: 'dark' }, ...[-0.12, 0.12].map((x) => ({ bar: [[x, 0, 0], [x, 0.45, 0]], thick: 0.1, paint: 'dark' }))], breathes = Array.from({ length: 7 }, (_, k) => ({ who: 'it', at: 0.25 + k * 0.5, set: { x: k % 2 ? 0 : 1 }, seconds: 0.5 }));
+  const skirt = ([w, h], y, [r, up], more, acts = []) => onStage([post, { parts: [...body, { cloth: [w, h], held: 'top', at: [0, y, 0.18], paint: 'wool', ...more }, { ring: r, thick: 0.02, at: [0, up, 0], paint: 'dark' }], moves: [{ by: 'x', grow: [1.03, 1, 1.03] }] }], { dials: { x: 0 }, acts });
+  for (const [name, built] of [
+    ['one on the waist', skirt([0.45, 0.5], 0.7, [0.2, 0.82], { limp: 0.2 })], ['one on the hips', skirt([0.35, 0.5], 0.77, [0.2, 0.68], { limp: 0.5 })],
+    ['one on a thin skirt', skirt([0.45, 0.5], 0.77, [0.2, 0.82], { limp: 0.2, thick: 0.002 })], ['one on a body that breathes', skirt([0.45, 0.65], 0.77, [0.2, 0.82], { limp: 0.2 }, breathes)],
+  ]) { const end = fastest(built, 3, 3.9); assert.ok(end < 0.25, `under ${name} it still goes at ${end}`); }
+});
+
+test('a veil stays on under a hat, and is not flung', () => {
+  const body = [{ ball: [0.22, 0.4, 0.17], at: [0, 0.75, 0], paint: 'dark' }, { ball: 0.17, at: [0, 1.3, 0], paint: 'dark' }];
+  const veil = onStage([...body, { cloth: [0.6, 0.6], held: 'none', at: [0, 1.5, -0.02], turn: [-90, 0, 0], paint: 'wool' }, turnedAt([[0, 0], [0.25, 0], [0.25, 0.015], [0.12, 0.02], [0.12, 0.15], [0, 0.15]], [0, 1.46, 0])]); assert.ok(reach(clothAt(veil, 3.9), 1)[1] > 1.4, 'a veil under a hat'); const blown = fastest(veil, 0, 3.9); assert.ok(blown < 1, `a veil under a hat goes at ${blown}`);
+});
+
 test('a cloth that has come to rest lies quite still, and stirs again when what it lies on does', () => {
   const crate = { box: [0.5, 0.5, 0.5], at: [0, 0.25, 0], paint: 'dark' }, cloth = { cloth: [1, 1], held: 'none', at: [0.013, 0.54, 0.021], turn: [-90, 0, 0], paint: 'wool' }, tail = { at: [0, 0.3, -2], loose: { swings: 2, calm: 0.4, sags: 0 }, parts: [{ bar: [[0, 0, 0], [0, 0.3, 0]], thick: 0.02, paint: 'dark' }] };
   for (const beside of [[], [tail]]) {
@@ -283,6 +331,12 @@ const stall = ({ under = 0, held = 'top', grow = 0, seconds = 0.6, thick = 0.04,
 test('a curtain close under a roof hangs there when both come in from nothing, and is not thrown over it', () => {
   for (const o of [{}, { under: 0.06 }, { seconds: 0.3 }, { seconds: 1 }, { held: 'corners' }, { grow: [1, 0, 1] }, { grow: 0.3 }, { more: { look: { wind: [0.3, 0, 0.1] } } }]) {
     const [low, high] = reach(clothAt(stall(o), 3.9), 1), rail = 1.18 - (o.under ?? 0); near(high, rail, 0.03, JSON.stringify(o)); near(low, rail - 0.8, 0.05, JSON.stringify(o));
+  }
+  // nor is one that opens under a roof once that is up, between its posts: a post some way off does not press on it
+  const posts = [-0.48, 0.48].map((x) => ({ box: [0.04, 1.18, 0.04], at: [x, 0.59, 0], paint: 'dark' }));
+  for (const seconds of [0.3, 0.6, 0.9]) {
+    const opens = onStage([post, { grow: 0, moves: [{ by: 'up', grow: 1 }], parts: [...posts, { box: [1, 0.04, 0.5], at: [0, 1.2, 0], paint: 'dark' }] }, { at: [0, 1.17, 0.1], grow: [1, 0, 1], moves: [{ by: 'x', grow: 1 }], parts: [{ cloth: [0.9, 0.8], held: 'top', at: [0, -0.4, 0], fine: 12, paint: 'wool' }] }], { dials: { up: 0, x: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds }, { who: 'it', at: 1.05 + seconds, set: { x: 1 }, seconds }] });
+    const [low, high] = reach(clothAt(opens, 3.9), 1); near(high, 1.17, 0.03, `opened in ${seconds} s`); near(low, 0.37, 0.05, `opened in ${seconds} s`);
   }
   // and is still as soon as they are there, under a thick one that comes in a few frames
   for (const seconds of [0.1, 0.15, 0.2]) { const { fast } = thrown(stall({ under: 0.01, seconds, thick: 0.3 }), 1.05 + seconds, 2.5); assert.ok(fast < 1, `over ${seconds} s: ${fast} a second`); }
