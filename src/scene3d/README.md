@@ -42,6 +42,9 @@ an object has now, in the scene's space, with its rim) and `pictured` (the name 
 settled there, and any moment can be asked for: one far on waits for what comes before it, and the same moment is always the same. How
 heavy things are goes by the tallest of the cast, as someone 1.75 m tall, so a small creature's scarf falls as in a film of small creatures and not as in life.
 
+**What is where it should not be**: `checkScene3d(built, {metres: 1})` says before a frame is drawn what floats, what sinks in, what goes through
+what, and which fronts will show as stripes ([../check3d](../check3d/README.md)).
+
 **Acts**, one verb each: `look` (a name, a point, `'camera'`, `'ahead'`), `mood`, `gesture`, `to` (`by: 'glide'`, `'hop'`,
 `'leap'` with how `high`, or `'walk'`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
 worked out: the mouth from the words, blinks and nods, breathing; someone with no looks of their own looks at whoever is

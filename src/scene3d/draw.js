@@ -72,7 +72,7 @@ export function buildScene3d(given, models = {}) {
 }
 
 /** A model's nodes as its skins are made: its dials at rest, what they bring out there already, a body's arms out from its sides. */
-const asMade = (model) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
+export const asMade = (model) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
 
 /** The skins made last, by all they are made from. WHY kept: one takes a second or two, and a film builds its scene to check it, to draw it, and again after each edit. */
 const MADE = new Map(), MOST_MADE = SOFT_LIMITS.skins + 4;
@@ -147,14 +147,20 @@ const NEARLY = 5.001e-5;
 /** The picture a paint has come to: time goes round and round them, any other dial stops at the last. */
 function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?? 0) + NEARLY) * rate), n = of.length; return of[by === 'time' ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))]; }
 
+/** Where every node of every thing is at t: {pose, things: Map of name → {nodes, state, cloths, model}}. */
+export function placesAt(built, t) {
+  const pose = poseAt(built.plan, t), soft = softIn(built), things = new Map();
+  for (const thing of built.things) { const own = soft.get(thing.name)?.(pose.t); things.set(thing.name, { ...nodesOf(thing, pose, own?.swung), cloths: own?.cloths, model: thing.model }); }
+  return { pose, things };
+}
+
 /**
  * One frame: where every object is, how lit and how much of it is there. `lit` and `shown` hold only what is not as painted;
  * `holes` the ball of nothing in an object, {at, r, wide, glow} in the scene's space, its rim `wide` and as bright as `glow`;
  * `pictured` the name of the picture each picture paint shows.
  */
 export function drawScene3d(built, t) {
-  const pose = poseAt(built.plan, t), at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, things = new Map(), soft = softIn(built);
-  for (const thing of built.things) { const own = soft.get(thing.name)?.(pose.t); things.set(thing.name, { ...nodesOf(thing, pose, own?.swung), cloths: own?.cloths, model: thing.model }); }
+  const at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, { pose, things } = placesAt(built, t);
   for (const o of built.objects) {
     const { nodes, state, cloths, model } = things.get(o.thing), node = nodes[o.node], paint = built.paints[o.paint];
     if (node.show < 0.004) { shown[o.name] = 0; continue; }

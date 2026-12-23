@@ -120,3 +120,12 @@ export const LIGHTS_3D: readonly LightKind[];
 export const MOVES_3D: Readonly<Record<'pace' | 'least' | 'turnPace' | 'show' | 'glow' | 'hopLength' | 'hopHeight' | 'lean' | 'mostLean' | 'squash' | 'settle' | 'rock' | 'gather', number>>;
 export const SHOOTING: { readonly drift: number; readonly slide: number; readonly floor: number; readonly views: readonly ViewName[] };
 export const IDLE: { readonly breath: number; readonly sway: number; readonly swayDeg: number };
+
+/** What checkScene3d is asked: the moments to look at, or the most looks it may choose for itself (60 when left out); and how many metres a unit of the scene is, for lengths in words. */
+export interface CheckScene3dAsked { readonly times?: readonly number[]; readonly most?: number; readonly metres?: number | null }
+/** One thing wrong with where things are. `at` is the look where it was worst and `from` … `until` those it was seen in; `by` how far, in the scene's units; `seen` whether the camera sees it. `more` has the words of others like it. */
+export interface Place3dFinding { readonly critic: 'floats' | 'sinks' | 'goes-into' | 'flickers' | 'comes-loose'; readonly level: 'warn' | 'note'; readonly thing: string; /** The other thing it is about; null for the floor. */ readonly on: string | null; readonly at: number; readonly from: number; readonly until: number; readonly by: number; readonly seen: boolean; readonly message: string; readonly fix: string; readonly more?: readonly string[] }
+/** The findings, the worst first; the moments looked at; and the longest stretch of the scene, in seconds, between two of them. */
+export interface Scene3dReport { readonly findings: readonly Place3dFinding[]; readonly looked: readonly number[]; readonly every: number }
+/** What is wrong with where things are, before anything is drawn: what floats, what sinks into what it stands on, what goes through what, which fronts lie in one plane, which parts touch nothing. */
+export function checkScene3d(built: BuiltScene3d, asked?: CheckScene3dAsked | null): Scene3dReport;
