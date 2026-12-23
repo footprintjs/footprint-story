@@ -5,8 +5,8 @@
  * is no fault. A hand that was beside a chest as it was drawn, and is in it now, is.
  */
 import { asMade, asStands } from '../scene3d/draw.js';
-import { isAiry, middleSize, nearPairs, shapesIn, thickOf } from './shapes.js';
-import { boxesApart, overlapOf } from './meet.js';
+import { isAiry, middleSize, nearPairs, shapesIn, thickOf } from '../shapes3d/shapes.js';
+import { boxesApart, overlapOf } from '../shapes3d/meet.js';
 import { between } from './between.js';
 
 /** How far in is a fault, of two parts of one thing: `part` of the thinner of two shapes, and `brush` of how big the smaller is or how thick the thicker. `apart`: how far apart they were, against

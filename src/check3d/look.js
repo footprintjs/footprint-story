@@ -1,7 +1,7 @@
 /** One look at a scene: every shape where it is at a moment, and what is wrong there, as facts and numbers. The words are say.js's. */
 import { placesAt } from '../scene3d/draw.js';
-import { boxRound, middleSize, pointsOn, shapesIn } from './shapes.js';
-import { boxesApart } from './meet.js';
+import { boxRound, middleSize, pointsOn, shapesIn } from '../shapes3d/shapes.js';
+import { boxesApart } from '../shapes3d/meet.js';
 import { whatIsIn } from './through.js';
 import { SLIP, inTheAir, laidOn } from './held.js';
 import { flickering } from './flicker.js';

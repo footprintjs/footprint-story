@@ -4,7 +4,7 @@
  * WHY here, when the planner's own check tells what hides what (scene3d/check.js): that one takes every thing as a box, and what stands in a room is inside the
  * room's box, so a camera outside the walls has nothing before it. Here the walls are where they are. What the planner told of a shot is not told again.
  */
-import { boxRound, pointsOn } from './shapes.js';
+import { boxRound, pointsOn } from '../shapes3d/shapes.js';
 import { someOf } from './sight.js';
 
 /** How much of what is in the picture has to be covered, and how many places on each thing are looked for. Ours. */

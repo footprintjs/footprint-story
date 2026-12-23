@@ -2,8 +2,8 @@
  * What holds each thing up. Things that touch hold each other, and a floor holds whatever reaches down to it; a group of them that
  * nothing holds is in the air. WHY groups: a mug on a book that floats is where it should be, and the book is not.
  */
-import { boxRound, isAiry, middleSize } from './shapes.js';
-import { boxesApart, fallOf, nearest } from './meet.js';
+import { boxRound, isAiry, middleSize } from '../shapes3d/shapes.js';
+import { boxesApart, fallOf, nearest } from '../shapes3d/meet.js';
 import { rideAt } from '../scene3d/ride.js';
 
 /** How near is touching, as a share of how big a thing is; and how low a fall is a slip and not a thing meant to be in the air, as a share of its height; and how near something

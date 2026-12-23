@@ -4,9 +4,9 @@
  * WHY by the way out: a crate a hair into a wall and a crate an inch into the floor are in what they are in alike; what tells them apart is that one is out
  * with a push and the other with a lift. The shortest way out says which it is, and how far it is says how bad.
  */
-import { boxRound, middleSize, thickOf } from './shapes.js';
+import { boxRound, middleSize, thickOf } from '../shapes3d/shapes.js';
 import { wayIn } from '../model3d/matrix.js';
-import { pastBy, wayOut } from './out.js';
+import { pastBy, wayOut } from '../shapes3d/out.js';
 
 /** `sinks`: how far in is a fault, against how big the thing is, and `half` its height or its width that way when it is a thin one. `sliver`: what two shapes share is no fault when it is less than
  *  this of the way out, nor half of the thinner one: a cup's tea in its wall. `low`: how high, against its own height, what a thing stands on may be when both are on the same ground, unless that is

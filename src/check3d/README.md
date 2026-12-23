@@ -41,7 +41,9 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
 
 - **which way to move it can be wrong when both things stand on one ground.** That they are in each other is so; how far and which way may not be. It looks for a way aside where an eye
   would lift one a little: an apple 5 mm into the bottom of its bowl "goes 15 cm into" it, someone 2 cm into a chair with their feet on the floor "38 cm", a crate 3 cm too high for its
-  table "65 cm". And of two pushed into each other, two bookcases or two people, one may be told to be lifted or lowered. Look at the finding's `view` before doing what its `fix` says;
+  table "65 cm". And of two pushed into each other, two bookcases or two people, one may be told to be lifted or lowered, even into the floor: two desks with tops 3 cm thick, 30 cm into each
+  other, "3 cm" down. The same can happen when one stands on a low step. Look at the finding's `view` before doing what its `fix` says;
+- **what is thin is let off.** Of two desks with tops thinner than about a thirtieth of the desk's size, 2 cm on an ordinary one, nothing is said however far they are pushed into each other;
 - a cloth is not looked at, nor what lies on one: a mug on a tablecloth is told as floating by the cloth's thickness;
 - a skin is taken as the shapes it is melted from, without the bridges between them, so two of them that nearly touch are a little further apart here than drawn;
 - fur, letters and flat sheets go through nothing (they do flicker);
@@ -52,15 +54,12 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
 ## How
 
 Every shape says how far a point is from it (`model3d/skin/field.js`), so a ball, a box and a turned cup are one case: what two share is the
-thickest ball that fits in both, found by looking and halving (`meet.js`); how far one falls is stepped by those distances until it lies on the
+thickest ball that fits in both, found by looking and halving ([../shapes3d](../shapes3d/README.md) · `meet.js`); how far one falls is stepped by those distances until it lies on the
 other. How far a thing is in another is how far it has to go to be out, tried up, down and to every side the two shapes have (`out.js`): out on top is
 `sinks`, anything else `goes-into` (`between.js`). Only shapes whose boxes meet are compared, swept along one axis.
 
 | file | its one job |
 |---|---|
-| `shapes.js` | what is there at a moment, as shapes that know how far a point is from them |
-| `meet.js` | how far apart two shapes are, how thick what they share is, how far one falls |
-| `out.js` | how far one has to go, a given way, to be out of the other |
 | `held.js` | what holds each thing up |
 | `through.js` | which shapes are in which they should not be in, and a thing's own parts in each other |
 | `between.js` | of two things in each other: which is in the other, and whether it is lifted out or moved |

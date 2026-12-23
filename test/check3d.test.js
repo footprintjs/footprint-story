@@ -6,8 +6,8 @@ import { runCheckScene3dFlow } from '../scene3dflow.js';
 import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
 import { boxOf, standing } from '../src/model3d/skin/skin.js';
 import { placed } from '../src/model3d/matrix.js';
-import { fallOf, gapOf, nearest, overlapOf } from '../src/check3d/meet.js';
-import { pastBy, wayOut } from '../src/check3d/out.js';
+import { fallOf, gapOf, nearest, overlapOf } from '../src/shapes3d/meet.js';
+import { pastBy, wayOut } from '../src/shapes3d/out.js';
 import { momentsOf } from '../src/check3d/moments.js';
 import { gathered } from '../src/check3d/look.js';
 import { sightOf } from '../src/check3d/sight.js';
@@ -215,7 +215,7 @@ test('two on one ground that are beside each other are moved along it, all of wh
   }
 });
 
-test('two people too close are moved apart, and neither is lifted out of the other', () => {
+test('two people too close, in four poses, are moved apart and neither is lifted out of the other', () => {
   for (const [x, z, turn] of [[0.38, 0.12, 180], [0.22, 0.18, 90], [0.3, 0, 0], [0.26, 0.24, 225]]) {
     const { findings } = check(scene([prop('floor')], { on: ['one', 'two'], cast: [{ ...someone(), name: 'one' }, { ...someone({ at: [x, 0, z], turn }), name: 'two' }] }), { times: [0], metres: 1 });
     assert.ok(findings.length, `${x} ${z} ${turn}`);

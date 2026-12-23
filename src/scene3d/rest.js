@@ -7,8 +7,8 @@
 import { NOWHERE, inside, placed, pointIn } from '../model3d/matrix.js';
 import { fieldOf, undone } from '../model3d/skin/field.js';
 import { meltOf } from '../model3d/skin/skin.js';
-import { boxRound, shapesIn } from '../check3d/shapes.js';
-import { pastBy } from '../check3d/out.js';
+import { boxRound, shapesIn } from '../shapes3d/shapes.js';
+import { pastBy } from '../shapes3d/out.js';
 import { nodesOf, stillOf } from './stand.js';
 
 const DEG = Math.PI / 180, UP = Object.freeze([0, 1, 0]), OUT = Object.freeze([0, 0, 1]);
