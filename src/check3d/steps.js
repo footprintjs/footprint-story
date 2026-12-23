@@ -16,7 +16,7 @@ const MOST_ASKED = 1000, KEYS = ['times', 'most', 'metres'];
 /** What was asked, checked: {times, most, metres}. */
 function askedFrom(asked, seconds) {
   if (asked === undefined || asked === null) return {};
-  if (typeof asked !== 'object' || Array.isArray(asked)) throw new TypeError('checkScene3d takes {times, most, metres}, or nothing, beside the built scene');
+  if (![Object.prototype, null].includes(Object.getPrototypeOf(Object(asked)))) throw new TypeError('checkScene3d takes {times, most, metres}, or nothing, beside the built scene');
   for (const k of Object.keys(asked)) if (!KEYS.includes(k)) throw new TypeError(`checkScene3d takes ${KEYS.join(', ')} — not ${JSON.stringify(k)}`);
   const { times, most, metres } = asked;
   if (times !== undefined && !(Array.isArray(times) && times.length > 0 && times.length <= MOST_ASKED && times.every((t) => Number.isFinite(t) && t >= 0 && t <= seconds))) throw new TypeError(`checkScene3d: times must be a list of 1 to ${MOST_ASKED} moments, each from 0 to the scene's ${seconds} seconds`);
@@ -35,7 +35,7 @@ export const CHECK3D_STEPS = Object.freeze([
   step('look', 'Everything where it is at the next moment: what floats, what sinks in or goes through, which fronts lie in one plane, which parts touch nothing', ['times', 'found', 'left'], ['at', 'found', 'left'],
     ({ times, found, left }, built, memo) => { const at = times[times.length - left]; return { at, found: gathered(found, at, seenAt(built, at, memo)), left: left - 1 }; }),
   step('say', 'Each fault once, in words: how far, when, and what to do', ['found', 'metres', 'times', 'every'], ['report'],
-    ({ found, metres, times, every }) => ({ report: { findings: sayAll(found, times.length, metres), looked: times, every } })),
+    ({ found, metres, times, every }) => ({ report: { findings: sayAll(found, times, metres), looked: times, every } })),
 ]);
 
 /** A scene that was built, or a TypeError that says what to give. */

@@ -4,8 +4,9 @@
 
 - **`checkScene3d(built, {metres})`** (`footprint-story/scene3d`) looks at a scene at many moments before anything is drawn, and says in words what a
   picture would show wrong, with what to do: `"cup" floats 2 cm above "table"`, `"ana": its "hand" goes 2.7 cm into its "chest" from 3.1 s to 4 s`.
-  It finds what floats, what sinks into what it stands on, what goes through what, fronts that lie in one plane and will show as stripes, and parts that
+  It finds what floats, what sinks into what it stands on, what goes into what, fronts that lie in one plane and will show as stripes, and parts that
   touch nothing. Until now only the camera was checked.
+- **What is in something is told by the shortest way out**: `"crate" goes 8 cm into "wall"`, and what to do with it: `move "crate" 8 cm back, by [0, 0, 0.08]`.
 - **Each finding has a `view`**, a camera close to the fault on a side it can be seen from, and `drawScene3d(built, t, camera)` draws a moment through
   any camera: the picture that shows it.
 - **What the camera does not see is a note**, and what is meant is left alone: parts drawn into each other, a tear that grows from nothing, a hologram, a

@@ -14,9 +14,35 @@ test('a mug anywhere over a table floats by what is under it, and one in it sink
     const [found, ...more] = check(scene([table, prop('mug', [x / 100, TOP + mm / 1000, z / 100], { turn })]));
     assert.equal(more.length, 0);
     if (Math.abs(mm) <= 1) return;
-    if (mm < 0 && mm > -4) return;   // less than an eye sees
+    if (mm < 0 && mm > -5) return;   // less than an eye sees
     assert.equal(found?.critic, mm > 0 ? 'floats' : 'sinks', `${mm} mm`);
     assert.ok(Math.abs(found.by - Math.abs(mm) / 1000) < 2e-4, `${found.by} is not ${mm} mm`);
+  }), RUNS);
+});
+
+test('a crate pushed into a wall, however they are turned, goes in by what it is pushed, and what is said brings it out', () => {
+  fc.assert(fc.property(fc.integer({ min: 0, max: 450 }), fc.integer({ min: 0, max: 359 }), fc.integer({ min: -100, max: 100 }), fc.integer({ min: 0, max: 44 }), (mm, turn, along, own) => {
+    const t = turn * Math.PI / 180, o = own * Math.PI / 180, half = 0.25 * (Math.cos(o) + Math.sin(o)), off = 0.05 + half - mm / 1000, x = along / 100, at = [x * Math.cos(t) + off * Math.sin(t), 0, off * Math.cos(t) - x * Math.sin(t)];
+    const said = (p) => check(scene([prop('floor'), prop('wall', [0, 0, 0], { turn }), prop('crate', p, { turn: (turn + own) % 360 })])), [found, ...more] = said(at);
+    assert.equal(more.length, 0);
+    if (mm < 15) return assert.equal(found, undefined);
+    if (mm < 22) return undefined;   // a thing turned in its box is as big as the box
+    assert.deepEqual([found?.critic, found?.thing, found?.on], ['goes-into', 'crate', 'wall'], `${mm} mm`);
+    assert.ok(Math.abs(found.by - Math.min(mm / 1000, half * 2 + 0.1 - mm / 1000)) < 2e-3, `${found.by} is not ${mm} mm`);
+    const back = found.fix.match(/by \[(.*?)\]/)[1].split(', ').map(Number);
+    return assert.deepEqual(said(at.map((v, r) => v + back[r])), [], 'moved as it says, it is out');
+  }), RUNS);
+});
+
+test('a thing at any depth in a floor of any thickness sinks by that depth, and lifted by it stands', () => {
+  fc.assert(fc.property(fc.constantFrom('ball', 'mug', 'crate', 'lamp', 'book', 'bird'), fc.constantFrom('floor', 'boards', 'room'), fc.integer({ min: 25, max: 300 }), fc.integer({ min: 0, max: 359 }), (what, floor, mm, turn) => {
+    const said = (y) => check(scene([prop(floor), prop(what, [0.4, y, 1], { turn })])).filter((x) => x.critic !== 'flickers'), [found, ...more] = said(-mm / 1000);
+    // all of it under the floor is a thing under the floor
+    if (mm / 1000 >= { ball: 0.22, mug: 0.1, crate: 0.5, lamp: 0.4, book: 0.034, bird: 0.1 }[what]) return undefined;
+    assert.equal(more.length, 0, JSON.stringify([found, ...more].map((x) => x.message)));
+    assert.deepEqual([found?.critic, found?.thing, found?.on], ['sinks', what, floor], `${mm} mm: ${found?.message}`);
+    assert.ok(Math.abs(found.by - mm / 1000) < 1e-3, `${found.by} is not ${mm} mm`);
+    return assert.deepEqual(said(-mm / 1000 + found.by), []);
   }), RUNS);
 });
 

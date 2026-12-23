@@ -1,7 +1,7 @@
 /**
  * What is in a scene at a moment, as shapes that know how far a point is from them: the drawing's own solids, where they are drawn.
  *
- *   { id, index, thing, part, named, node, solid, paint, skin, comes, clear, airy, m, box: [[least], [most]], far(x, y, z, way?), sure(x, y, z), flat }
+ *   { id, index, thing, part, named, node, solid, paint, skin, comes, clear, airy, m, box: [[least], [most]], far(x, y, z, way?), sure(x, y, z), uneven, flat }
  *
  * `part` is the name of the part it is in, or its paint's when no part round it is `named`. `flat` is a sheet or letters: they have a
  * front and no inside; `comes` is a part a dial brings out from nothing; `clear` is one seen through, and `airy`
@@ -52,7 +52,7 @@ export function shapesIn(model, places, thing, dials = {}) {
     const folding = limbsOut < 1 && LIMB.test(told.part);
     if (place.show < THERE || (folding && limbsOut < THERE)) return;
     const flat = !isFirm(solid), block = flat ? leafOf(solid) : solid, m = inside(place.m, solid.m), there = flat ? distanceTo(ownBlock(block), m) : standing(solid, m);
-    if (there) out.push({ ...told, comes: told.comes || folding, id: `${thing}/${i}`, index: i, thing, solid: block, m, flat, box: boxOf(block, m), far: there.far, sure: there.sure });
+    if (there) out.push({ ...told, comes: told.comes || folding, id: `${thing}/${i}`, index: i, thing, solid: block, m, flat, box: boxOf(block, m), far: there.far, sure: there.sure, uneven: there.uneven });
   });
   return out;
 }

@@ -11,8 +11,12 @@ export function lengthOf(v, metres = null) {
 }
 const secs = (t) => `${+t.toFixed(1)} s`, named = (n) => `"${n}"`;
 const listed = (names) => (names.length < 2 ? named(names[0]) : `${names.slice(0, -1).map(named).join(', ')} and ${named(names.at(-1))}`);
-/** When it is so, of the moments looked at: always, once, from one to another. */
-function whenOf({ from, to, all }) { return all ? '' : secs(from) === secs(to) ? ` at ${secs(from)}` : ` from ${secs(from)} to ${secs(to)}`; }
+/** When it is so, of the moments looked at: always, once, from one to another, or now and then between the two. `times` is how many looks saw it. */
+function whenOf({ from, to, times }, looked) {
+  if (times === looked.length) return '';
+  if (secs(from) === secs(to)) return ` at ${secs(from)}`;
+  return `${times < looked.filter((t) => t >= from && t <= to).length ? ' now and then' : ''} from ${secs(from)} to ${secs(to)}`;
+}
 const own = (part, isNamed) => (isNamed ? named(part) : `${named(part)} part`);
 /** A part of a thing: by its name when it has one, else the thing. */
 const partOf = (thing, part, isNamed) => (isNamed ? `the ${named(part)} of ${named(thing)}` : named(thing));
@@ -28,21 +32,21 @@ const SAY = {
     return { level: 'note', message: `${named(x.name)}${many} is in the air, ${far} above ${on}, and nothing holds it`, fix: 'nothing, if it is meant to be; otherwise put it on something', by: x.fall };
   },
   sinks: (x, say) => ({ level: 'warn', message: `${named(x.thing)} sinks ${say(x.by)} into ${named(x.on)}`, fix: `lift it ${say(x.by)}: its foot at ${place(x.foot + x.by)} high; or nothing, if it is meant to be in it`, by: x.by }),
-  'goes-into': (x, say) => ({ level: 'warn', message: both(x, `goes ${say(x.deep)} into`), fix: 'move one of them clear of the other, or nothing if it is meant to be in it', by: x.deep }),
+  'goes-into': (x, say) => ({ level: 'warn', message: both(x, `goes ${say(x.by)} into`), fix: x.way ? `move ${named(x.thing)} ${say(x.by)} back, by [${x.way.map((v) => place(v * x.by)).join(', ')}]; or nothing, if it is meant to be in it` : 'move one of them clear of the other, or nothing if it is meant to be in it', by: x.by }),
   flickers: (x, say) => ({ level: 'warn', message: `${x.thing === x.other && x.part === x.otherPart ? `${named(x.thing)}: the ${named(x.paint)} and the ${named(x.otherPaint)} of its ${named(x.part)}` : both(x, 'and')} lie in the same plane, and will show as stripes`, fix: `bring one of them ${say(x.step)} forward`, by: 0 }),
   'comes-loose': (x, say) => ({ level: 'note', message: `${named(x.thing)}: its ${own(x.part, x.named)} touches nothing: it is ${say(x.gap)} from its ${own(x.otherPart, x.otherNamed)}`, fix: `move it ${say(x.gap)} nearer, or nothing if it is meant to be apart`, by: x.gap }),
 };
 const LEVELS = ['error', 'warn', 'note'], MOST_MORE = 12;
-/** What a thing is made with is told once and not looked for again, so from the first moment is always. */
+/** How a thing is made is so at every moment, whenever the camera first sees it. */
 const ALWAYS = new Set(['comes-loose']);
 
-/** The findings, the worst first: [{critic, level, thing, on, at, from, until, by, seen, message, fix, view, more?}]. `looks` is how many moments were looked at, `metres` how many of them a
+/** The findings, the worst first: [{critic, level, thing, on, at, from, until, by, seen, message, fix, view, more?}]. `looked` are the moments, `metres` how many of them a
  *  unit of the scene is, when it is known. What the camera never sees is a note. Faults of one kind between the same two things are told as one, by the worst of them: `more` has the others' words. */
-export function sayAll(found, looks, metres = null) {
+export function sayAll(found, looked, metres = null) {
   const say = (v) => lengthOf(v, metres), kinds = new Map();
   const all = found.map(({ critic, from, to, times, worst, at, seen, view }) => {
     const { level, message, fix, by } = SAY[critic](worst, say), thing = critic === 'floats' && !worst.near && worst.next ? worst.next.name : worst.thing ?? worst.name;
-    return { critic, level: seen ? level : 'note', thing, on: worst.on ?? worst.other ?? worst.next?.by ?? null, at, from, until: to, by: +by.toPrecision(4), seen, message: `${message}${whenOf({ from, to, all: ALWAYS.has(critic) ? from === 0 : times === looks })}${seen ? '' : ', where the camera does not see it'}`, fix, view };
+    return { critic, level: seen ? level : 'note', thing, on: worst.on ?? worst.other ?? worst.next?.by ?? null, at, from, until: to, by: +by.toPrecision(4), seen, message: `${message}${ALWAYS.has(critic) ? '' : whenOf({ from, to, times }, looked)}${seen ? '' : ', where the camera does not see it'}`, fix, view };
   }).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || b.seen - a.seen || b.by - a.by || (a.message < b.message ? -1 : 1));
   for (const x of all) { const key = [x.critic, x.level, x.seen, x.thing, x.on].join('\u0000'); if (!kinds.has(key)) kinds.set(key, []); kinds.get(key).push(x); }
   return [...kinds.values()].map(([first, ...rest]) => (rest.length ? { ...first, message: `${first.message}, and ${rest.length} more like it`, more: rest.slice(0, MOST_MORE).map((x) => x.message) } : first));

@@ -5,13 +5,13 @@
  * is no fault. A hand that was beside a chest as it was drawn, and is in it now, is.
  */
 import { asMade, asStands } from '../scene3d/draw.js';
-import { boxRound, isAiry, middleSize, nearPairs, shapesIn, thickOf } from './shapes.js';
-import { boxesApart, liftOf, overlapOf } from './meet.js';
+import { isAiry, middleSize, nearPairs, shapesIn, thickOf } from './shapes.js';
+import { boxesApart, overlapOf } from './meet.js';
+import { between } from './between.js';
 
-/** How far in is a fault. `sinks`: a thing into what it stands on, against how big it is (or half its own height, for a rug). `part`: of the
- *  thinner of two shapes, for any other two, and `brush` of how big the smaller is or how thick the thicker. `apart`: how far apart two parts of one thing were, against
- *  how big the smaller is, to be no neighbours. `low`: how near its foot a thing has to be in another to be standing on it, and `up` the most it is lifted out by. Ours. */
-export const INTO = Object.freeze({ sinks: 0.03, half: 0.5, part: 0.5, brush: 0.15, low: 0.25, up: 0.6, apart: 0.5 });
+/** How far in is a fault, of two parts of one thing: `part` of the thinner of two shapes, and `brush` of how big the smaller is or how thick the thicker. `apart`: how far apart they were, against
+ *  how big the smaller is, to be no neighbours. Ours. */
+export const INTO = Object.freeze({ part: 0.5, brush: 0.15, apart: 0.5 });
 
 /** Whether two shapes of a model were well apart as it is made, and with them the parts they are in when both have a name. WHY apart, and not only out of each other: an
  *  eyelid beside its eye, a tooth behind its lip and a forearm at its elbow are drawn to go into each other. Nor are those that are in each other as its body stands with its arms
@@ -30,15 +30,8 @@ function wereApart(model, a, b) {
 /** Whether what two shapes share is a fault: half of the thinner one, and no thin plate that a big one only brushes. */
 const isDeep = (a, b, deep) => deep >= INTO.part * Math.min(thickOf(a), thickOf(b)) && deep >= INTO.brush * Math.min(middleSize(a.box), middleSize(b.box), Math.max(thickOf(a), thickOf(b)));
 
-/** Whether `a` stands on `b` where they meet: it is in it near its own foot, and out of it when lifted a little. Gives how far, or null. */
-function sunkBy(met, shapes, round) {
-  const [lo, hi] = round, high = hi[1] - lo[1];
-  if (met.every((x) => x.at[1] - x.deep / 2 > lo[1] + high * INTO.low)) return null;
-  const up = Math.max(...met.map((x) => liftOf(shapes(x)[0], shapes(x)[1])));
-  return up <= high * INTO.up || (up <= high && high <= middleSize(round) * INTO.low) ? up : null;
-}
-
-/** Every fault of the kind at one moment: {sinks: [{thing, on, by, high, foot, at}], into: [{thing, part, other, otherPart, deep, at}], touching: Set}. */
+/** Every fault of the kind at one moment: {sinks: [{thing, on, by, high, foot, at, shapes}], into: [[{thing, part, other, otherPart, by, way, at, shapes}]], touching: Set}. Each of `into` is one fault: every
+ *  place where the two are in each other, the worst first; `way` is the way out of another thing, null in one. */
 export function whatIsIn(shapes, things, models) {
   const met = new Map(), own = new Map(), sinks = [], into = [];
   const light = new Set([...things].filter(([, own]) => isAiry(own)).map(([name]) => name));
@@ -50,26 +43,19 @@ export function whatIsIn(shapes, things, models) {
     if (!hit) continue;
     if (a.thing !== b.thing) { const key = pairKey(a.thing, b.thing); if (!met.has(key)) met.set(key, []); met.get(key).push({ a, b, ...hit }); continue; }
     if (!isDeep(a, b, hit.deep)) continue;
-    const key = [a.thing, ...[a.part, b.part].sort()].join('\u0000'), was = own.get(key);
-    if (!was || was.deep < hit.deep) own.set(key, told(a, b, hit));
+    const key = [a.thing, ...[a.part, b.part].sort()].join('\u0000');
+    own.set(key, [...(own.get(key) ?? []), told(a, b, { ...hit, by: hit.deep, way: null })].sort((x, y) => y.by - x.by));
   }
   for (const list of met.values()) {
-    const { a, b } = list[0], names = [a.thing, b.thing].sort(), boxes = names.map((n) => boxRound(things.get(n))), of = (n) => (x) => (x.a.thing === n ? [x.a, x.b] : [x.b, x.a]);
-    // the one that stands on the other is the one with less to go to be out of it
-    const [first, second] = names.map((n, i) => ({ thing: n, on: names[1 - i], by: sunkBy(list, of(n), boxes[i]), round: boxes[i] })), up = [first, second].filter((x) => x.by !== null).sort((x, y) => x.by - y.by)[0];
-    if (up) {
-      const high = up.round[1][1] - up.round[0][1];
-      if (up.by > Math.min(INTO.sinks * middleSize(up.round), INTO.half * high)) sinks.push({ thing: up.thing, on: up.on, by: up.by, high, foot: up.round[0][1], at: list.reduce((x, y) => (y.deep > x.deep ? y : x)).at });
-      continue;
-    }
-    const deep = list.filter((x) => isDeep(x.a, x.b, x.deep));
-    if (deep.length) { const worst = deep.reduce((x, y) => (y.deep > x.deep ? y : x)); into.push(told(worst.a, worst.b, worst, middleSize(boxRound(things.get(worst.a.thing))) <= middleSize(boxRound(things.get(worst.b.thing))))); }
+    const { sinks: up, into: side } = between(list, things);
+    if (up) sinks.push(up);
+    if (side.length) into.push(side.map((x) => told(x.a, x.b, x, x.first)));
   }
   return { sinks, into: [...into, ...own.values()], touching: new Set(met.keys()) };
 }
 /** One shape in another as a fact, the one `first` says is smaller before the other: it is what goes in. */
-function told(a, b, { deep, at }, first = middleSize(a.box) <= middleSize(b.box)) {
+function told(a, b, { by, way, at }, first = middleSize(a.box) <= middleSize(b.box)) {
   const [x, y] = first ? [a, b] : [b, a];
-  return { thing: x.thing, part: x.part, named: x.named, other: y.thing, otherPart: y.part, otherNamed: y.named, deep, at, shapes: [x, y] };
+  return { thing: x.thing, part: x.part, named: x.named, other: y.thing, otherPart: y.part, otherNamed: y.named, by, way, at, shapes: [x, y] };
 }
 const pairKey = (a, b) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);

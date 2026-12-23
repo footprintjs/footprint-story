@@ -37,15 +37,16 @@ function hides(shape, eye, p) {
 
 const DEG = Math.PI / 180, tidy = (v) => Math.round(v * 1e4) / 1e4 + 0;
 /** The sides a place is looked for from: as the camera has it, then round it and from above, in degrees past the camera's own. */
-const ROUND = [[0, 0], [45, 0], [-45, 0], [0, 30], [90, 0], [-90, 0], [135, 0], [-135, 0], [180, 0], [90, 40], [-90, 40], [180, 40]], HIGHEST = 80, LOWEST = -20;
-/** How much of a close view's height the place fills. */
-const FILLS = 0.5;
+const ROUND = [[0, 0], [45, 0], [-45, 0], [0, 30], [90, 0], [-90, 0], [135, 0], [-135, 0], [180, 0], [90, 40], [-90, 40], [180, 40]], HIGHEST = 80;
+/** How much of a close view's height the place fills; and how near to straight along a gap it may be looked at from, as a cosine. */
+const FILLS = 0.5, ACROSS = 0.6;
 
 /**
  * What can be asked of a place at one moment. `but` says which shapes do not count as standing before it.
  *
  *   sees(points, but, out)      whether the camera sees any of them; `out` is which way a front there faces, for one that shows only from before it
- *   viewOf(place, r, but, out)  a camera close to a ball of that radius there, all of it sharp, on a side with nothing before it: the camera's own when it can be
+ *   viewOf(place, r, but, out, across)  a camera close to a ball of that radius there, all of it sharp, on a side with nothing before it: the camera's own when it can be; one that looks
+ *                               `across` a gap and not along it, when that is given
  */
 export function sightOf({ camera, eye }, frame, shapes) {
   const lens = aim({ ...camera, shift: camera.shift ?? [0, 0] }, frame), solid = shapes.filter((s) => !s.clear);
@@ -55,10 +56,11 @@ export function sightOf({ camera, eye }, frame, shapes) {
       const { x, y } = landing(lens, p);
       return x !== null && x >= 0 && x <= lens.w && y >= 0 && y <= lens.h && isBefore(eye, p, out) && isClear(eye, p, but);
     }),
-    viewOf(place, r, but = none, out = null) {
+    viewOf(place, r, but = none, out = null, across = null) {
       const [x, y, z] = place.map((v, i) => eye[i] - v), own = [Math.atan2(x, z) / DEG, Math.atan2(y, Math.hypot(x, z)) / DEG], focal = LENSES.normal, distance = tidy(distanceFor(r, FILLS, focal));
-      const views = ROUND.map(([round, up]) => ({ target: place.map(tidy), azimuth: tidy(own[0] * DEG + round * DEG), elevation: tidy(Math.max(LOWEST, Math.min(HIGHEST, own[1] + up)) * DEG), distance, focal, aperture: 0 }));
-      return views.find((v) => isBefore(eyeOf(v), place, out) && isClear(eyeOf(v), place, but)) ?? views[0];
+      const views = ROUND.map(([round, up]) => ({ target: place.map(tidy), azimuth: tidy(own[0] * DEG + round * DEG), elevation: tidy(Math.min(HIGHEST, own[1] + up) * DEG), distance, focal, aperture: 0 }));
+      const isAcross = (from) => !across || Math.abs(across.reduce((n, v, i) => n + v * (from[i] - place[i]), 0)) <= distance * ACROSS;
+      return views.find((v) => isBefore(eyeOf(v), place, out) && isAcross(eyeOf(v)) && isClear(eyeOf(v), place, but)) ?? views[0];
     },
   };
 }
