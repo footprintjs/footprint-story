@@ -102,7 +102,10 @@ const ownOf = (pose, { kind, name }) => pose[kind][name].own ?? pose[kind][name]
 function carriesOf(plan, things) {
   const byName = new Map(things.map((thing) => [thing.name, thing])), known = new Map();
   const keep = (key, make) => { if (!known.has(key)) known.set(key, make()); return known.get(key); };
-  const nodesOnly = (name, t, still, carry) => { const thing = byName.get(name), own = ownOf(poseAt(plan, t), thing); return nodesOf(thing, still ? stillOf(thing, own) : own, t, null, carry).nodes; };
+  // a pile is asked for at one moment, thing by thing: one pose of the scene does for them all
+  let last = { t: null, pose: null };
+  const posedAt = (t) => { if (last.t !== t) last = { t, pose: poseAt(plan, t) }; return last.pose; };
+  const nodesOnly = (name, t, still, carry) => { const thing = byName.get(name), own = ownOf(posedAt(t), thing); return nodesOf(thing, still ? stillOf(thing, own) : own, t, null, carry).nodes; };
   const stillNodes = (name, t) => nodesOnly(name, t, true, carryOf(plan.moves[name], t, (ride, when) => stoodAt(ride, when ?? ride.at)));
   const stoodAt = ({ on, node }, t) => keep(`${on} ${node} still ${t}`, () => stillNodes(on, t)[node].m);
   const carryAt = (name, t, nodesIn) => carryOf(plan.moves[name], t, (ride, when) => (when === undefined ? stoodAt(ride, ride.at) : when === t ? nodesIn(ride.on, t)[ride.node].m : keep(`${ride.on} ${ride.node} ${when}`, () => nodesOnItsOwn(ride.on, when)[ride.node].m)));

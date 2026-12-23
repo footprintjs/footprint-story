@@ -54,18 +54,28 @@ export function carryOf(track, t, seatOf) {
   return by;
 }
 
-/** Where what a ride is on is, as its planner knows it: its own tracks, and the dials that move the part. `still` leaves out how it leans as it goes. */
-function seatIn(moves, still) {
+/** Where what a ride is on is, as its planner knows it: its own tracks, and the dials that move the part. `still` leaves out how it leans as it goes; `known` is carryIn's. */
+function seatIn(moves, still, known) {
   return function seatOf({ on, base, at }, t) {
     const calm = still || t === undefined, when = t ?? at, track = moves[on], { at: foot, lean } = placeAt(track, when), turn = turnAt(track, when), c = Math.cos(turn * DEG), s = Math.sin(turn * DEG), [x, z] = calm ? [0, 0] : lean;
     const root = inside(placed(foot, [0, turn, 0]), inside(placed(base.pivot, [tiltAt(track, when) + x * s + z * c, 0, z * s - x * c]), placed(base.pivot.map((v) => -v), [0, 0, 0], base.grow)));
-    const state = { time: when, ...Object.fromEntries(Object.keys(track.dials).map((d) => [d, dialAt(track, d, when)])) }, own = base.by.reduce((m, node) => inside(m, nodeAt(node, state).m), root), carry = carryIn(moves, on, when, calm);
+    const state = { time: when, ...Object.fromEntries(Object.keys(track.dials).map((d) => [d, dialAt(track, d, when)])) }, own = base.by.reduce((m, node) => inside(m, nodeAt(node, state).m), root), carry = carryIn(moves, on, when, calm, known);
     return carry ? inside(carry, own) : own;
   };
 }
-/** What takes a thing along at t, as its planner knows it; `still` as though nothing leant as it went. A body's own acting is not in it: a hat goes with the body here, and with the nod
- *  of its head where it is drawn. */
-export const carryIn = (moves, name, t, still = false) => (moves?.[name]?.rides?.length ? carryOf(moves[name], t, seatIn(moves, still)) : null);
+/**
+ * What takes a thing along at t, as its planner knows it; `still` as though nothing leant as it went. A body's own acting is not in it: a hat goes with the body here, and with the nod
+ * of its head where it is drawn.
+ *
+ * WHY `known`, what one asking has worked out already: each thing asks what it is on where that was and where it is, and so does that one. Asked anew each time, a pile twice as high
+ * would be not twice the work but its square, and sixty plates would never be done.
+ */
+export function carryIn(moves, name, t, still = false, known = new Map()) {
+  if (!moves?.[name]?.rides?.length) return null;
+  const key = `${still ? 'still' : 'as it goes'} ${t} ${name}`;
+  if (!known.has(key)) known.set(key, carryOf(moves[name], t, seatIn(moves, still, known)));
+  return known.get(key);
+}
 
 /** How a thing stands in the scene when it is taken along: {at, turn, tilt}, as near as a turn and a tilt can say it. */
 export function takenBy(carry, { at, turn, tilt }) {
