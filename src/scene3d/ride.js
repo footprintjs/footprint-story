@@ -4,10 +4,11 @@
  * Its own tracks are planned as though what it is on had stood still since it got there. A ride is how far that has gone since, turned and moved: twelve numbers
  * over all of it, worked out when asked. So its own hops, turns and steps are as they always are, on a deck as on the ground.
  *
- *   {on, node, at, from, until, hold, base, left}
+ *   {on, node, at, from, until, hold, turned, base, left}
  *
- * `at` is when it is there and `from` when it begins to go along; `until` when it leaves, null when it never does; `hold` where they touch, as it got there. `base` is
- * what a planner has to know of the thing under it, which has no drawing: {pivot, grow, by}. `left` is where it was as it left, in its own places before and in the scene's after.
+ * `at` is when it is there and `from` when it begins to go along; `until` when it leaves, null when it never does; `hold` where they touch, as it got there; `turned` how the thing
+ * under it faced then, which its own turn is told from (act.js says what to turn to). `base` is what a planner has to know of that thing, which has no drawing: {pivot, grow, by}. `left` is
+ * where it was as it left, in its own places before and in the scene's after.
  */
 import { shortestTurn } from '../geom/angles.js';
 import { NOWHERE, alongFrom, inside, placed, pointIn, wayIn } from '../model3d/matrix.js';

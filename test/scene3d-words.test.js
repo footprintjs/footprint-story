@@ -174,6 +174,20 @@ test('one of the cast carries what is on it: as it walks, and with the nod of it
   assert.ok(most > 0.03, `it tips as the head does: ${most}`);
 });
 
+test('one who stands on a thing that is turned, and looks behind them, is told what to turn to from that thing', () => {
+  const behind = (props, at, more = []) => {
+    const s = (acts) => ({ seconds: 6, models: { robot: MODELS.robot, table: models.table, book: models.book, cup: models.cup }, cast: [{ name: 'robot', model: 'robot', at }], props: [...props, prop('cup', [0.4, 0, -4])], acts: [...more, { who: 'robot', at: 4, look: 'cup' }, ...acts], shots: [{ at: 0, on: 'robot' }] });
+    const told = planScene3d(s([])).findings.filter((f) => f.critic === 'look-behind'); assert.equal(told.length, 1, 'it looks behind');
+    const turn = Number(told[0].fix.match(/turn: (-?\d+)/)[1]), done = planScene3d(s([{ who: 'robot', at: 3.2, turn, seconds: 0.5 }]));
+    assert.deepEqual(done.findings.filter((f) => f.critic === 'look-behind'), [], `turned to ${turn}`); assert.ok(Math.abs(poseAt(done, 5.5).cast.robot.head.yaw) < 5, 'and faces it');
+    return turn;
+  };
+  const table = prop('table', [0, 0, 0], { turn: 70 }), round = { who: 'table', at: 1, turn: 160, seconds: 1 };
+  behind([table], { on: 'table' }); behind([table], { on: 'table' }, [{ who: 'table', at: 1, turn: 25, seconds: 1 }]);
+  // got on beside a book while that and the table went round
+  behind([prop('table', [0, 0, 0], { size: [4, 0.37, 4] }), prop('book', { on: 'table' })], [3, 0, 0], [{ ...round, turn: 40, seconds: 2 }, { who: 'book', at: 1, turn: 10, seconds: 2 }, { who: 'robot', at: 1, to: { beside: 'book', gap: 0.2 }, by: 'hop', seconds: 1 }]);
+});
+
 test('a scene with no models yet: words go by the size of each', () => {
   const p = planScene3d({ seconds: 3, cast: [{ name: 'ana' }], props: [{ name: 'desk', at: { beside: 'ana', side: 'front', gap: 0.2 }, size: [1, 0.7, 0.5] }, { name: 'card', at: { on: 'desk' }, size: [0.3, 0.2, 0.02] }], shots: [{ at: 0, on: 'ana' }] });
   near(at(p, 'card').at, [0, 0.7, 0.77], 'the card on the desk before ana', 1e-3);

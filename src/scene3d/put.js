@@ -39,7 +39,7 @@ function baseOf({ model, scale, stretch }, i) {
  *
  *   put(who, spot, t, stands) → {at, turn, tilt, turned, tipped, ride, on, part, side}, or null when it cannot be, which is said
  *
- * `ride` is {on, node, hold, base} for what it stands on, null on the ground; `stands` as rest.js takes it. `keeps` is told who stands on what, for what comes beside them.
+ * `ride` is {on, node, hold, turned, base} for what it stands on, null on the ground; `stands` as rest.js takes it. `keeps` is told who stands on what, for what comes beside them.
  */
 export function placesIn({ cast, props }, models, tracks, plan, say) {
   const read = new Map(), drawn = new Map(), stood = new Map(), kinds = new Map([...cast.map((c) => [c.name, ['cast', c]]), ...props.map((p) => [p.name, ['props', p]])]);
@@ -65,11 +65,11 @@ export function placesIn({ cast, props }, models, tracks, plan, say) {
     if (rest.why) return say(spot.told, rest.why);
     const { at, turn, tilt, hold, turned = 0, tipped = 0 } = rest, seat = rest.node === null ? null : spot.beside === undefined ? base : base.under;
     if (!seat) return { at, turn, tilt, turned, tipped, ride: null, on: null, part: null, side: null };
-    const node = moverOf(seat.thing.model, rest.node), ride = { on: seat.name, node, hold, base: baseOf(seat.thing, node) }, on = { on: seat.name, part: spot.beside === undefined ? spot.part : base.under.part, side: spot.beside === undefined ? spot.side : 'top' };
+    const node = moverOf(seat.thing.model, rest.node), ride = { on: seat.name, node, hold, turned, base: baseOf(seat.thing, node) }, on = { on: seat.name, part: spot.beside === undefined ? spot.part : base.under.part, side: spot.beside === undefined ? spot.side : 'top' };
     if (then === t) return { at, turn, tilt, turned, tipped, ride, ...on };
     // what both stand on may go on until then: where on it this will be is where on it this gets to
     const seatOf = seatIn(tracks, true), back = gone(seatOf(ride, then), seatOf(ride, t), hold), stood = takenBy(back, { at, turn, tilt });
-    return { ...stood, turned: turned + stood.turn - turn, tipped, ride: { ...ride, hold: pointIn(back, hold) }, ...on };
+    return { ...stood, turned: turned + stood.turn - turn, tipped, ride: { ...ride, hold: pointIn(back, hold), turned: turned + stood.turn - turn }, ...on };
   };
   return { put, keeps };
 }
