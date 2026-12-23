@@ -115,15 +115,13 @@ of it stays with its part: its `top`, its `corners`, its `left` or `right` side,
 `airy` is how much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the
 floor; it knows nothing of other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out
 of the largest. Written inside what it should stay out of, it is pushed out by the nearest side as the scene begins: write it on the side it is worn.
-It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang, but for the first two
-of the cases below; on a part, it begins to swing once that is a quarter open.
+It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang, but for the case
+below; on a part, it begins to swing once that is a quarter open. One that comes up through the floor with its part is laid on the floor
+only when all of it has been out.
 
-Not right yet, with a cloth:
-- Held by its `left` or its `right`, on a part that opens in height alone (`grow: [1, 0, 1]`), it is drawn far too long to either side as
-  the part begins to open, for as long as the move lasts if the part stops small. Let the part grow evenly (`grow: 0`), or hold the cloth by its `top`.
-- Held by its `left` or its `right`, with no wind, on a part that rests open by the model's own `dials` and that a scene begins with shut,
-  it stays level once open and does not fall. Let the model rest with the part shut, or give the scene a wind.
-- Held by `none` and lying on the floor, off a part that is `loose` or turns, it may be swept along when a body with no legs hops.
+Not right yet: held by an edge that stands upright (its `left` or `right`, or the `top` or `corners` of one turned on its side), on a part
+that opens or shuts in height alone (`grow: [1, 0, 1]`), a cloth is drawn far too long to either side while that is nearly shut. Let the
+part grow evenly (`grow: 0`), or hold the cloth by an edge that lies level.
 
 **Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. It swings about its `at`,
 so draw it from there: a ball or a box, which is all round its `at`, goes in a group. Put one in another for a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).

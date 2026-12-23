@@ -5,8 +5,8 @@ import fc from 'fast-check';
 import { SOFT_LIMITS, modelProblems, readModel, softLimbs } from '../model3d.js';
 import { bentBy, buildScene3d, drawScene3d, planScene3d, poseAt } from '../scene3d.js';
 import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
-import { inside, placed, pointIn } from '../src/model3d/matrix.js';
-import { carried, isStretched, onlyStretched, spreadIn, wayTo } from '../src/scene3d/carried.js';
+import { NOWHERE, inside, placed, pointIn } from '../src/model3d/matrix.js';
+import { carried, isStretched, spreadIn, stretchOf, wayTo } from '../src/scene3d/carried.js';
 import { heldOf } from '../src/scene3d/softly.js';
 import { clothOf } from '../src/soft/cloth.js';
 
@@ -227,13 +227,75 @@ test('a cloth on a small part that stays small still moves in the wind', () => {
   assert.ok(stirs(pennant([0.2, 1, 1])) > 0.01, 'one that rests a fifth open'); assert.ok(stirs(pennant(0, [{ who: 'it', at: 1, set: { up: 0.15 }, seconds: 0.5 }])) > 0.005, 'one that stops there');
 });
 
-test('property: a cloth goes with the stretch of its part about that part\'s joint, and with nothing else that moves it', () => {
+/** A stall that comes up from nothing: a roof, a curtain close under it, and what else is said. */
+const stall = ({ under = 0, held = 'top', grow = 0, seconds = 0.6, thick = 0.04, more = {} }) => onStage([post, { grow, moves: [{ by: 'up', grow: 1 }], parts: [{ box: [1, thick, 0.5], at: [0, 1.18 + thick / 2, 0], paint: 'dark' }, { cloth: [0.9, 0.8], held, at: [0, 0.78 - under, 0.1], fine: 12, paint: 'wool' }] }], { dials: { up: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds }], ...more });
+test('a curtain close under a roof hangs there when both come in from nothing, and is not thrown over it', () => {
+  for (const o of [{}, { under: 0.06 }, { seconds: 0.3 }, { seconds: 1 }, { held: 'corners' }, { grow: [1, 0, 1] }, { grow: 0.3 }, { more: { look: { wind: [0.3, 0, 0.1] } } }]) {
+    const [low, high] = reach(clothAt(stall(o), 3.9), 1), rail = 1.18 - (o.under ?? 0); near(high, rail, 0.03, JSON.stringify(o)); near(low, rail - 0.8, 0.05, JSON.stringify(o));
+  }
+  // and is still as soon as they are there, under a thick one that comes in a few frames
+  for (const seconds of [0.1, 0.15, 0.2]) { const { fast } = thrown(stall({ under: 0.01, seconds, thick: 0.3 }), 1.05 + seconds, 2.5); assert.ok(fast < 1, `over ${seconds} s: ${fast} a second`); }
+});
+
+test('a cloth hangs the same on a part the scene begins with shut, whether its model rests with that shut or open', () => {
+  const comes = (held, rests, more = {}) => onStage([post, { grow: 0, moves: [{ by: 'up', grow: 1 }], parts: [{ cloth: [0.7, 0.5], held, at: [0, 0.65, 0.3], fine: 12, paint: 'wool' }] }], { seconds: 4, dials: { up: rests }, prop: { set: { up: 0 } }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.6 }], ...more });
+  for (const held of ['top', 'corners', 'left', 'right']) for (const t of [1.3, 2, 3.9]) assert.deepEqual(clothAt(comes(held, 1), t), clothAt(comes(held, 0), t), `held by its ${held}, at ${t} s`);
+  for (const held of ['top', 'corners']) { const [low, high] = reach(clothAt(comes(held, 1), 3.9), 1); near(high, 0.9, 0.02, held); near(low, 0.4, 0.04, held); }
+  assert.ok(reach(clothAt(comes('left', 1), 3.9), 1)[0] < 0.2, 'a flag falls');
+  const begins = onStage([post, { grow: 0, moves: [{ by: 'up', grow: 1 }], parts: [{ cloth: [0.7, 0.5], held: 'left', at: [0, 0.65, 0.3], fine: 12, paint: 'wool' }] }], { dials: { up: 0 }, prop: { set: { up: 1 } } }); assert.ok(reach(clothAt(begins, 0), 1)[0] < 0.2, 'and has fallen already on one the scene begins with open');
+});
+
+test('a cloth that lies on the floor stays there when the body it came with hops, whatever that body does with the part it was on', () => {
+  for (const part of [{ loose: true }, { loose: true, turn: [0, 0, 30] }, { moves: [{ by: 'open', turn: [0, 90, 0] }] }]) for (const by of ['hop', 'leap']) {
+    const models = { it: { paints, dials: { open: 0 }, parts: [{ box: [0.4, 1, 0.3], at: [0, 0.5, 0], paint: 'dark' }, { at: [0, 1.05, 0], ...part, parts: [{ bar: [[0, 0, 0], [0, 0.3, 0]], thick: 0.05, paint: 'dark' }, { cloth: [0.4, 0.5], held: 'none', at: [0, 0, 0.25], fine: 8, paint: 'wool' }] }] } };
+    const built = buildScene3d(planScene3d({ seconds: 4, models, cast: [{ name: 'it', model: 'it' }], acts: [{ who: 'it', at: 1.2, to: [1, 0, 1], by }, { who: 'it', at: 1.3, set: { open: 1 }, seconds: 0.5 }], shots: [{ at: 0, on: 'it' }] }), models);
+    const was = clothAt(built, 1.1); let high = 0; for (let t = 1.1; t < 4; t += 1 / 30) high = Math.max(high, reach(clothAt(built, t), 1)[1]);
+    assert.ok(high < 0.16, `${JSON.stringify(part)} ${by}: ${high} high`); for (const a of [0, 2]) near(reach(clothAt(built, 3.9), a)[0], reach(was, a)[0], 0.15, `${JSON.stringify(part)} ${by}`);
+  }
+});
+
+test('an arm throws a cape out of its way on a chest that breathes, as on one that does not', () => {
+  const caped = (swells) => onStage([{ moves: [{ by: 'breath', grow: swells }], parts: [{ ball: [0.3, 0.5, 0.25], at: [0, 0.6, 0], paint: 'dark' }, { at: [0, 0.9, 0], turn: [0, -80, 0], moves: [{ by: 'arm', turn: [0, 80, 0] }], parts: [{ ball: 0.12, at: [0, 0, -0.42], paint: 'bib' }] }, { cloth: [0.6, 0.8], held: 'top', at: [0, 0.65, -0.3], fine: 12, paint: 'wool' }] }], { seconds: 3, dials: { arm: 0, breath: 0 }, acts: [{ who: 'it', at: 0.5, set: { breath: 1 }, seconds: 1.2 }, { who: 'it', at: 0.7, set: { arm: 1 }, seconds: 0.35 }] });
+  const still = thrown(caped(1), 0.6, 1.6), breathes = thrown(caped(1.05), 0.6, 1.6); assert.ok(still.fast > 5, 'it is thrown'); assert.ok(breathes.fast > still.fast * 0.6, `${breathes.fast} a second, and ${still.fast} on a still one`);
+});
+
+test('a cape on a body with no legs is not flung as that is squashed in a hop, which is of the whole body', () => {
+  const models = { it: { paints, parts: [{ ball: [0.3, 0.5, 0.25], at: [0, 0.6, 0], paint: 'dark' }, { at: [0, 1.05, -0.27], parts: [{ cloth: [0.5, 0.8], held: 'corners', at: [0, -0.4, 0], fine: 10, paint: 'wool' }] }] } };
+  const hops = [0.6, 0.9, 1.2].map((far) => thrown(buildScene3d(planScene3d({ seconds: 3, models, cast: [{ name: 'it', model: 'it' }], acts: [{ who: 'it', at: 0.5, to: [far, 0, far / 2], by: 'hop' }], shots: [{ at: 0, on: 'it' }] }), models), 0.3, 2.9).fast);
+  assert.ok(Math.max(...hops) < 6.5, `${hops} a second`);
+});
+
+test('a cloth goes with its part as it had hung until that is a quarter open, however open the scene begins with it', () => {
+  for (const begins of [0, 0.4, 1]) {
+    const built = onStage([post, { at: [0, 2, 0], grow: 0, moves: [{ by: 'up', grow: 1 }], parts: [{ cloth: [1, 0.6], held: 'left', fine: 8, paint: 'wool' }] }], { dials: { up: 0 }, prop: { set: { up: begins } }, look: { wind: [4, 0, 2] }, acts: [{ who: 'it', at: 0.2, set: { up: 0 }, seconds: 0.4 }, { who: 'it', at: 1, set: { up: 1 }, seconds: 2 }] });
+    // its points about its part's joint, for a part one big, at the frame a dial first comes to `least`
+    const as = (least) => { let k = 60; while (poseAt(built.plan, k / 60).props.it.dials.up < least) k++; const { up } = poseAt(built.plan, k / 60).props.it.dials; return clothAt(built, k / 60).map((v, i) => (v - [0, 2, 0][i % 3]) / up); }, apart = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
+    assert.ok(apart(as(0.12), as(0.22)) < 0.01, `from ${begins}: as it was`); assert.ok(apart(as(0.22), as(0.6)) > 0.03, `from ${begins}: and then it swings`);
+  }
+});
+
+test('a stall may be written in parts that come up each by itself, come from any side, or rise out of the floor, and its curtain hangs', () => {
+  const roof = { box: [1, 0.04, 0.5], at: [0, 1.2, 0], paint: 'dark' }, curtain = { cloth: [0.9, 0.8], held: 'top', at: [0, 0.77, 0.1], fine: 12, paint: 'wool' }, up = [{ by: 'up', at: [0, 0, 0], grow: 1 }];
+  const ways = { 'a part each': [roof, curtain].map((p) => ({ grow: 0, moves: up, parts: [p] })), 'its curtain in a group': [{ grow: 0, moves: up, parts: [roof, { at: [0, 1.17, 0.1], moves: [{ by: 'sway', turn: [20, 0, 0] }], parts: [{ ...curtain, at: [0, -0.4, 0] }] }] }], ...Object.fromEntries([['out of the floor', [0, -1.4, 0], 1], ['out of the floor, growing', [0, -0.5, 0], 0], ['down', [0, 0.5, 0], 0], ['from the side', [0.4, 0, 0], 0], ['from behind', [0, 0, -0.4], 0]].map(([way, at, grow]) => [way, [{ at, grow, moves: up, parts: [roof, curtain] }]])) };
+  for (const [way, parts] of Object.entries(ways)) for (const seconds of [0.4, 0.9]) { const [low, high] = reach(clothAt(onStage([post, ...parts], { seconds: 5, dials: { up: 0, sway: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds }] }), 4.9), 1); near(high, 1.17, 0.02, `${way}, ${seconds} s`); near(low, 0.37, 0.04, `${way}, ${seconds} s`); }
+  const nested = thrown(onStage([post, { grow: 0, moves: up, parts: [ways['its curtain in a group'][0].parts[1]] }], { dials: { up: 0, sway: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.3 }] }), 1, 3); assert.ok(nested.high < 0.03, `in a group of a part that opens it goes along with that: ${nested.high} above its rail`);
+  // the floor is there again for one that is out of it
+  const low = onStage([post, { at: [0, -1, 0], moves: [{ by: 'up', at: [0, 0, 0] }, { by: 'down', at: [0, -1.5, 0] }], parts: [curtain] }], { seconds: 5, dials: { up: 0, down: 0 }, acts: [{ who: 'it', at: 1, set: { up: 1 }, seconds: 0.6 }, { who: 'it', at: 3, set: { down: 1 }, seconds: 0.6 }] });
+  near(reach(clothAt(low, 2.9), 1)[0], 0.37, 0.04, 'out of it'); const [foot, rail] = reach(clothAt(low, 4.9), 1); near(rail, 0.67, 0.02, 'let down half way'); assert.ok(foot >= 0 && foot < 0.05, `it lies on the floor, at ${foot}`);
+});
+
+test('property: a cloth, and all that is round it, goes with the stretch of what it is on, each part about its joint, and with nothing else that moves', () => {
   const some = (a, b) => fc.double({ min: a, max: b, noNaN: true }), three = (a, b) => fc.tuple(some(a, b), some(a, b), some(a, b)), same = (a, b, why) => a.forEach((v, i) => near(v, b[i], 1e-6, why));
-  fc.assert(fc.property(three(-3, 3), three(-170, 170), three(0.05, 3), three(-3, 3), three(-170, 170), three(0.05, 3), three(-2, 2), three(-170, 170), fc.integer({ min: 0, max: 3 }), (at, turn, grow, at2, turn2, grow2, off, tipped, flat) => {
-    const depth = (g) => g.map((v, i) => (i === flat ? 0 : v)), was = placed(at, turn, depth(grow)), is = placed(at2, turn2, depth(grow2)), cloth = placed(off, tipped);
-    same(onlyStretched(was, is, inside(is, cloth)), inside(placed(at, turn, depth(grow2)), cloth), 'its joint where it was, turned as it was');
-    assert.equal(isStretched(was, placed(at2, turn2, depth(grow))), false, 'a turn is no stretch');
+  const stands = fc.record({ at: three(-3, 3), turn: three(-170, 170), grow: three(0.2, 3) }), moved = fc.record({ was: stands, is: stands }), as = ({ at, turn }, { grow }, flat) => placed(at, turn, grow.map((v, i) => (i === flat ? 0 : v)));
+  fc.assert(fc.property(moved, moved, moved, three(-3, 3), fc.integer({ min: 0, max: 3 }), (thing, part, cloth, off, flat) => {
+    const at = (when, grown = when) => { const top = as(thing[when], thing[grown]), on = inside(top, as(part[when], part[grown])); return [top, on, inside(on, as(cloth[when], cloth[grown]))]; }, on = [0, 1, 2];
+    same(inside(stretchOf(on, at('was'), at('is')), at('was')[2]), at('was', 'is')[2], 'turned and placed as it was, as big as it is');
+    same(stretchOf(on, at('was'), at('was')), NOWHERE, 'nothing stretched, nothing gone'); same(stretchOf([0], [as(thing.was, thing.was)], [as(thing.is, thing.was)]), NOWHERE, 'nor for a turn');
+    // what is before a part with no depth, on it or not, is as far before it as it was
+    if (flat < 3) { const [was, is] = [as(part.was, part.was, flat), as(part.is, part.is, flat)], taking = stretchOf([0], [was], [is]), [a, b] = [0, 1, 2].filter((k) => k !== flat).map((k) => was.slice(k * 3, k * 3 + 3)), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], deep = (p) => p.reduce((sum, v, r) => sum + (v - was[9 + r]) * n[r] / Math.hypot(...n), 0); near(deep(pointIn(taking, off)), deep(off), 1e-6, 'as far before it'); }
+    assert.equal(isStretched(as(thing.was, thing.was), as(thing.is, thing.was)), false, 'a turn is no stretch');
   }), RUNS);
+  assert.equal(stretchOf([0], [placed([0, 0, 0], [0, 0, 0], [0, 0, 0])], [NOWHERE]), null, 'from nothing there is no way');
   // what hangs as it was cut is taken to where it would hang as it was cut, its threads as long as they now are
   const cloth = clothOf({ size: [1, 1], across: 4, down: 4, held: [0, 1, 2, 3] }), [a, b] = [placed([0, 2, 0], [0, 30, 0], [1, 1, 1]), placed([0, 2, 0], [0, 30, 0], [3, 0.5, 1])];
   const points = (m) => cloth.flat.flatMap((p) => pointIn(m, p)); same([...carried(cloth, points(a), wayTo(a, b), spreadIn(a).spread, spreadIn(b).spread)], points(b), 'as cut');

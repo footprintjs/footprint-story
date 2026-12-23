@@ -74,7 +74,7 @@ test('a place is turned the shortest way, about its own zero, and not at all whe
     const m = placed([1, 2, 3], [10, 20, 30], 2), out = turnedTo(m, a, b), unit = (v) => v.map((c) => c / Math.hypot(...v)), [ua, ub] = [unit(a), unit(b)], c = ua.reduce((n, v, i) => n + v * ub[i], 0);
     assert.deepEqual(out.slice(9), m.slice(9));
     [0, 3, 6].forEach((i) => near(Math.hypot(...out.slice(i, i + 3)), 2, 1e-9, 'its size'));
-    if (c > -0.999) { const R = turnedTo(NOWHERE, a, b); wayIn(R, ua).forEach((v, i) => near(v, ub[i], 1e-6)); }
+    if (c > -0.999) { const R = turnedTo(NOWHERE, a, b); wayIn(R, ua).forEach((v, i) => near(v, ub[i], 1.5e-6)); }   // it leaves alone what is nearer than sqrt(2e-12)
   }), RUNS);
   assert.equal(turnedTo(NOWHERE, [0, 1, 0], [0, 2, 0]), NOWHERE); assert.equal(turnedTo(NOWHERE, [0, 1, 0], [0, -1, 0]), NOWHERE);
 });

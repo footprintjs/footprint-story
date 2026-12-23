@@ -6,7 +6,7 @@
  * longer is what hangs. So each point goes the way the stretch takes it, and is then as far from the held point it is tied to as
  * its thread is now long, slack or taut as it was.
  */
-import { inside, pointIn } from '../model3d/matrix.js';
+import { NOWHERE, inside, pointIn } from '../model3d/matrix.js';
 import { undone } from '../model3d/skin/field.js';
 import { longIn } from '../soft/cloth.js';
 
@@ -33,14 +33,28 @@ function whole(m) {
 }
 /** Whether a part is stretched otherwise in one place than in the other. */
 export const isStretched = (was, now) => AXES.some((k) => Math.abs(long(was, k) - long(now, k)) > 1e-9 * Math.max(long(was, k), long(now, k)));
+/** How a node stands on the one it is on, each as a place, an axis that one has lost put back. */
+const onto = (under, m) => { const back = undone(whole(under)); return back && inside(back, m); };
 /**
- * Where a cloth would be, `now` being where it is, had the part it is on only been stretched as it went from `was` to `is`: its
- * joint where it was, turned as it was. WHY about the joint of the part and not the cloth's own middle: a curtain's rail is
- * there, and stays; about the middle the cloth would be left above it at every step.
+ * What takes a cloth, and everything round it, to where it would be had the parts it is `on` only been stretched in a step: each
+ * about its own joint, turned as it was. `on` are they from the whole thing down, `before` and `after` the places of
+ * all nodes. Null when the last of them had shrunk to nothing.
+ *
+ * WHY about the joint and not the cloth's own middle: a curtain's rail is there, and stays; about the middle the cloth would be left
+ * above it at every step. WHY everything round it, on that part or not: the roof over a curtain comes up with it, and one left behind
+ * would go through the cloth and throw it up; so all is as near the cloth as it was, and goes from there to where it is after the
+ * step. What else moves, the cloth's own part or an arm beside it, is left to the steps in the same way.
  */
-export function onlyStretched(was, is, now) {
-  const back = undone(whole(is)), as = whole(was);
-  return back && inside([...AXES.flatMap((k) => [0, 1, 2].map((r) => as[k + r] / long(as, k) * long(is, k))), ...was.slice(9)], inside(back, now));
+export function stretchOf(on, before, after) {
+  let taking = NOWHERE;
+  for (let i = 0; i < on.length; i++) {
+    const was = whole(before[on[i]]), back = undone(was), had = i ? onto(before[on[i - 1]], before[on[i]]) : was, now = i ? onto(after[on[i - 1]], after[on[i]]) : after[on[i]];
+    if (!back || !had || !now) return null;
+    // an axis that is lost, before or after, is not stretched: how deep a flat part was says nothing of what is round it
+    const by = AXES.map((k) => (long(before[on[i]], k) > 0 && long(after[on[i]], k) > 0 ? long(now, k) / long(had, k) : 1));
+    taking = inside(inside(taking, was.map((v, r) => (r < 9 ? v * by[Math.floor(r / 3)] : v))), back);
+  }
+  return taking;
 }
 
 /** A cloth's points taken along by `way`, its threads as long as `now` makes them where `was` had made them (both a `spread`). */

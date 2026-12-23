@@ -33,12 +33,13 @@ export function nodeAt(node, state) {
 
 /** What rests at less than this share of the size its dials take it to is brought out by them: it is next to nothing until then. */
 export const BROUGHT_OUT = 0.25;
-/** The nodes with what their dials bring out at its full size, each way, and everything else as it rests. WHY: what is worked out once,
- *  as a skin is, has to have a horn that will grow from nothing; but a chest that may swell a little must not cover what is on it. */
-export const broughtOut = (nodes, dials) => nodes.map((n) => {
+/** The nodes with what their dials bring out at its full size, each way, and everything else as it stands with `dials`: what is under
+ *  `least` of its most is brought out. WHY: what is worked out once, as a skin is, has to have a horn that will grow from nothing; but
+ *  a chest that may swell a little must not cover what is on it. */
+export const broughtOut = (nodes, dials, least = BROUGHT_OUT) => nodes.map((n) => {
   if (n.m || !n.moves.some((m) => m.grow)) return n;
   const { grow } = nodeAt(n, dials), most = n.grow.map((v, k) => v + n.moves.reduce((sum, m) => sum + Math.max(0, (m.grow?.[k] ?? v) - v), 0));
-  return grow.some((v, k) => v < most[k] * BROUGHT_OUT) ? { ...n, grow: grow.map((v, k) => (v < most[k] * BROUGHT_OUT ? most[k] : v)), moves: n.moves.map((m) => ({ ...m, grow: null })) } : n;
+  return grow.some((v, k) => v < most[k] * least) ? { ...n, grow: grow.map((v, k) => (v < most[k] * least ? most[k] : v)), moves: n.moves.map((m) => ({ ...m, grow: null })) } : n;
 });
 
 /** How much bigger a place makes what is in it, all ways taken together. */

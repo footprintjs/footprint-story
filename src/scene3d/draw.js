@@ -124,17 +124,19 @@ function propNodes({ model, scale, stretch }, pose, t, swung = null) {
 }
 
 const nodesOf = (thing, pose, swung = null) => (thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }, swung) : propNodes(thing, pose.props[thing.name], pose.t, swung));
+/** A thing's dials as the scene begins. WHY not as its model rests: a scene may begin with shut what rests open. */
+const beginsAs = (thing, plan) => poseAt(plan, 0)[thing.kind][thing.name].dials;
 /** A thing at t as softly.js asks for it. While it settles, before the film begins, a prop that is not there yet stands as it will;
- *  `out`, so does every part of it that its dials bring out of nothing. */
-function standsAt(whole, plan, t, settling, out) {
-  const thing = out ? { ...whole, model: { ...whole.model, nodes: broughtOut(whole.model.nodes, whole.model.dials) } } : whole;
+ *  with `least`, each part of it that begins at less than that share of the most its dials make it is at its most (nodes.js · broughtOut). */
+function standsAt(whole, plan, t, settling, least) {
+  const thing = least ? { ...whole, model: { ...whole.model, nodes: broughtOut(whole.model.nodes, beginsAs(whole, plan), least) } } : whole;
   const pose = poseAt(plan, t), cast = thing.kind === 'cast', was = pose[thing.kind][thing.name], own = settling && !cast && was.scale <= 0.001 ? { ...was, scale: 1 } : was;
-  return { root: { at: own.at, by: cast ? thing.scale : sizeOf(thing.scale, own) }, nodes: (swung) => nodesOf(thing, { ...pose, [thing.kind]: { ...pose[thing.kind], [thing.name]: own } }, swung).nodes };
+  return { root: { at: own.at, by: cast ? thing.scale : sizeOf(thing.scale, own) }, places: (swung) => nodesOf(thing, { ...pose, [thing.kind]: { ...pose[thing.kind], [thing.name]: own } }, swung).nodes.map((n) => n.m) };
 }
 /** What is loose in each built scene, worked out as far as it has been asked for. Beside the scene and not in it: a built scene is frozen. */
 const SOFT = new WeakMap();
 function softIn(built) {
-  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf(thing, (...at) => standsAt(thing, built.plan, ...at))])));
+  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf({ ...thing, begins: beginsAs(thing, built.plan) }, (...at) => standsAt(thing, built.plan, ...at))])));
   return SOFT.get(built);
 }
 
