@@ -36,6 +36,23 @@ test('a crate pushed into a wall, however they are turned, goes in by what it is
   }), RUNS);
 });
 
+test('two on one floor pushed into each other from a side are told so, are never told to go over each other, and moved as they are told are clear', () => {
+  const wide = { table: [1.4, 0.8], chair: [0.45, 0.45], crate: [0.5, 0.5], bookcase: [0.8, 0.3] }, kinds = Object.keys(wide);
+  fc.assert(fc.property(fc.constantFrom(...kinds), fc.constantFrom(...kinds), fc.constantFrom(0, 1), fc.integer({ min: 30, max: 120 }), fc.integer({ min: -100, max: 100 }), fc.integer({ min: 95, max: 105 }), (a, b, along, mm, other, high) => {
+    const off = (wide[a][along] + wide[b][along]) / 2 - mm / 1000, at = { [`${a}1`]: [0, 0, 0], [`${b}2`]: along ? [other / 1000, 0, off] : [off, 0, other / 1000] }, sized = b === 'table' ? { size: [1.4, 0.74 * high / 100, 0.8] } : {};
+    const said = () => check(scene([prop('floor'), prop(`${a}1`, at[`${a}1`]), prop(`${b}2`, at[`${b}2`], sized)]), { times: [0], metres: 1 });
+    let found = said();
+    if (a === b && Math.abs(high - 100) < 4) assert.ok(found.length, 'it is told');   // tables further apart in height have next to nothing of their tops in each other
+    for (let i = 0; i < 4 && found.length; i++) {
+      for (const f of found) assert.match(f.fix, /^move /, `${f.message}: ${f.fix}`);
+      const [, who, by] = found[0].fix.match(/^move "(.*?)" .* by \[(.*?)\]/);
+      at[who] = by.split(', ').map((v, r) => at[who][r] + Number(v));
+      found = said();
+    }
+    assert.deepEqual(found.map((f) => f.message), [], 'moved as it says, they are clear');
+  }), RUNS);
+});
+
 test('a thing at any depth in a floor of any thickness sinks by that depth, and lifted by it stands', () => {
   fc.assert(fc.property(fc.constantFrom('ball', 'mug', 'crate', 'lamp', 'book', 'bird'), fc.constantFrom('floor', 'boards', 'room'), fc.integer({ min: 25, max: 300 }), fc.integer({ min: 0, max: 359 }), (what, floor, mm, turn) => {
     const said = (y) => check(scene([prop(floor), prop(what, [0.4, y, 1], { turn })])).filter((x) => x.critic !== 'flickers'), [found, ...more] = said(-mm / 1000);

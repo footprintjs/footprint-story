@@ -25,6 +25,8 @@ export const MODELS = {
   bird: { paints: { blue }, parts: [{ ball: [0.06, 0.05, 0.1], at: [0, 0.05, 0], paint: 'blue' }] },
   box: { paints: { wood }, parts: [[0, 0.01, 0, 0.5, 0.02, 0.4], [-0.24, 0.16, 0, 0.02, 0.3, 0.4], [0.24, 0.16, 0, 0.02, 0.3, 0.4], [0, 0.16, -0.19, 0.46, 0.3, 0.02], [0, 0.16, 0.19, 0.46, 0.3, 0.02]].map(([x, y, z, w, h, d]) => ({ box: [w, h, d], at: [x, y, z], paint: 'wood' })) },
   well: { paints: { wood }, parts: [[0, 0.01, 0, 0.3, 0.02, 0.3], [-0.14, 0.27, 0, 0.02, 0.5, 0.3], [0.14, 0.27, 0, 0.02, 0.5, 0.3], [0, 0.27, -0.14, 0.26, 0.5, 0.02], [0, 0.27, 0.14, 0.26, 0.5, 0.02]].map(([x, y, z, w, h, d]) => ({ box: [w, h, d], at: [x, y, z], paint: 'wood' })) },
+  booth: { paints: { wood }, parts: [{ box: [0.45, 0.04, 0.45], at: [0, 0.45, 0], paint: 'wood', name: 'seat' }, ...legs(0.45, 0.43, 0.45, 0.04), { box: [2, 0.02, 1.8], at: [0, 1.13, 0], paint: 'wood', name: 'board' }] },
+  rack: { paints: { wood }, parts: [{ box: [0.3, 0.1, 0.3], at: [0, 0.05, 0], paint: 'wood', name: 'base' }, { box: [0.6, 0.02, 0.6], at: [0, 0.61, 0], paint: 'wood', name: 'board' }] },
   drawers: { paints: { wood, dark }, dials: { open: 0 }, parts: [{ box: [0.6, 0.8, 0.02], at: [0, 0.4, -0.24], paint: 'wood' }, { box: [0.02, 0.8, 0.5], at: [-0.3, 0.4, 0], paint: 'wood' }, { box: [0.02, 0.8, 0.5], at: [0.3, 0.4, 0], paint: 'wood' }, { box: [0.62, 0.02, 0.5], at: [0, 0.81, 0], paint: 'wood' }, { box: [0.62, 0.02, 0.5], at: [0, 0.01, 0], paint: 'wood' },
     { name: 'drawer', at: [0, 0.6, 0], moves: [{ by: 'open', at: [0, 0.6, 0.35] }], parts: [{ box: [0.56, 0.02, 0.46], paint: 'wood' }, { box: [0.58, 0.3, 0.02], at: [0, 0.1, 0.24], paint: 'wood' }, { ball: 0.02, at: [0, 0.1, 0.262], paint: 'dark' }] }] },
   // someone at a table's edge, whose hand a dial brings to their chest, or into it
@@ -128,6 +130,7 @@ export const RIGHT = {
   'a jar whose lid is out above it': scene([prop('jar', [0, 0, 0], { set: { lid: 1 } })]),
   'a hand laid on a leaf': scene([prop('leaf')], { acts: [{ who: 'leaf', at: 1, set: { on: 1 }, seconds: 1 }] }),
   'a body so round that its hands hang in it': scene([prop('floor')], { on: 'dumpling', cast: [{ name: 'dumpling', model: 'dumpling', height: 0.6 }] }),
+  'one who sits a hair into a chair': scene([prop('floor'), prop('chair'), prop('sitter', [0, 0.012, 0])]),
   'a robot that hops': scene([prop('floor')], { on: 'robot', cast: [someone({ at: [-1, 0, 0] })], acts: [{ who: 'robot', at: 1, to: [1, 0, 0], by: 'hop' }] }),
   'a page in a book': scene([table, prop('book', [0, TOP, 0]), prop('page', [0, TOP - 0.05, 0])]),
   'a spark that comes out in a chest': scene([prop('spark')], { acts: [{ who: 'spark', at: 1, set: { out: 1 }, seconds: 1 }] }),
@@ -185,6 +188,25 @@ export const TOLD = {
   'one who sits a little into a chair, feet on the floor': [inRoom(prop('chair'), prop('sitter')), ['"sitter" sinks 2 cm into "chair"']],
   'a crate too high for its table': [inRoom(table, prop('crate', [0, 0, 0], { size: [0.5, 0.73, 0.5] })), ['"table" sinks 3 cm into "crate"']],
   'a ball too high for the table over it': [inRoom(prop('table', [0, 0, 0], { size: [1.4, 0.222, 0.8] }), prop('ball', [0, 0, 0], { size: [0.24, 0.24, 0.24] })), ['"ball" goes 3 cm into the "top" of "table"']],
+  'two tables pushed into each other': [inRoom(prop('table1'), prop('table2', [1, 0, 0])), ['the "top" of "table1" goes 40 cm into the "top" of "table2"']],
+  'a table pushed into one a little lower': [inRoom(prop('table1'), prop('table2', [1, 0, 0], { size: [1.4, 0.715, 0.8] })), ['the "top" of "table2" goes 40 cm into the "top" of "table1"']],
+  'two tables more than half in each other': [inRoom(prop('table1'), prop('table2', [0.5, 0, 0])), ['the "top" of "table1" goes 80 cm into the "top" of "table2"']],
+  'a crate too high for the table it is pushed under': [inRoom(table, prop('crate', [0, 0, 0.55], { size: [0.5, 0.73, 0.5] })), ['"crate" goes 10 cm into the "top" of "table"']],
+  'a crate much too high for its table': [inRoom(table, prop('crate', [0, 0, 0], { size: [0.5, 1, 0.5] })), ['"crate" goes 65 cm into the "top" of "table"']],
+  'a crate that fits neither the base nor the board of its rack': [inRoom(prop('rack'), prop('crate', [0, 0, 0], { size: [0.2, 0.65, 0.2] })), ['"crate" goes 40 cm into the "board" of "rack"']],
+  'a thin crate much too high for its table': [inRoom(table, prop('crate', [0, 0, 0], { size: [0.2, 0.95, 0.2] })), ['"crate" goes 50 cm into the "top" of "table"']],
+  'a thin crate a little too high for the table it is pushed under': [inRoom(table, prop('crate', [0, 0, 0.45], { size: [0.2, 0.73, 0.2] })), ['"crate" goes 5 cm into the "top" of "table"']],
+  'a thin crate in the floor and in its table': [inRoom(table, prop('crate', [0, -0.08, 0], { size: [0.2, 0.9, 0.2] })), ['"crate" goes 50 cm into the "top" of "table"', '"crate" sinks 8 cm into "floor"']],
+  'a lantern that stands in drawers and goes through their front': [inRoom(prop('drawers'), prop('lantern', [0.03, 0, -0.04])), ['"lantern" goes 8 cm into "drawers"']],
+  'a crate a little too high for one who sits over it': [scene([prop('floor'), prop('crate', [0, 0, 0.18], { size: [0.12, 0.47, 0.12] }), prop('sitter')], { from: { azimuth: 0, elevation: 2 } }), ['"crate" goes 2 cm into the "hips" of "sitter"']],
+  'one who sits a little into a small stool, half off it': [scene([prop('floor'), prop('crate', [0.16, 0, 0], { size: [0.24, 0.47, 0.24] }), prop('sitter')], { from: { azimuth: 0, elevation: 2 } }), ['"sitter" sinks 2 cm into "crate"']],
+  'one too tall for the booth they sit in': [inRoom(prop('booth'), prop('sitter')), ['the "trunk" of "sitter" goes 1 m into the "board" of "booth"']],
+  'a table and drawers in one place': [inRoom(table, prop('drawers', [-0.13, 0, -0.05])), ['"drawers" goes 54 cm into the "top" of "table"']],
+  'one who sits where a robot stands': [scene([prop('floor'), prop('sitter', [0.05, 0, 0.06])], { on: 'robot', cast: [someone()] }), ['the "trunk" of "sitter" goes 21 cm into the "trunk" of "robot"']],
+  'a book against the foot of a lamp': [inRoom(prop('lamp'), prop('book', [0.1, 0, -0.05], { size: [0.16, 0.027, 0.224] })), ['"book" goes 7 cm into the "foot" of "lamp"']],
+  'a bust in a table, a little off the floor': [inRoom(table, prop('bust', [0.03, 0.04, 0.05])), ['the "head" of "bust" goes 12 cm into the "top" of "table"']],
+  'a bowl in the plate it stands on': [inRoom(prop('vitrine'), prop('bowl', [-0.1, 0, -0.1])), ['"bowl" sinks 2 cm into "vitrine"']],
+  'a chair up to its seat in the floor': [inRoom(prop('chair', [0, -0.5, 0])), ['"chair" sinks 50 cm into "floor"']],
   'a chair whose legs go through thin boards': [scene([prop('boards'), prop('chair', [0, -0.05, 0])]), ['"chair" sinks 5 cm into "boards"']],
   'a pole through thin boards': [scene([prop('boards'), prop('pole', [0, -0.05, 0])]), ['"pole" sinks 5 cm into "boards"']],
   'a ball through thin boards': [scene([prop('boards'), prop('ball', [0, -0.03, 0])]), ['"ball" sinks 3 cm into "boards"']],
@@ -213,4 +235,4 @@ export const TOLD = {
 };
 /** A scene with more in it. */
 const withMore = (intent, more, rest = {}) => ({ ...intent, ...rest, models: { ...intent.models, ...scene(more).models }, props: [...intent.props, ...more] });
-export { scene, prop, withMore };
+export { scene, prop, someone, withMore };

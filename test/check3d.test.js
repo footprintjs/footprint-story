@@ -14,7 +14,7 @@ import { sightOf } from '../src/check3d/sight.js';
 import { outOfSight } from '../src/check3d/hidden.js';
 import { eyeOf } from '../src/scene3d/pose.js';
 import { lengthOf, sayAll } from '../src/check3d/say.js';
-import { MODELS, RIGHT, TOLD, WRONG, prop, scene, withMore } from './support/roomScenes.js';
+import { MODELS, RIGHT, TOLD, WRONG, prop, scene, someone, withMore } from './support/roomScenes.js';
 
 const built = (intent) => buildScene3d(planScene3d(intent), intent.models);
 const check = (intent, asked = { metres: 1 }) => checkScene3d(built(intent), asked);
@@ -213,6 +213,25 @@ test('of two on one ground, what is in the other is lifted, or the other made lo
   assert.match(fixOf('a crate too high for its table'), /^lift it 3 cm: its foot at .* high, or make "crate" as much lower; or nothing/);
   assert.doesNotMatch(fixOf('a crate in the ground of a room'), /lower/);
   assert.match(fixOf('a ball too high for the table over it'), /^raise "table" 3 cm, or make "ball" as much lower; or nothing/);
+  assert.match(fixOf('a crate a little too high for one who sits over it'), /^raise "sitter" 2 cm, or make "crate" as much lower; or nothing/);
+  assert.doesNotMatch(fixOf('a bowl in the plate it stands on'), /lower/, 'what it stands on is under it, not beside it');
+  assert.doesNotMatch(fixOf('a chair up to its seat in the floor'), /lower/);
+  assert.match(fixOf('a bust in a table, a little off the floor'), /^move "bust" 12 cm back, by \[0, 0.12, 0\]/);
+});
+
+test('two on one ground that are beside each other are moved along it, all of what is said of them', () => {
+  for (const name of ['two tables pushed into each other', 'a table pushed into one a little lower', 'two tables more than half in each other', 'a crate too high for the table it is pushed under', 'a crate much too high for its table', 'a crate that fits neither the base nor the board of its rack', 'a table and drawers in one place', 'one who sits where a robot stands', 'a book against the foot of a lamp', 'a thin crate much too high for its table', 'a thin crate a little too high for the table it is pushed under', 'a lantern that stands in drawers and goes through their front', 'one too tall for the booth they sit in']) {
+    const { findings } = check(TOLD[name][0], { metres: 1, times: [0] });
+    for (const f of findings) { assert.match(f.fix, /^move /, `${name}: ${f.message}: ${f.fix}`); assert.equal(Number(f.fix.match(/by \[.*?, (.*?),/)[1]), 0, `${name}: ${f.fix}`); }
+  }
+});
+
+test('two people too close are moved apart, and neither is lifted out of the other', () => {
+  for (const [x, z, turn] of [[0.38, 0.12, 180], [0.22, 0.18, 90], [0.3, 0, 0], [0.26, 0.24, 225]]) {
+    const { findings } = check(scene([prop('floor')], { on: ['one', 'two'], cast: [{ ...someone(), name: 'one' }, { ...someone({ at: [x, 0, z], turn }), name: 'two' }] }), { times: [0], metres: 1 });
+    assert.ok(findings.length, `${x} ${z} ${turn}`);
+    for (const f of findings) assert.match(f.fix, /^move /, `${x} ${z} ${turn}: ${f.message}: ${f.fix}`);
+  }
 });
 
 test('tea that is a little into the bottom of its cup, and fills it, sinks by what it is into the bottom', () => {
