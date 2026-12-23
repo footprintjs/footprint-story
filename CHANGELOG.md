@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.50.1 — read saved runs with FootPrintJS 16
+
+Chart and record consumers can supply FootPrintJS 16. The installed tests
+reopen a saved run with FootPrintJS 16.0.0 and Foottrace 4.6.2. Both peers
+remain optional for drawing and captions.
+
 ## 0.50.0 — a picture on a sheet, a hole in a part
 
 - **A picture on a flat sheet** (`footprint-story/model3d`): a new part `{sheet: [w, h], round?}`, and a paint with a `picture`
