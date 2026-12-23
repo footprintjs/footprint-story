@@ -200,7 +200,7 @@ test('what the guide says to write is right between the points of a cloth too: a
   for (const [w, d] of [[0.6, 0.4], [1.2, 0.75]]) right(`a table ${w} wide`, [box([w, 0.04, d], 0.72, 0.0199), laid([w * 1.4, d * 1.4], 0.765, heavy)], 0.74);
   right('a chair', [box([0.5, 0.5, 0.04], 0.75, 0.0199), laid([0.45, 0.8], 1.03, heavy)], 1);
   right('a post with a ball', [{ bar: [[0, 0, 0], [0, 0.9, 0]], thick: 0.03, paint: 'dark' }, { ball: 0.15, at: [0, 0.85, 0], paint: 'dark' }, laid([1, 1], 1.03)], 1);
-  right('over a rail', [rail(0.03), laid([0.5, 0.9], 1.035, { fine: 40 })], 1);
+  for (const h of [0.9, 2]) right(`${h} over a rail`, [{ bar: [[-0.7, 1.8, 0], [0.7, 1.8, 0]], thick: 0.03, paint: 'dark' }, laid([0.8, h], 1.855, heavy)], 1.8);
   right('held before a thin rail', [rail(0.012), { cloth: [0.6, 0.8], held: 'top', at: [0, 0.606, 0.018], paint: 'wool' }], 1);
   assert.ok(lies([box([0.6, 0.04, 0.4], 0.72), laid([0.84, 0.56], 0.76)]).deep > 0.01, 'a hard edge no longer shows: say so in the guide'); assert.ok(lies([rail(0.012), laid([0.5, 0.9], 1.026)]).top < 0.5, 'a thin rail holds it now: say so in the guide');
 });

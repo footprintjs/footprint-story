@@ -118,19 +118,21 @@ of the largest. Written inside what it should stay out of, it is pushed out by t
 It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang; on a part, it begins to
 swing once that is a quarter open. One that comes up through the floor with the part that holds it is laid on the floor only when all of it has been out.
 
-Not right yet, and what to write instead. **It is only its points that keep out.** They stand a twenty-fourth of its longer side apart, or
-a `fine`-th (40 is the most), and between two of them a hard edge or a thin bar comes through. What is written here was tried on ordinary
-things, 5 to 40 of each (fur on one body), sizes in metres and depths from the middle of the cloth; look at a picture of yours all the same.
-- **On a table or a crate**, as written, the edge shows, by up to 25 mm. Round the edge by 2 cm (`round: .0199` on a top 4 cm thick) and give the
+Not right yet, and what to write instead. **It is only its points that keep out.** They stand a twentieth of its longer side apart, or a
+`fine`-th (40 is the most), and between two of them a hard edge, a point or a thin bar comes through. What is written here was tried on ordinary
+things, 6 or more of each (fur on one body), sizes in metres and depths from the middle of the cloth; look at a picture of yours all the same.
+- **On a table or a crate**, as written, the edge shows, by up to 30 mm. Round the edge by 2 cm (`round: .0199` on a top 4 cm thick) and give the
   cloth `fine: 40, thick: .04`: then none showed, on cloths up to 2.1 long. A longer one wants `thick: .08` (tried up to 3.4). `thick` is also
   how thick a renderer may draw it, so it looks like a heavy cloth. Move the table over two seconds or more: moved in one second, a cloth slid off.
 - **Things on that cloth** press the table through it. Write them 4 cm up, a `thick` of room, also one that comes in from nothing.
-- **Over a rail or a line** thinner than about 5 cm a towel or a sheet falls through. Hold it by its `top`, just in front of the rail, and
-  a second one just behind if both sides are seen. To lay one over, make the rail 3 cm or more and the cloth `fine: 40`.
-- **Over the back of a chair** 3 cm thick it falls through, and a thicker back shows. Make it 4 cm or more, and the cloth `fine: 40, thick: .04`.
+- **Over a rail or a line** a towel or a sheet falls through, or the rail shows, also one 6 cm thick. Hold it by its `top`, just in front of the
+  rail, and a second one just behind if both sides are seen. To lay one over, make the rail 3 cm or more and the cloth `fine: 40, thick: .04`, or
+  `thick: .08` when it is over 2.2 long.
+- **Over the back of a chair** 3 cm thick it falls through or the back shows, and a thicker one shows. Make it 4 cm or more, and the cloth `fine: 40, thick: .04`.
 - **On one post** it falls through, or the post's top shows. Put a ball 30 cm wide on the post, its top where the cloth lies.
-- **Under a belt or a ring** that presses on it, the belt or the body shows by up to 10 mm, more often than not. A cape or an apron held by its
-  `top` with nothing round it is right as written, and so is a veil laid on a bare head; under a hat or a band the veil may slip off.
+- **Under a belt or a ring** that presses on it, the belt or the body shows by up to 15 mm, more often than not: hang the cloth by its `top` from
+  just below the belt. A cape or an apron held by its `top` with nothing round it is right as written, and so is a veil laid on a bare head that
+  does not hop; under a hat or a band the veil may slip off.
 - **On long fur** a few hairs come through it: give it a `thick` of a third of the fur's `long`, or half where the fur is `wild`.
 - Held by its `left` or `right`, or turned on its side, or laid flat and held by its `corners`: on a part that opens or shuts more one way
   than another (`grow: [1, 0, 1]`) it may be drawn far too long while that is nearly shut. Let the part grow evenly (`grow: 0`). One that hangs
