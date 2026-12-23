@@ -38,7 +38,7 @@ function hides(shape, eye, p) {
 const DEG = Math.PI / 180, tidy = (v) => Math.round(v * 1e4) / 1e4 + 0;
 /** The sides a place is looked for from: as the camera has it, then round it and from above, in degrees past the camera's own; and at last from ABOVE, however low the camera is. */
 const ROUND = [[0, 0], [45, 0], [-45, 0], [0, 30], [90, 0], [-90, 0], [135, 0], [-135, 0], [180, 0], [90, 40], [-90, 40], [180, 40]], ABOVE = 35, HIGHEST = 80;
-/** How much of a close view's height the place fills; and how near to straight along a gap it may be looked at from, as a cosine. */
+/** How much of a close view the place fills, of its height or, in a tall picture, of its width; and how near to straight along a gap it may be looked at from, as a cosine. */
 const FILLS = 0.5, ACROSS = 0.6;
 /** Where in the ball a close view shows it is asked whether something stands before it, in its radius: right and up as the view has them. WHY not its middle alone: a box
  *  that covers all but the middle leaves nothing to see. */
@@ -69,7 +69,7 @@ export function sightOf({ camera, eye }, frame, shapes) {
     hiderOf: (p, but = none) => hider(eye, p, but),
     sees: (points, but = none, out = null) => points.some((p) => isPictured(p) && isBefore(eye, p, out) && isClear(eye, p, but)),
     viewOf(place, r, { but = none, out = null, across = null, shows = [] } = {}) {
-      const [x, y, z] = place.map((v, i) => eye[i] - v), own = [Math.atan2(x, z) / DEG, Math.atan2(y, Math.hypot(x, z)) / DEG], focal = LENSES.normal, distance = tidy(distanceFor(r, FILLS, focal));
+      const [x, y, z] = place.map((v, i) => eye[i] - v), own = [Math.atan2(x, z) / DEG, Math.atan2(y, Math.hypot(x, z)) / DEG], focal = LENSES.normal, distance = tidy(distanceFor(r, FILLS * Math.min(1, frame[0] / frame[1]), focal));
       const views = [...ROUND, ...[0, 90, -90, 180].map((round) => [round, ABOVE - own[1]])].map(([round, up]) => ({ target: place.map(tidy), azimuth: tidy(own[0] * DEG + round * DEG), elevation: tidy(Math.min(HIGHEST, own[1] + up) * DEG), distance, focal, aperture: 0 }));
       const isAcross = (from) => !across || Math.abs(across.reduce((n, v, i) => n + v * (from[i] - place[i]), 0)) <= distance * ACROSS, shown = someOf(shows, MOST_SHOWN);
       // how much is wrong with a view: nothing, when it shows the place and what is the matter there

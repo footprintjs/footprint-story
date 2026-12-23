@@ -166,6 +166,10 @@ test('a close view is from a side where the fault shows, and never from within s
   assert.ok(under.viewOf([0, 0.05, 0], 0.5, { but, shows: [[0, 0.1, 0.1]] }).elevation > 0.5, 'from above, though the camera is far below');
   const inside = sightOf(from(0, 0, 9), [1280, 720], [wide]).viewOf([0, 0.02, 1], 0.1, { but });
   assert.ok(Math.abs(eyeOf(inside)[1]) > 0.05, `${eyeOf(inside)} is in the slab`);
+  // in a tall picture as in a wide one, all of the place is in it
+  for (const frame of [[1280, 720], [1080, 1920], [600, 600]]) { const v = sightOf(from(0, 0.3, 9), frame, []).viewOf([1, 1, 1], 0.5); for (const p of [[0.65, 1, 1], [1.35, 1, 1], [1, 0.65, 1], [1, 1.35, 1]]) assert.ok(sightOf({ camera: v, eye: eyeOf(v) }, frame, []).isPictured(p), `${frame}: ${p}`); }
+  const [wide2, tall] = [[1280, 720], [720, 1280]].map((frame) => sightOf(from(0, 0.3, 9), frame, []).viewOf([0, 1, 0], 0.5).distance);
+  assert.ok(tall / wide2 > 1.6 && tall / wide2 < 1.9, `${tall} against ${wide2}`);
   const low = sightOf(from(0, -0.3, 9), [1280, 720], []);
   assert.ok(low.viewOf([0, 0.1, 0], 0.5).elevation > 0, 'nor from under the ground');
   assert.ok(low.viewOf([0, -0.1, 0], 0.5).elevation < 0, 'but of what is down there');
