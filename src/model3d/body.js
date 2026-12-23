@@ -92,7 +92,7 @@ export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, 
   return places;
 }
 
-const LIMB = /^(arm|leg) (left|right) (upper|lower)$|^(hand|foot) (left|right)$/;
+export const LIMB = /^(arm|leg) (left|right) (upper|lower)$|^(hand|foot) (left|right)$/;
 /** The rig `nodesAt` takes, for a body whose limbs are at `limbs` (limbsAt): the nodes the body moves, by their names. A limb is only
  *  where the body puts it; a head on the neck (model.js · putOnNeck) stays in what it is in, turned about where the neck is in that. */
 export const rigOf = (limbs) => (n) => (n.neck ? { turn: inside(n.neck.back, inside(limbs.head, n.neck.from)) } : n.name && LIMB.test(n.name) && limbs[n.name] ? { m: limbs[n.name] } : null);

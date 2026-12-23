@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.52.0 — is everything where it should be
+
+- **`checkScene3d(built, {metres})`** (`footprint-story/scene3d`) looks at a scene at many moments before anything is drawn, and says in words what a
+  picture would show wrong, with what to do: `"cup" floats 2 cm above "table"`, `"ana": its "hand" goes 2.7 cm into its "chest" from 3.1 s to 4 s`.
+  It finds what floats, what sinks into what it stands on, what goes into what, fronts that lie in one plane and will show as stripes, and parts that
+  touch nothing. Until now only the camera was checked, and that with every thing taken as a box: a shot from outside a room, which shows only its wall, is told now.
+- **What is in something is told by the shortest way out**: `"crate" goes 8 cm into "wall"`, and what to do with it: `move "crate" 8 cm back, by [0, 0, 0.08]`.
+  Of two things that stand on one ground, an apple in its bowl or someone on a chair, the way it says can be the wrong one; the guide has examples.
+- **Each finding has a `view`**, a camera close to the fault on a side it can be seen from, and `drawScene3d(built, t, camera)` draws a moment through
+  any camera: the picture that shows it.
+- **What the camera does not see is a note**, and what is meant is left alone: parts drawn into each other, a tear that grows from nothing, a hologram, a
+  thing on its way. `src/check3d/README.md` says what is told, what is not, and what it cannot tell.
+- **As a chart**: `runCheckScene3dFlow` and `checkScene3dFlow` (`footprint-story/scene3dflow`) give the same report, and a record of what each look found.
+
 ## 0.51.1 — what a cloth cannot do yet, written down
 
 - **The first release on npm with skin, fur, cloth and loose parts.** 0.51.0 was tagged and never put there. The code is the same; everything

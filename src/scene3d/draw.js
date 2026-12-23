@@ -1,8 +1,8 @@
 /**
  * What a renderer draws: the scene's shapes once, and for each moment only what moved.
  *
- *   buildScene3d(plan, models)  → { frame, look, paints, objects, pictures, … }                                  once
- *   drawScene3d(built, t)       → { t, camera, eye, at: {object: [12 numbers]}, lit, shown, holes, pictured }    each frame
+ *   buildScene3d(plan, models)      → { frame, look, paints, objects, pictures, … }                                  once
+ *   drawScene3d(built, t, camera?)  → { t, camera, eye, at: {object: [12 numbers]}, lit, shown, holes, pictured }    each frame
  *
  * A skin is one object, its `at` twelve numbers for each of its bones: how far that has gone since the skin was made. A cloth
  * is one too, its `at` where each of its points is, [x, y, z …], in the scene.
@@ -11,14 +11,16 @@
  * of a pose is worked out here: a knee, a blink or a drawer is the same maths whoever draws it, so a renderer is told where
  * things are and never why, and two of them agree.
  */
+import { readCamera } from '../shot/camera.js';
 import { deepFreeze } from '../shot/fields.js';
+import { gestureAt } from '../face/gestures.js';
 import { readModel, stretchOf } from '../model3d/model.js';
 import { NOWHERE, inside, placed } from '../model3d/matrix.js';
 import { broughtOut, nodesAt } from '../model3d/nodes.js';
 import { limbsAsMade, limbsAt, rigOf, sinkOf } from '../model3d/body.js';
 import { SOFT_LIMITS } from '../model3d/softParts.js';
 import { boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../model3d/skin/skin.js';
-import { poseAt } from './pose.js';
+import { eyeOf, poseAt } from './pose.js';
 import { softOf } from './softly.js';
 
 const digits = (v) => Math.round(v * 1e5) / 1e5 + 0, fine = (v) => Math.round(v * 1e7) / 1e7 + 0;
@@ -72,7 +74,10 @@ export function buildScene3d(given, models = {}) {
 }
 
 /** A model's nodes as its skins are made: its dials at rest, what they bring out there already, a body's arms out from its sides. */
-const asMade = (model) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
+const madeWith = (model, limbs) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, limbs && rigOf(limbs)).map((n) => n.m);
+export const asMade = (model) => madeWith(model, model.body && limbsAsMade(model.body));
+/** The same with its body standing as it does when nothing is asked of it, its arms hanging; null for a model with no body, which has no other way to stand. */
+export const asStands = (model) => (model.body ? madeWith(model, limbsAt(model.body, { root: NOWHERE, ground: NOWHERE, arms: gestureAt([], 0, model.body.arms?.rest) })) : null);
 
 /** The skins made last, by all they are made from. WHY kept: one takes a second or two, and a film builds its scene to check it, to draw it, and again after each edit. */
 const MADE = new Map(), MOST_MADE = SOFT_LIMITS.skins + 4;
@@ -147,14 +152,22 @@ const NEARLY = 5.001e-5;
 /** The picture a paint has come to: time goes round and round them, any other dial stops at the last. */
 function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?? 0) + NEARLY) * rate), n = of.length; return of[by === 'time' ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i))]; }
 
+/** Where every node of every thing is at t: {pose, things: Map of name → {nodes, state, cloths, model}}. */
+export function placesAt(built, t) {
+  const pose = poseAt(built.plan, t), soft = softIn(built), things = new Map();
+  for (const thing of built.things) { const own = soft.get(thing.name)?.(pose.t); things.set(thing.name, { ...nodesOf(thing, pose, own?.swung), cloths: own?.cloths, model: thing.model }); }
+  return { pose, things };
+}
+
 /**
  * One frame: where every object is, how lit and how much of it is there. `lit` and `shown` hold only what is not as painted;
  * `holes` the ball of nothing in an object, {at, r, wide, glow} in the scene's space, its rim `wide` and as bright as `glow`;
- * `pictured` the name of the picture each picture paint shows.
+ * `pictured` the name of the picture each picture paint shows. `camera` looks at it in place of the scene's own, and nothing else
+ * changes: who looks at the camera still looks at the scene's.
  */
-export function drawScene3d(built, t) {
-  const pose = poseAt(built.plan, t), at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, things = new Map(), soft = softIn(built);
-  for (const thing of built.things) { const own = soft.get(thing.name)?.(pose.t); things.set(thing.name, { ...nodesOf(thing, pose, own?.swung), cloths: own?.cloths, model: thing.model }); }
+export function drawScene3d(built, t, camera = undefined) {
+  const other = camera === undefined ? null : readCamera(camera);
+  const at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, { pose, things } = placesAt(built, t);
   for (const o of built.objects) {
     const { nodes, state, cloths, model } = things.get(o.thing), node = nodes[o.node], paint = built.paints[o.paint];
     if (node.show < 0.004) { shown[o.name] = 0; continue; }
@@ -164,5 +177,5 @@ export function drawScene3d(built, t) {
     if (paint.picture) pictured[o.name] = pictureAt(paint.picture, state);
     if (node.hole) holes[o.name] = { at: node.hole.at.map(digits), r: digits(node.hole.r), wide: digits(node.hole.wide), glow: o.hole.edge === null ? 0 : digits(litBy(built.paints[o.hole.edge], state)) };
   }
-  return { t: pose.t, camera: pose.camera, eye: pose.eye, at, lit, shown, holes, pictured };
+  return { t: pose.t, camera: other ?? pose.camera, eye: other ? eyeOf(other).map(digits) : pose.eye, at, lit, shown, holes, pictured };
 }

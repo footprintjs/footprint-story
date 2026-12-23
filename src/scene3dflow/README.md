@@ -15,6 +15,10 @@ await sink.close();
 console.log(await whyFromRecord({ file: 'runs/scene.record.jsonl', control: controlEdges(snapshot.commitLog, control), key: 'camera' }));
 ```
 
+The check on where things are (`checkScene3d`) runs as a chart too, so a record says what each look found:
+`const { report, snapshot } = await runCheckScene3dFlow(built, { metres: 1 }, { sink })`. Its stages are choose → look → again, back to look
+while there are moments left, then say; `checkScene3dFlow(built)` is the chart, to mount in another.
+
 <!-- chart: generated from the chart itself; UPDATE_README=1 node --test test/scene3dflow.test.js -->
 ```mermaid
 flowchart TD

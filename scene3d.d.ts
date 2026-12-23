@@ -1,4 +1,4 @@
-import type { CameraMove, Frame, ReadCamera, ReadScene, ShotLens, ShotPlace, ShotSize, Vector, ViewDegrees, ViewName } from './shot.js';
+import type { Camera, CameraMove, Frame, ReadCamera, ReadScene, ShotLens, ShotPlace, ShotSize, Vector, ViewDegrees, ViewName } from './shot.js';
 import type { Cloth3d, Model3d, PaintRead, Skin3d, Solid3d } from './model3d.js';
 import type { ArmNumbers, Gaze, GestureName, HeadNumbers, MoodName, MouthKey, MouthNumbers, SaidWord } from './face.js';
 
@@ -104,8 +104,8 @@ export interface HoleNow { readonly at: Vector; readonly r: number; readonly wid
 export interface DrawnScene3d { readonly t: number; readonly camera: ReadCamera; readonly eye: Vector; readonly at: Readonly<Record<string, Placing>>; readonly lit: Readonly<Record<string, number>>; readonly shown: Readonly<Record<string, number>>; readonly holes: Readonly<Record<string, HoleNow>>; readonly pictured: Readonly<Record<string, string>> }
 /** The scene's shapes for a renderer, from the plan and the models it was planned with. A thing with no model is a plain block of its size. */
 export function buildScene3d(plan: Scene3dPlan, models?: Readonly<Record<string, Model3d>>): BuiltScene3d;
-/** What moved, at t: knees, blinks, drawers and all, so a renderer only places what it is told to. */
-export function drawScene3d(built: BuiltScene3d, t: number): DrawnScene3d;
+/** What moved, at t: knees, blinks, drawers and all, so a renderer only places what it is told to. `camera` looks at it in place of the scene's own, which who looks at the camera still looks at. */
+export function drawScene3d(built: BuiltScene3d, t: number, camera?: Camera): DrawnScene3d;
 /** Where a skin's points are, [x, y, z …] in the scene, from what a frame says of its object (`at[name]`). */
 export function bentBy(skin: Pick<Skin3d, 'points' | 'carried'>, gone: readonly number[]): Float64Array;
 /** The scene at t as the shot door reads one (balls and cards), for `boxOf`, `project` and `checkShot`: everything, or what `named` needs. */
@@ -120,3 +120,12 @@ export const LIGHTS_3D: readonly LightKind[];
 export const MOVES_3D: Readonly<Record<'pace' | 'least' | 'turnPace' | 'show' | 'glow' | 'hopLength' | 'hopHeight' | 'lean' | 'mostLean' | 'squash' | 'settle' | 'rock' | 'gather', number>>;
 export const SHOOTING: { readonly drift: number; readonly slide: number; readonly floor: number; readonly views: readonly ViewName[] };
 export const IDLE: { readonly breath: number; readonly sway: number; readonly swayDeg: number };
+
+/** What checkScene3d is asked: the moments to look at, or the most looks it may choose for itself (60 when left out); and how many metres a unit of the scene is, for lengths in words. */
+export interface CheckScene3dAsked { readonly times?: readonly number[]; readonly most?: number; readonly metres?: number | null }
+/** One thing wrong with where things are. `at` is the look where it was worst and `from` … `until` those it was seen in; `by` how far, in the scene's units; `seen` whether the camera sees it. `more` has the words of others like it: of twelve, and then how many more. */
+export interface Place3dFinding { readonly critic: 'hidden' | 'floats' | 'sinks' | 'goes-into' | 'flickers' | 'comes-loose'; readonly level: 'warn' | 'note'; readonly thing: string; /** The other thing it is about; null for the floor. */ readonly on: string | null; readonly at: number; readonly from: number; readonly until: number; readonly by: number; readonly seen: boolean; readonly message: string; readonly fix: string; /** A camera close to it at `at`, for `drawScene3d`: on the scene's own camera's side when it shows from there and nothing stands before it, else the side with the least before it. */ readonly view: Camera; readonly more?: readonly string[] }
+/** The findings, the worst first; the moments looked at; and the longest stretch of the scene, in seconds, between two of them. */
+export interface Scene3dReport { readonly findings: readonly Place3dFinding[]; readonly looked: readonly number[]; readonly every: number }
+/** What is wrong with where things are, before anything is drawn: what floats, what sinks into what it stands on, what goes into what, which fronts lie in one plane, which parts touch nothing. */
+export function checkScene3d(built: BuiltScene3d, asked?: CheckScene3dAsked | null): Scene3dReport;

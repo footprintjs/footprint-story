@@ -10,12 +10,9 @@ import { flowChart, FlowChartExecutor, decide } from 'footprintjs';
 import { explain } from 'footprintjs/explain';
 import { deepFreeze } from '../shot/fields.js';
 import { SCENE3D_STEPS } from '../scene3d/steps.js';
+import { keysOf, put, take, QUIET } from './stages.js';
 
-const QUIET = Object.freeze({ info() {}, log() {}, debug() {}, error() {}, warn: (...args) => console.warn(...args) });
-const RUN_KEYS = Object.freeze(['sink', 'recorders']);
 const named = (name) => SCENE3D_STEPS.find((s) => s.name === name);
-const take = (s, keys) => Object.fromEntries(keys.map((k) => [k, s.$getValue(k)]));
-const put = (s, out, keys) => { for (const k of keys) s.$setValue(k, out[k]); };
 const stageOf = (step) => (s) => { put(s, step.run(take(s, step.reads)), step.writes); };
 
 /** The chart. Its input is {intent} and its result the state's `plan`, so it can be mounted whole in a bigger chart. */
@@ -35,15 +32,6 @@ export function scene3dFlow() {
   return chart.setLogger(QUIET).build();
 }
 
-function optionsFrom(options) {
-  if (options === undefined || options === null) return { sink: undefined, recorders: [] };
-  if (typeof options !== 'object' || Array.isArray(options)) throw new TypeError(`runScene3dFlow's options are {${RUN_KEYS.join(', ')}}, or none — not ${Array.isArray(options) ? 'a list' : typeof options}`);
-  for (const k of Object.keys(options)) if (!RUN_KEYS.includes(k)) throw new TypeError(`runScene3dFlow's options are ${RUN_KEYS.join(', ')} — not ${JSON.stringify(k)}`);
-  const { sink, recorders = [] } = options;
-  if (!Array.isArray(recorders)) throw new TypeError('runScene3dFlow\'s recorders are a list of combined recorders (controlDepRecorder(), …)');
-  return { sink, recorders };
-}
-
 /** A copy of the intent for the run to keep. */
 function keptIntent(intent) {
   try { return structuredClone(intent); } catch (cannot) { named('read').run({ intent }); throw cannot; }
@@ -57,7 +45,7 @@ function keptIntent(intent) {
  * what cannot be kept, such as a function, is refused in those words before there is a run.
  */
 export async function runScene3dFlow(intent, options = undefined) {
-  const { sink, recorders } = optionsFrom(options), kept = keptIntent(intent);
+  const { sink, recorders } = keysOf('runScene3dFlow', options), kept = keptIntent(intent);
   const executor = new FlowChartExecutor(scene3dFlow(), explain(true, sink ? { sink } : {}));
   for (const r of recorders) executor.attachCombinedRecorder(r);
   await executor.run({ input: { intent: kept } });

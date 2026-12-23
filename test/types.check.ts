@@ -586,3 +586,12 @@ export const fadesInSkin: Part3d = { skin: [{ ball: 1, paint: 'coat', moves: [{ 
 export const notLoose: Part3d = { ball: 1, loose: false, paint: 'coat' };
 // @ts-expect-error a cloth is held by its top, its corners, a side, or nothing
 export const heldBelow: Part3d = { cloth: [1, 1], held: 'bottom', paint: 'wool' };
+
+// 0.52.0: the check on where things are, plain and as a chart
+import { checkScene3d } from 'footprint-story/scene3d';
+import type { Place3dFinding, Scene3dReport } from 'footprint-story/scene3d';
+import { checkScene3dFlow, runCheckScene3dFlow } from 'footprint-story/scene3dflow';
+const placed3d: Scene3dReport = checkScene3d(softBuilt, { metres: 1, most: 8 }), asChart: Promise<{ readonly report: Scene3dReport }> = runCheckScene3dFlow(softBuilt, { times: [0] }, { recorders: [] });
+export const whereThingsAre: unknown[] = [placed3d.findings.map((f: Place3dFinding) => (f.on === null ? 'the floor' : f.on)), asChart, checkScene3dFlow(() => softBuilt)];
+// @ts-expect-error a look is a moment in seconds
+export const atWords = checkScene3d(softBuilt, { times: ['1 s'] });
