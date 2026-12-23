@@ -11,7 +11,7 @@ import { planFeet } from './feet.js';
 import { goingBy, timed } from './go.js';
 import { dialsAt, ownPlace, placesIn } from './put.js';
 import { carryIn, rideAt, takenBy } from './ride.js';
-import { isInWords, nearOf } from './spot.js';
+import { isInWords } from './spot.js';
 import { MOVES_3D as M, current, dialAt, glowAt, placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
 import { WALK } from './walk.js';
 
@@ -91,7 +91,6 @@ function trackOf(thing, mine, tracks, words, placed) {
     const wayTo = (aim, seconds = a.seconds) => goingBy({ ...a, seconds }, thing, { from: aim.from.at, to: aim.to, facing: aim.from.turn, sideways: sideways(a), isPut: Boolean(spot || sets) });
     let aim = { from: inScene, to: a.to, stays: false, turned: 0, tilt: ownTilt }, way = null, there = a.at;
     if (spot) {
-      aim = { stays: ride?.on === nearOf(spot) };
       for (let i = 0; i < TRIES; i++) {
         const next = aimAt(there, aim.stays);
         if (!next) return;

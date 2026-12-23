@@ -4,11 +4,10 @@
  * Its own tracks are planned as though what it is on had stood still since it got there. A ride is how far that has gone since, turned and moved: twelve numbers
  * over all of it, worked out when asked. So its own hops, turns and steps are as they always are, on a deck as on the ground.
  *
- *   {on, node, at, from, until, hold, turned, base, left}
+ *   {on, node, at, from, until, hold, base, left}
  *
- * `at` is when it is there and `from` when it begins to go along; `until` when it leaves, null when it never does; `hold` where they touch, as it got there; `turned` how the thing
- * under it faced then, which its own turn is told from. `base` is what a planner has to know of that thing, which has no drawing: {pivot, grow, by}. `left` is where it was as it left,
- * in its own places before and in the scene's after.
+ * `at` is when it is there and `from` when it begins to go along; `until` when it leaves, null when it never does; `hold` where they touch, as it got there. `base` is
+ * what a planner has to know of the thing under it, which has no drawing: {pivot, grow, by}. `left` is where it was as it left, in its own places before and in the scene's after.
  */
 import { shortestTurn } from '../geom/angles.js';
 import { NOWHERE, alongFrom, inside, placed, pointIn, wayIn } from '../model3d/matrix.js';
@@ -39,12 +38,15 @@ const stood = ({ at, turn }) => placed(at, [0, turn, 0]);
 /** What takes a thing's own places from before it left a ride to after: the scene's again. */
 const wayOff = ({ left }) => inside(stood(left.to), undone(stood(left.from)));
 
+/** Where a thing touches what it is on at t, as that stood when it got there: its own steps over it are counted. WHY: on a cushion that swells, each place of it goes its own way. */
+const touches = (track, { at, hold }, t) => { if (t <= at) return hold; const [now, was] = [t, at].map((x) => placeAt(track, x).ground); return hold.map((v, i) => v + now[i] - was[i]); };
+
 /** What takes a thing along at t, twelve numbers over all of it, or null when it is on nothing that has gone anywhere. `seatOf(ride, t)` is where what it is on is at t, and with no t
  *  as it stood when the thing got there. */
 export function carryOf(track, t, seatOf) {
   let by = null;
   /** How far a ride has taken it by a moment: a share of it while it is still on its way there. */
-  const goneBy = (ride, when) => { const m = gone(seatOf(ride), seatOf(ride, when), ride.hold); return when < ride.at ? shareOf(m, minJerk((when - ride.from) / (ride.at - ride.from)), placeAt(track, when).at) : m; };
+  const goneBy = (ride, when) => { const m = gone(seatOf(ride), seatOf(ride, when), touches(track, ride, when)); return when < ride.at ? shareOf(m, minJerk((when - ride.from) / (ride.at - ride.from)), placeAt(track, when).at) : m; };
   for (const ride of track.rides ?? []) {
     if (t < ride.from || (ride.until !== null && t >= ride.until + MOVES_3D.gather)) continue;
     // as it leaves, what is left of how it was tipped, and of what a planner could not know, is let go of softly

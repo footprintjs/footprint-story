@@ -1,6 +1,7 @@
 // Places in words: on a thing, on a side or a part of it, or beside it; and what stands on a thing goes along with it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { buildScene3d, checkScene3d, drawScene3d, planScene3d, poseAt } from '../scene3d.js';
 import { runScene3dFlow } from '../scene3dflow.js';
@@ -18,6 +19,7 @@ const models = {
   chest: { ...one(box([0.6, 0.02, 0.5], [0, 0.61, 0], { name: 'lid' }), box([0.5, 0.02, 0.4], [0, 0.3, 0.02], { name: 'drawer', moves: [{ by: 'open', at: [0, 0.3, 0.42] }] })), dials: { open: 0 } },
   roof: one(box([1, 0.1, 1], [0, 0.5, 0], { name: 'slope', turn: [30, 0, 0] })),
   ball: one({ ball: 0.1, at: [0, 0.1, 0], paint: 'p' }), mist: MODELS.mist, board,
+  cushion: { ...one(box([1, 0.1, 1], [0, 0.05, 0], { moves: [{ by: 'puff', grow: [1.5, 1, 1.5] }] })), dials: { puff: 0 } }, candle: one(box([0.04, 0.3, 0.04], [0, 0.15, 0])),
 };
 const prop = (name, at, more = {}) => ({ name, model: name.replace(/\d+$/, ''), ...(at ? { at } : {}), ...more });
 const scene = (props, acts = [], more = {}) => ({ seconds: 6, models: Object.fromEntries([...new Set(props.map((p) => p.model))].map((m) => [m, models[m]])), props, acts, shots: [{ at: 0, on: props[0].name }], ...more });
@@ -102,7 +104,64 @@ test('a landing that is cut short is no place it had', () => {
 test('how long it takes: as its longest side is long, three seconds at the most; and to a point in numbers as before', () => {
   const far = (to, more = {}, from) => { const m = plan([prop('table', [4, 0, 0]), prop('phone', from)], [{ who: 'phone', at: 0, to, ...more }]).moves.phone.places[0]; return [m.seconds, m.hops]; };
   assert.deepEqual(far({ on: 'table' }), [3, 0]); assert.deepEqual(far({ on: 'table' }, { by: 'hop' }), [3, 7]); assert.deepEqual(far({ on: 'table' }, { seconds: 1, by: 'hop' }), [1, 2]);
-  assert.deepEqual(far([0, 0, 0.1], {}, { on: 'table' }), [3, 0], 'as it gets off'); assert.equal(far([0, 0, 0.0176])[0], 2, 'by its height');
+  assert.deepEqual(far([0, 0, 0.1], {}, { on: 'table' }), [3, 0], 'as it gets off'); assert.equal(far([0, 0, 0.0176])[0], 2, 'by its height'); assert.equal(far({ beside: 'table', side: 'left', gap: 0.1 }, {}, [2.9, 0, 0])[0], +(0.265 / (0.15 * 1.1)).toFixed(3), 'by its longest side');
+});
+
+test('on its way across a thing that is on its way, it keeps over it', () => {
+  const p = plan([prop('table'), prop('book', { on: 'table', off: [-0.5, 0] })], [{ who: 'table', at: 1, to: [0, 0, 2], seconds: 2 }, { who: 'book', at: 1.5, to: { on: 'table', off: [0.5, 0] }, seconds: 1 }]);
+  for (let t = 0; t < 6; t += 0.1) near([at(p, 'book', t).at[2]], [at(p, 'table', t).at[2]], `at ${t}`, 0.13);   // a table leans as it goes, and the book is on top of it
+});
+
+test('what it is told to turn and tip to is told from what it is on', () => {
+  const p = plan([prop('table', [0, 0, 0], { turn: 30 }), prop('book', [0, 0, 2])], [{ who: 'book', at: 0, to: { on: 'table' }, seconds: 1 }, { who: 'book', at: 2, turn: 45, seconds: 1 }, { who: 'book', at: 4, tilt: 10, seconds: 1 }]);
+  assert.equal(at(p, 'book', 6).turn, 75); assert.equal(at(p, 'book', 6).tilt, 10);
+  const slope = plan([prop('roof'), prop('phone', { on: 'roof', part: 'slope', side: 'front' })], [{ who: 'phone', at: 1, tilt: 10, seconds: 1 }]); assert.ok(Math.abs(at(slope, 'phone', 3).tilt - at(slope, 'phone').tilt - 10) < 0.02);
+  const side = plan([prop('chest'), prop('phone', [0, 0, 2])], [{ who: 'phone', at: 1, to: { on: 'chest', part: 'lid', side: 'left' }, seconds: 1 }]); assert.equal(at(side, 'phone', 3).turn, -90);
+  // beside a cup on a table that turns while it gets there: it still faces as the table does
+  const q = plan([prop('table'), prop('book', { on: 'table' }), prop('cup', [0, 0, 2])], [{ who: 'table', at: 1, turn: 90, seconds: 3 }, { who: 'book', at: 1, turn: 10, seconds: 3 }, { who: 'cup', at: 1, to: { beside: 'book' }, seconds: 1 }, { who: 'cup', at: 5, turn: 0, seconds: 0.5 }]); assert.equal(at(q, 'cup', 6).turn, 90);
+});
+
+test('beside a thing that is turning is beside it as it will stand', () => {
+  near(at(plan([prop('table'), prop('book', [3, 0, 0])], [{ who: 'table', at: 1, turn: 90, seconds: 2 }, { who: 'book', at: 1, to: { beside: 'table', side: 'front', gap: 0.1 }, seconds: 1 }]), 'book', 6).at, [0.6, 0, 0], 'before its front, facing the way it did');
+});
+
+test('told elsewhere before it is there, it is never on it; and off a thing that has turned, it stays turned', () => {
+  const p = plan([prop('table'), prop('book', [0, 0, 2])], [{ who: 'book', at: 1, to: { on: 'table' }, seconds: 2 }, { who: 'book', at: 2, to: [0, 0, 3], seconds: 1 }, { who: 'table', at: 4, to: [5, 0, 0], seconds: 1 }]);
+  near(at(p, 'book', 6).at, [0, 0, 3], 'the table goes alone'); assert.deepEqual(p.moves.book.rides ?? [], []);
+  const q = plan([prop('table'), prop('book', { on: 'table' })], [{ who: 'table', at: 0, turn: 90, seconds: 1 }, { who: 'book', at: 2, to: [0, 0, 3], seconds: 1 }]);
+  for (const t of [1.5, 2, 2.01, 2.5, 5]) assert.equal(at(q, 'book', t).turn, 90, `at ${t}`);
+});
+
+test('a drawer of a chest drawn bigger goes further, and what is in it with it', () => {
+  const p = plan([prop('chest', [0, 0, 0], { size: [1.2, 1.24, 1] }), prop('phone', { on: 'chest', part: 'drawer' })], [{ who: 'chest', at: 1, set: { open: 1 }, seconds: 1 }]), size = p.props[0].size, own = planScene3d(scene([prop('chest')])).props[0].size;
+  near(at(p, 'phone', 3).at.map((v, i) => v - at(p, 'phone').at[i]), [0, 0, 0.4 * size[2] / own[2]], 'as far as the drawer');
+});
+
+test('on a cushion that swells each thing goes with the place it stands on by then, and not with the one it got on at', () => {
+  const p = plan([prop('cushion'), prop('cup', { on: 'cushion', off: [0.2, 0] }), prop('book', [0, 0, -2])], [{ who: 'cushion', at: 1, to: [0, 0, 1], seconds: 2 }, { who: 'cup', at: 1, to: { on: 'cushion', off: [-0.2, 0] }, seconds: 2 },
+    { who: 'book', at: 1, to: { beside: 'cup', side: 'left', gap: 0.05 }, seconds: 0.5 }, { who: 'cushion', at: 4, set: { puff: 1 }, seconds: 1 }]);
+  near(at(p, 'cup', 3.5).at, [-0.2, 0.1, 1], 'it has stepped across'); near(at(p, 'cup', 6).at, [-0.3, 0.1, 1], 'half as far again');
+  near(at(p, 'book', 3.5).at, [-0.4, 0.1, 1], 'beside it'); near(at(p, 'book', 6).at, [-0.6, 0.1, 1], 'got on while the cushion went, and half as far again');
+});
+
+test('nothing jumps: on to what goes fast, and off what is tipped', () => {
+  const steps = (props, acts, name) => { const s = scene(props, acts), built = buildScene3d(planScene3d(s), s.models), { name: id } = built.objects.find((o) => o.thing === name); let was = null, far = 0, round = 0; for (let t = 0; t < 6; t += 1 / 240) { const m = drawScene3d(built, t).at[id]; if (was) { far = Math.max(far, Math.hypot(...[9, 10, 11].map((i) => m[i] - was[i]))); round = Math.max(round, ...m.slice(0, 9).map((v, i) => Math.abs(v - was[i]))); } was = m; } return [far, round]; };
+  const [far] = steps([prop('table'), prop('book', [0, 0, 2])], [{ who: 'table', at: 1, to: [4, 0, 0], seconds: 1.5 }, { who: 'book', at: 1.2, to: { on: 'table' }, by: 'leap', seconds: 0.5 }], 'book'); assert.ok(far < 0.1, `${far} in a 240th of a second`);
+  const [, round] = steps([prop('board'), prop('cup', { on: 'board' })], [{ who: 'board', at: 1, tilt: 40, seconds: 1 }, { who: 'cup', at: 3, to: [1, 0, 0], seconds: 2 }], 'cup'); assert.ok(round < 0.05, `turned ${round} in a 240th of a second`);
+});
+
+test('acts told in any order are done in the order of their times', () => {
+  const acts = [{ who: 'book', at: 3, to: { beside: 'table' }, seconds: 1 }, { who: 'book', at: 1, to: { on: 'table' }, seconds: 1 }, { who: 'table', at: 2.2, to: [1, 0, 0], seconds: 0.5 }], moves = (a) => plan([prop('table'), prop('book', [0, 0, 2])], a).moves;
+  assert.deepEqual(moves(acts), moves([...acts].sort((a, b) => a.at - b.at)));
+  // on to a table that has turned, and told to turn, at one moment: its turn is told from the table, whichever is said first
+  const both = [{ who: 'book', at: 1, turn: 30, seconds: 1 }, { who: 'book', at: 1, to: { on: 'table' }, seconds: 1 }];
+  for (const a of [both, [...both].reverse()]) assert.equal(at(plan([prop('table', [0, 0, 0], { turn: 90 }), prop('book', [0, 0, 2])], a), 'book', 4).turn, 120);
+});
+
+test('on a skin it lies on the surface that is drawn: in the dip between two balls that run together', () => {
+  const pair = { paints, parts: [{ skin: [{ ball: 0.2, at: [-0.15, 0.2, 0], paint: 'p' }, { ball: 0.2, at: [0.15, 0.2, 0], paint: 'p' }], melt: 0.15 }] }, dot = one({ ball: 0.01, at: [0, 0.01, 0], paint: 'p' });
+  const p = planScene3d({ seconds: 2, models: { pair, dot }, props: [{ name: 'pair', model: 'pair' }, { name: 'dot', model: 'dot', at: { on: 'pair' } }], shots: [{ at: 0, on: 'pair' }] }), balls = 0.2 + Math.sqrt(0.2 ** 2 - 0.15 ** 2);
+  assert.ok(at(p, 'dot').at[1] > balls + 0.01 && at(p, 'dot').at[1] < 0.4, `${at(p, 'dot').at[1]}, and the balls alone meet at ${balls}`);
 });
 
 test('one of the cast carries what is on it: as it walks, and with the nod of its head where it is drawn', () => {
@@ -139,6 +198,23 @@ const REFUSED = {
   'an act to nowhere': [[prop('table'), prop('book')], /acts\[0\]\.to\.on "x" is not in the scene/, [{ who: 'book', at: 1, to: { on: 'x' } }]],
 };
 for (const [name, [props, why, acts = []]] of Object.entries(REFUSED)) test(`refused, in words: ${name}`, () => assert.match(said(props, acts) ?? 'nothing said', why));
+
+test('a hat laid on a skin is held by it; and nothing else in the air is let off', () => {
+  const head = { paints, parts: [{ skin: [{ ball: [0.15, 0.18, 0.16], at: [0, 0.4, 0], paint: 'p' }, { name: 'neck', bar: [[0, 0, 0], [0, 0.3, 0]], thick: 0.12, paint: 'p' }] }] }, tear = one({ ball: 0.004, at: [0, 0.004, 0], paint: 'p' }), own = { head, tear };
+  const floats = (at) => checkScene3d(buildScene3d(planScene3d({ seconds: 2, models: own, props: [{ name: 'head', model: 'head' }, { name: 'tear', model: 'tear', at }], shots: [{ at: 0, on: 'head' }] }), own), { metres: 1, times: [0] }).findings.filter((f) => f.critic === 'floats').length;
+  assert.deepEqual([floats({ on: 'head', part: 'neck', side: 'front', off: [0, 0.1] }), floats([0, 0.3, 0.3])], [0, 1]);
+  // words put it there, and then it turned over about its middle
+  const over = scene([prop('table'), prop('candle', { on: 'table' })], [{ who: 'candle', at: 0.5, tilt: 90, seconds: 0.5 }]);
+  assert.deepEqual(checkScene3d(buildScene3d(planScene3d(over), over.models), { metres: 1, times: [0, 2] }).findings.map((f) => [f.critic, f.thing, f.at]), [['floats', 'candle', 2]]);
+});
+
+test('the guide says what the planner does: its own scene is planned, and nothing in it floats or is in anything', () => {
+  const guide = readFileSync(new URL('../src/scene3d/README.md', import.meta.url), 'utf8'), [, code] = guide.match(/\*\*A place may be words\.\*\*[^]*?```js\n([^]*?)```/), { props, acts } = new Function(`return {${code}}`)();
+  const face = { paints, parts: [{ skin: [{ name: 'skull', ball: [0.1, 0.13, 0.11], at: [0, 1.5, 0], paint: 'p' }, { name: 'cheek left', ball: 0.04, at: [0.04, 1.47, 0.08], paint: 'p' }, { bar: [[0, 0, 0], [0, 1.4, 0]], thick: 0.1, paint: 'p' }] }] };
+  const own = { ...models, books: models.book, mug: models.cup, mina: face, tear: one({ ball: [0.004, 0.006, 0.003], at: [0, 0.006, 0], paint: 'p' }) }, s = { seconds: 8, models: Object.fromEntries(['table', 'books', 'phone', 'mug', 'mina', 'tear'].map((k) => [k, own[k]])), cast: [{ name: 'mina', model: 'mina', at: [-2, 0, 0] }], props, acts, shots: [{ at: 0, on: 'table' }] };
+  const p = planScene3d(s), mug = at(p, 'mug', 8).at; near(mug.map((v, i) => v - at(p, 'mug').at[i]), [1, 0, 0], 'the mug has gone with the table'); near(at(p, 'phone', 8).at.map((v, i) => v - mug[i]), [-0.05 - 0.75 * (0.07 * Math.cos(Math.PI / 15) + 0.15 * Math.sin(Math.PI / 15)), 0, 0], 'and so has the phone, askew, to its left');
+  assert.deepEqual(checkScene3d(buildScene3d(p, own), { metres: 1, times: [0, 8] }).findings.filter((f) => ['floats', 'sinks', 'goes-into'].includes(f.critic) && f.thing !== 'mina').map((f) => f.message), []);
+});
 
 test('the plan is plain data, the same each time, and the flow makes the same one', async () => {
   const s = scene([prop('table'), prop('book', { on: 'table' }), prop('cup', { beside: 'book' })], [{ who: 'cup', at: 1, to: { on: 'book' }, by: 'hop' }, { who: 'table', at: 2, to: [1, 0, 0] }]), a = planScene3d(s);
