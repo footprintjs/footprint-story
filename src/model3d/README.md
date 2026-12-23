@@ -110,15 +110,19 @@ const cub = {
   a renderer grows it.
 - `soft` lets light into a paint, as skin and wax do; `fuzz` catches it at the edge, as wool and velvet do.
 
-**A cloth** is a flat sheet of points before a scene begins, facing +z where it is written, and hangs from then on. `held` says what
-of it stays with its part: its `top`, its `corners`, its `left` or `right` side, or `none`. `limp` 0 is stiff and 1 falls in folds;
-`airy` is how much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the
-floor; it knows nothing of other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out
-of the largest. Written inside what it should stay out of, it is pushed out by the nearest side as the scene begins: write it on the side it is worn.
-It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang; on a part, it begins to
-swing once that is a quarter open. One that comes up through the floor with the part that holds it is laid on the floor only when all of it has been out.
+**A cloth** is a flat sheet of points before a scene begins, facing +z where it is written, and hangs from then on. `held` says what of it
+stays with its part: its `top`, its `corners`, its `left` or `right` side, or `none`. `limp` 0 is stiff and 1 falls in folds; `airy` is how
+much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the floor; it knows nothing of
+other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out of the largest. Nothing
+it lies on comes through between its points either: a table's edge, a rail, the back of a chair. With no wind and nothing about it moving,
+it comes to rest and then lies quite still. Written inside what it should stay out of, it is pushed out by the nearest side as the scene
+begins: write it on the side it is worn. It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth
+as it would hang; on a part, it begins to swing once that is a quarter open. One that comes up through the floor with the part that holds it
+is laid on the floor only when all of it has been out.
 
 Not right yet, and what to write instead:
+- Laid on the end of one thin post, or on a needle's point: it may come through. For a cloth 1 m long that is a post under 1.2 cm, and up to 3 cm
+  when the cloth has 40 cells. Give the cloth fewer cells (`fine: 10`), or the post a blunter end.
 - Held by its `left` or `right`, or turned on its side, or laid flat and held by its `corners`: on a part that opens or shuts more one way
   than another (`grow: [1, 0, 1]`) it may be drawn far too long while that is nearly shut. Let the part grow evenly (`grow: 0`). One that hangs
   upright by its `top` or its `corners` is right however its part grows.

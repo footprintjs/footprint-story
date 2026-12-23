@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { clothOf, eased, stepped } from '../src/soft/cloth.js';
+import { clothOf, eased, mayMeet, stepped } from '../src/soft/cloth.js';
+import { deepestOn, roomFor } from '../src/soft/meets.js';
 import { swung, turnedTo } from '../src/soft/swing.js';
 import { replayed } from '../src/soft/replay.js';
-import { distanceTo, outAt, ownBlock } from '../src/model3d/skin/field.js';
-import { NOWHERE, placed, wayIn } from '../src/model3d/matrix.js';
+import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
+import { NOWHERE, placed, pointIn, wayIn } from '../src/model3d/matrix.js';
 
 const RUNS = { seed: Number(process.env.FC_SEED ?? 20261222), numRuns: Number(process.env.FC_RUNS ?? 40) }, DT = 1 / 60;
 const near = (a, b, by, why) => assert.ok(Math.abs(a - b) <= by, `${why ?? ''} ${a} is not ${b}`);
@@ -35,7 +36,7 @@ test('a wind lifts it, and a stronger one more', () => {
 });
 
 test('a cloth nobody holds falls on what is under it and stays out of it, then lies on the floor', () => {
-  const far = distanceTo(ownBlock({ size: [2, 2, 2], round: 1 }), placed([0, -0.6, 0], [0, 0, 0], 0.4)).far, shape = { far, thick: 0, went: NOWHERE, out: (x, y, z) => outAt(far, x, y, z) }, flat = { size: [1.4, 1.4], across: 15, down: 15, held: [] };
+  const far = distanceTo(ownBlock({ size: [2, 2, 2], round: 1 }), placed([0, -0.6, 0], [0, 0, 0], 0.4)).far, shape = { far, thick: 0, went: NOWHERE }, flat = { size: [1.4, 1.4], across: 15, down: 15, held: [] };
   const cloth = clothOf(flat), x = Float64Array.from(cloth.flat.flatMap(([a, b]) => [a, 0, -b])), state = { x, v: new Float64Array(x.length) };
   let deepest = 0;
   for (let k = 0; k < 180; k++) { stepped(cloth, state, DT, { ...usual, held: [], heldBefore: [], keepsOut: () => [shape], floor: -1 }); for (let p = 0; p < cloth.n; p++) deepest = Math.min(deepest, far(...x.slice(p * 3, p * 3 + 3))); }
@@ -48,7 +49,7 @@ test('it goes with what it lies on, and slides off what is steep: how much it is
   const run = (rub, tilt, speed) => {
     const flat = { size: [0.3, 0.3], across: 5, down: 5, held: [] }, cloth = clothOf(flat), m = (t) => placed([speed * t, 0, 0], [0, 0, tilt]);
     const x = Float64Array.from(cloth.flat.flatMap(([a, b]) => wayIn(m(0), [a, 0.51, -b]))), state = { x, v: new Float64Array(x.length) };
-    for (let k = 0; k < 60; k++) { const keepsOut = (u, was) => { const far = distanceTo(ownBlock({ size: [40, 1, 40], round: 0 }), m((k + u) * DT)).far; return [{ far, thick: 0, went: placed([speed * (u - was) * DT, 0, 0]), out: (a, b, c) => outAt(far, a, b, c) }]; }; stepped(cloth, state, DT, { ...usual, airy: 0, held: [], heldBefore: [], keepsOut, rub }); }
+    for (let k = 0; k < 60; k++) { const keepsOut = (u, was) => { const far = distanceTo(ownBlock({ size: [40, 1, 40], round: 0 }), m((k + u) * DT)).far; return [{ far, thick: 0, went: placed([speed * (u - was) * DT, 0, 0]) }]; }; stepped(cloth, state, DT, { ...usual, airy: 0, held: [], heldBefore: [], keepsOut, rub }); }
     return x[12 * 3];
   };
   near(run(0.5, 0, 1), 1, 0.12, 'carried along'); assert.ok(run(0, 0, 1) < 0.1, 'nothing holds it: it stays where it was');
@@ -104,7 +105,7 @@ test('a long fine cloth is no longer than it was cut, held by one row or by two 
 test('what lies in something as it begins is put out of it and gets no speed from that, and what is pushed goes along', () => {
   const run = (speed, steps = 1) => {
     const cloth = clothOf({ size: [0.3, 0.3], across: 5, down: 5, held: [] }), x = Float64Array.from(cloth.flat.flatMap(([a, b]) => [a, 0.4, -b])), state = { x, v: new Float64Array(x.length) }, m = (t) => placed([0, speed * t, 0]);
-    for (let k = 0; k < steps; k++) stepped(cloth, state, DT, { ...usual, airy: 0, weight: 0, held: [], heldBefore: [], keepsOut: (u, was) => { const { far } = distanceTo(ownBlock({ size: [4, 1, 4], round: 0 }), m((k + u) * DT)); return [{ far, thick: 0, went: placed([0, speed * (u - was) * DT, 0]), out: (a, b, c) => outAt(far, a, b, c) }]; } });
+    for (let k = 0; k < steps; k++) stepped(cloth, state, DT, { ...usual, airy: 0, weight: 0, held: [], heldBefore: [], keepsOut: (u, was) => { const { far } = distanceTo(ownBlock({ size: [4, 1, 4], round: 0 }), m((k + u) * DT)); return [{ far, thick: 0, went: placed([0, speed * (u - was) * DT, 0]) }]; } });
     return [state.x[37], state.v[37]];
   };
   const [y, v] = run(0); near(y, 0.51, 1e-9, 'out'); near(v, 0, 1e-9, 'and still'); near(run(1, 6)[1], 1, 1e-6, 'as fast as what pushes it');
@@ -122,4 +123,33 @@ test('a cloth whose threads take new lengths is as long as they are, stays off t
 
 test('a part with no length has no way to be turned to', () => {
   assert.equal(turnedTo(NOWHERE, [0, 0, 0], [0, 1, 0]), NOWHERE); assert.equal(turnedTo(NOWHERE, [0, 1, 0], [0, 0, 0]), NOWHERE);
+});
+
+test('the deepest place on a face is found, by things thicker and thinner than the face', () => {
+  let seed = RUNS.seed, near = 0, missed = 0; const off = [], want = 0.02, any = (a, b) => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return a + (b - a) * seed / 2 ** 31; }, turn = () => [any(-170, 170), any(-170, 170), any(-170, 170)], spot = () => [any(-0.25, 0.25), any(-0.25, 0.25), any(-0.25, 0.25)];
+  for (let n = 0; n < 8000; n++) {
+    const size = [any(0.01, 0.4), any(0.01, 0.4), any(0.01, 1)], { far } = distanceTo(ownBlock({ size, round: any(0, 0.5) * Math.min(...size) }), placed([0, 0, 0], turn())), m = placed(spot(), turn()), room = roomFor(4), c = room.corners;
+    [[-0.05, -0.05], [0.05, -0.05], [0.05, 0.05], [-0.05, 0.05]].forEach(([a, b], k) => pointIn(m, [a, b, 0]).forEach((v, r) => { c[k * 3 + r] = v + any(-0.015, 0.015); }));
+    const found = deepestOn(far, room, want); let least = Infinity;
+    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) { const u = i / 10, v = j / 10, s = [(1 - u) * v, u * v, u * (1 - v), (1 - u) * (1 - v)]; least = Math.min(least, far(...[0, 1, 2].map((r) => s.reduce((sum, k, q) => sum + k * c[q * 3 + r], 0)))); }
+    if (least >= want) continue;
+    near++; if (found >= want || (least < 0 && found > 0)) missed++; else if (least > 0) off.push(found - least);
+  }
+  off.sort((a, b) => a - b); assert.ok(near > 2000); assert.ok(missed < near * 0.01, `${missed} of ${near} missed`); assert.ok(off[Math.floor(off.length * 0.98)] < 0.003, `${off[Math.floor(off.length * 0.98)]} above the deepest`);
+});
+
+test('a face may meet what is between its points, and one that is wholly to a side of it may not', () => {
+  const cloth = clothOf({ size: [1, 1], across: 5, down: 5, held: [] }), x = Float64Array.from(cloth.flat.flat()), thin = mayMeet(cloth, x, [0.1, 0.1, -0.01], [0.12, 0.12, 0.01]);
+  assert.equal(thin.faces.length, 1); assert.deepEqual([...thin.near].sort((a, b) => a - b), Array.from({ length: 4 }, (_, k) => cloth.faces[thin.faces[0] + k]).sort((a, b) => a - b));
+  assert.equal(mayMeet(cloth, x, [0.6, -1, -1], [2, 1, 1]), null); assert.equal(mayMeet(cloth, x, [-1, -1, 0.1], [1, 1, 1]), null); assert.equal(mayMeet(cloth, x, [-1, -1, -1], [1, 1, 1]).faces.length, 16);
+});
+
+test('a thin rail and a pole hold up a cloth that has no point on them', () => {
+  const run = (shape, z) => {
+    const cloth = clothOf({ size: [0.6, 0.9], across: 13, down: 19, held: [] }), x = Float64Array.from(cloth.flat.flatMap(([a, b]) => [a + 0.02, 0.03, -b + z])), state = { x, v: new Float64Array(x.length) };
+    for (let k = 0; k < 180; k++) stepped(cloth, state, DT, { ...usual, held: [], heldBefore: [], keepsOut: () => [{ far: shape.far, thick: 0, went: NOWHERE }], floor: -1 });
+    return Math.max(...x.filter((_, i) => i % 3 === 1));
+  };
+  const rail = distanceTo(ownBlock({ size: [2, 0.012, 0.012], round: 0.006 }), NOWHERE), pole = distanceTo(ownBlock({ size: [0.03, 1, 0.03], round: 0.015 }), placed([0, -0.5, 0]));
+  for (const z of [0, 0.012, 0.025]) for (const [name, shape] of Object.entries({ rail, pole })) near(run(shape, z), 0.02, 0.02, `how high it is on the ${name}, laid ${z} aside,`);
 });

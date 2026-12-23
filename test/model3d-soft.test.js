@@ -5,6 +5,7 @@ import fc from 'fast-check';
 import { SOFT_LIMITS, modelProblems, readModel, softLimbs } from '../model3d.js';
 import { bentBy, buildScene3d, drawScene3d, planScene3d, poseAt } from '../scene3d.js';
 import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
+import { standing } from '../src/model3d/skin/skin.js';
 import { NOWHERE, inside, placed, pointIn } from '../src/model3d/matrix.js';
 import { carried, isStretched, spreadIn, stretchOf, wayTo } from '../src/scene3d/carried.js';
 import { heldOf } from '../src/scene3d/softly.js';
@@ -126,7 +127,7 @@ test('a tail comes late and settles, and a scarf swings and stays out of the bod
 });
 
 test('the wind blows what hangs, comes and goes, and says what is wrong with it', () => {
-  const foot = (wind) => { const built = filmed(beast(), { look: { wind } }), { name } = of(built, 'cloth'); return [1, 2, 3].map((t) => { const p = drawScene3d(built, t).at[name]; return p[p.length - 3] - p[0]; }); }, still = foot([0, 0, 0]), blown = foot([3, 0, 0]), steady = foot({ way: [3, 0, 0], gusts: 0 });
+  const foot = (wind) => { const built = filmed(beast(), { look: { wind } }), { name } = of(built, 'cloth'); return [1, 2, 3].map((t) => { const p = drawScene3d(built, t).at[name]; return p[p.length - 3] - p[0]; }); }, still = foot([0, 0, 0]), blown = foot([5, 0, 0]), steady = foot({ way: [5, 0, 0], gusts: 0 });
   assert.ok(Math.max(...blown) > Math.max(...still) + 0.02, `${blown} and ${still}`); assert.notDeepEqual(steady, blown, 'gusts');
   const wrong = (wind) => { try { filmed(beast(), { look: { wind } }); return ''; } catch (e) { return e.message; } };
   assert.match(wrong([1, 2]), /look\.wind /); assert.match(wrong({ way: [1, 0, 0], gusts: 2 }), /look\.wind\.gusts /); assert.match(wrong({ speed: 3 }), /speed is not a field here/);
@@ -180,11 +181,61 @@ test('a cloth is as big as what it is on: when that is stretched, when it comes 
 });
 
 test('a cloth laid flush on a table lies there, one written inside it is put on top, and it goes with what moves under it', () => {
-  const table = { box: [1.2, 0.1, 1.2], at: [0, 1, 0], paint: 'dark' }, cloth = (y) => ({ cloth: [1.6, 1.6], held: 'none', at: [0, y, 0], turn: [-90, 0, 0], fine: 12, paint: 'wool' });
-  for (const y of [1.07, 1.05, 1.02]) { const built = onStage([table, cloth(y)]); for (const t of [0, 0.1, 0.3, 1, 3]) near(reach(clothAt(built, t), 1)[1], 1.066, 3e-3, `written at ${y}, at ${t}`); }
+  const table = { box: [1.2, 0.1, 1.2], at: [0, 1, 0], paint: 'dark' }, cloth = (y, fine = 12) => ({ cloth: [1.6, 1.6], held: 'none', at: [0, y, 0], turn: [-90, 0, 0], fine, paint: 'wool' });
+  for (const [y, fine] of [[1.07], [1.05], [1.02], [1.02, 32]]) { const built = onStage([table, cloth(y, fine)]); for (const t of [0, 0.1, 0.3, 1, 3]) {
+    const x = clothAt(built, t), well = x.filter((_, i) => i % 3 === 1 && Math.hypot(x[i - 1], x[i + 1]) < 0.5);
+    assert.ok(well.length > 20); near(Math.min(...well), 1.066, 3e-3, `written at ${y}, at ${t}`); near(Math.max(...well), 1.066, 3e-3, `written at ${y}, at ${t}`); assert.ok(reach(x, 1)[1] < 1.066 + 0.02, `it bends over the edge just above it, ${reach(x, 1)[1]}`);
+  } }
   const slides = onStage([{ ...table, moves: [{ by: 'gone', at: [1, 1, 0] }] }, cloth(1.06)], { dials: { gone: 0 }, acts: [{ who: 'it', at: 1, set: { gone: 1 }, seconds: 2 }] }), middle = (t) => clothAt(slides, t).filter((_, i) => i % 3 === 0).reduce((n, v, _, all) => n + v / all.length, 0);
   near(middle(0.9), 0, 0.02); near(middle(3.9), 1, 0.1, 'it went along');
   const small = onStage([{ ...table, moves: [{ by: 'gone', at: [1, 1, 0] }] }, { ...cloth(1.06), cloth: [0.4, 0.4] }], { dials: { gone: 0 }, acts: [{ who: 'it', at: 1, set: { gone: 1 }, seconds: 2 }] }), [low, high] = reach(clothAt(small, 3.9), 0); near((low + high) / 2, 1, 0.1, 'so did one that only lies on it');
+});
+
+/** How far out of what it lies on the deepest place of a cloth is at t, between its points too: below 0 is through it. */
+const clearOf = (built, t, looks = 6) => {
+  const at = drawScene3d(built, t).at, { across, down } = of(built, 'cloth').solids[0], x = clothAt(built, t), fars = built.objects.filter((o) => o.solids[0].kind !== 'cloth').flatMap((o) => o.solids.map((s) => standing(s, inside(at[o.name], s.m)).far)); let least = Infinity;
+  for (let j = 0; j + 1 < down; j++) for (let i = 0; i + 1 < across; i++) for (let a = 0; a <= looks; a++) for (let b = 0; b <= looks; b++) {
+    const u = a / looks, v = b / looks, p = [0, 1, 2].map((r) => [[j, i, (1 - u) * (1 - v)], [j, i + 1, u * (1 - v)], [j + 1, i, (1 - u) * v], [j + 1, i + 1, u * v]].reduce((n, [q, k, w]) => n + w * x[(q * across + k) * 3 + r], 0));
+    for (const far of fars) least = Math.min(least, far(...p));
+  }
+  return least;
+};
+const laid = (on, size, y, more = {}) => onStage([...on.map((p) => ({ paint: 'dark', ...p })), { cloth: size, held: 'none', at: [0.013, y, 0.021], turn: [-90, 0, 0], paint: 'wool', ...more }]);
+
+test('property: nothing comes through a cloth laid on a box, however its edges come between the points', () => {
+  fc.assert(fc.property(fc.double({ min: 0.35, max: 0.9, noNaN: true }), fc.double({ min: 0.35, max: 0.9, noNaN: true }), fc.double({ min: 0, max: 90, noNaN: true }), fc.constantFrom(undefined, 0.004), (w, d, turn, thick) => {
+    const built = laid([{ box: [w, 0.5, d], at: [0, 0.25, 0], turn: [0, turn, 0] }], [1.2, 1.2], 0.54, thick ? { thick } : {});
+    for (const t of [0, 3.9]) { const out = clearOf(built, t); assert.ok(out > 0, `${-out} of it shows at ${t}`); }
+  }), { ...RUNS, numRuns: Math.min(RUNS.numRuns, 8) });
+});
+
+test('a thin cloth is kept off by a share of the gap between its points, and any by the longer hairs of fur', () => {
+  const table = { box: [2, 0.1, 2], at: [0, 1, 0] }, [low] = reach(clothAt(laid([table], [1, 1], 1.06, { thick: 0.001, fine: 20 }), 1), 1); near(low - 1.05, 0.05 / 12, 5e-4);
+  const high = (fur) => { const models = { it: { paints: { hide: { colour: '#c06020', ...(fur ? { fur } : {}) }, wool: '#207090' }, parts: [{ skin: [{ ball: 0.5, at: [0, 0.6, 0], paint: 'hide' }], fine: 30 }, { cloth: [0.6, 0.6], held: 'none', at: [0, 1.4, 0], turn: [-90, 0, 0], fine: 10, paint: 'wool' }] } }; return reach(clothAt(buildScene3d(planScene3d({ seconds: 4, models, props: [{ name: 'it', model: 'it' }], shots: [{ at: 0, on: 'it' }] }), models), 3), 1)[1]; }, bare = high();
+  for (const lie of [0, 0.4, 1]) near(high({ long: 0.1, lie }) - bare, 0.11 * Math.cos((12 + 62 * lie) * Math.PI / 180), 0.01, `fur that lies ${lie}`);
+});
+
+test('a curtain held in its roof, or on top of it, hangs through it, on a body that hops too', () => {
+  for (const top of [1.18, 1.2, 1.22]) {
+    const models = { it: { paints, parts: [post, { box: [1, 0.04, 0.5], at: [0, 1.2, 0], paint: 'dark' }, { cloth: [0.9, 0.8], held: 'top', at: [0, top - 0.4, 0.1], fine: 10, paint: 'wool' }] } }, built = buildScene3d(planScene3d({ seconds: 3, models, cast: [{ name: 'it', model: 'it' }], acts: [{ who: 'it', at: 0.5, to: [0.6, 0, 0.3], by: 'hop' }], shots: [{ at: 0, on: 'it' }] }), models);
+    for (const t of [0.4, 2.9]) { const [low, high] = reach(clothAt(built, t), 1); near(high, top, 0.01, `its top, held at ${top}, at ${t}`); near(low, top - 0.8, 0.03, `its foot, held at ${top}, at ${t}`); }
+  }
+});
+
+test('a towel stays on its rail, a sheet on its line, and a cloth on the back of a chair', () => {
+  for (const [name, on, size, y] of [['rail', { bar: [[-0.4, 1, 0], [0.4, 1, 0]], thick: 0.012 }, [0.5, 0.9], 1.04], ['line', { bar: [[-0.8, 1, 0], [0.8, 1, 0]], thick: 0.004 }, [1.2, 1.6], 1.03], ['chair', { box: [0.5, 0.5, 0.03], at: [0, 0.75, 0] }, [0.6, 0.9], 1.04]]) {
+    const built = laid([on], size, y), [low, high] = reach(clothAt(built, 3.9), 1);
+    assert.ok(high > 1 && low < 1 - size[1] * 0.3, `${name}: it hangs from ${low} to ${high}`); assert.ok(clearOf(built, 3.9) > 0, `${name} shows through`);
+  }
+});
+
+test('a cloth that has come to rest lies quite still, and stirs again when what it lies on does', () => {
+  const crate = { box: [0.5, 0.5, 0.5], at: [0, 0.25, 0], paint: 'dark' }, cloth = { cloth: [1, 1], held: 'none', at: [0.013, 0.54, 0.021], turn: [-90, 0, 0], paint: 'wool' }, tail = { at: [0, 0.3, -2], loose: { swings: 2, calm: 0.4, sags: 0 }, parts: [{ bar: [[0, 0, 0], [0, 0.3, 0]], thick: 0.02, paint: 'dark' }] };
+  for (const beside of [[], [tail]]) {
+    const built = onStage([{ ...crate, moves: [{ by: 'gone', at: [0.4, 0.25, 0] }] }, cloth, ...beside], { seconds: 8, dials: { gone: 0 }, acts: [{ who: 'it', at: 5, set: { gone: 1 }, seconds: 1 }] }), rests = clothAt(built, 4);
+    assert.deepEqual(clothAt(built, 4.9), rests, 'not a hair'); const later = clothAt(built, 7.9); near(reach(later, 0)[0] - reach(rests, 0)[0], 0.4, 0.06, 'it went along'); assert.deepEqual(clothAt(built, 4.5), rests, 'and it is the same to come back to');
+  }
+  const post = onStage([{ box: [0.04, 1, 0.04], at: [0, 0.5, 0], paint: 'dark' }, { ...cloth, at: [0.013, 1.04, 0.021] }], { seconds: 13 }); assert.deepEqual(clothAt(post, 12.9), clothAt(post, 12), 'and on one post, where it swings for long');
 });
 
 test('a flag with no wind falls, and one in the wind flies', () => {

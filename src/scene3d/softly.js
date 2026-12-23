@@ -5,10 +5,10 @@
  * between those (soft/replay.js). WHY not with the pose: a pose is a rule of t and nothing else, and most scenes have nothing
  * loose. Before the film begins they are given time to settle, so nobody sees a cloth drop into place.
  */
-import { clothOf, eased, stepped } from '../soft/cloth.js';
+import { clothOf, eased, mayMeet, stepped } from '../soft/cloth.js';
 import { swung, turnedTo } from '../soft/swing.js';
 import { replayed } from '../soft/replay.js';
-import { outAt, undone } from '../model3d/skin/field.js';
+import { undone } from '../model3d/skin/field.js';
 import { boxOf, isFirm, standing } from '../model3d/skin/skin.js';
 import { shapesOf } from '../model3d/build.js';
 import { NOWHERE, inside, pointIn } from '../model3d/matrix.js';
@@ -18,12 +18,15 @@ import { carried, isStretched, spreadIn, stretchOf, taken, wayTo } from './carri
 const RATE = 60, SETTLES = 90;
 /** How many shapes a cloth keeps out of at once, the largest of those near it. WHY a most: each is asked about ten times a step. */
 const MOST_MET = 256;
+/** A cloth no point of which has gone farther than STAYS of a height from where it was, for RESTS steps while nothing about it moved, lies still until something does.
+ *  WHY: held up by a corner or a rim it is put out one way and pulled another for ever, and would shimmer. */
+const RESTS = 60, STAYS = 0.001;
 /** The pull down, in heights a second squared, of the tallest body there: 9.8 m/s² for someone 1.75 m tall, as a walk has it (walk.js). */
 const WEIGHT = 5.6, PERSON = 1.75;
 const lerp = (a, b, u) => (b ? a.map((v, i) => v + (b[i] - v) * u) : a);
 
-/** How far fur stands off its skin, most of it: a cloth lies on its tips, or they would come through. As a renderer lays it: 12 degrees from upright with a `lie` of 0, 74 with 1. */
-const standsOf = (fur) => (fur ? fur.long * 0.8 * Math.cos((12 + 62 * fur.lie) * Math.PI / 180) : 0);
+/** How far fur stands off its skin, its longer hairs too: a cloth lies on their tips, or they would come through. As a renderer lays it: 12 degrees from upright with a `lie` of 0, 74 with 1. */
+const standsOf = (fur) => (fur ? fur.long * 1.1 * Math.cos((12 + 62 * fur.lie) * Math.PI / 180) : 0);
 
 /** The far end of a loose part in its own space, the middle of what is on it with every dial at rest, and how far from its joint any of it is. */
 function farEnd({ nodes, dials }, solids, i) {
@@ -55,15 +58,17 @@ function reachIn(s, m) {
 /** How high the highest and the lowest of some points are, [x, y, z …]. */
 const highest = (x) => { let y = -Infinity; for (let i = 1; i < x.length; i += 3) if (x[i] > y) y = x[i]; return y; };
 const lowest = (x) => { let y = Infinity; for (let i = 1; i < x.length; i += 3) if (x[i] < y) y = x[i]; return y; };
+/** How far off what it lies on a cloth is kept, in its own space: half its depth, and no less than a twelfth of the gap between its points. WHY: a renderer draws it round between them, and in a fold that is so much nearer. */
+const offOf = ({ size: [w, h], across, down, thick }) => Math.max(thick / 2, w / (across - 1) / 12, h / (down - 1) / 12);
 /** Everything made `by` times as big about a point. */
 const grownFrom = (at, by) => [by, 0, 0, 0, by, 0, 0, 0, by, ...at.map((v) => v * (1 - by))];
 
 /**
- * The shapes a cloth keeps out of, as one step goes from the places `before` to `after`, both (node) → place: (u, was) → [{far, thick, out, went, near}]
+ * The shapes a cloth keeps out of, as one step goes from the places `before` to `after`, both (node) → place: (u, was) → [{far, thick, went, near, faces}]
  * (cloth.js · stepped). `firm` are all there are, {s, fluff}; `pad` how far off a point may be and still come to one in the step.
  * WHY only what is near: most of a body is nowhere near its scarf, and most of the scarf nowhere near one arm.
  */
-function outsOf(firm, x, before, after, by, pad) {
+function outsOf(firm, cloth, x, before, after, by, pad) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], found = [];
   for (let i = 0; i < x.length; i++) { const a = i % 3; if (x[i] < lo[a]) lo[a] = x[i]; if (x[i] > hi[a]) hi[a] = x[i]; }
   for (const { s, fluff } of firm) {
@@ -72,13 +77,12 @@ function outsOf(firm, x, before, after, by, pad) {
   }
   if (found.length > MOST_MET) { found.sort((a, b) => b.reach - a.reach); found.length = MOST_MET; }
   const near = found.flatMap((f) => {
-    const [[a, b], [c, d]] = f.box, low = a.map((v, r) => Math.min(v, c[r]) - f.pad), high = b.map((v, r) => Math.max(v, d[r]) + f.pad), points = [];
-    for (let i = 0; i < x.length; i += 3) if (x[i] > low[0] && x[i] < high[0] && x[i + 1] > low[1] && x[i + 1] < high[1] && x[i + 2] > low[2] && x[i + 2] < high[2]) points.push(i / 3);
-    return points.length ? [{ ...f, points }] : [];
+    const [[a, b], [c, d]] = f.box, low = a.map((v, r) => Math.min(v, c[r]) - f.pad), high = b.map((v, r) => Math.max(v, d[r]) + f.pad), meets = mayMeet(cloth, x, low, high);
+    return meets ? [{ ...f, meets }] : [];
   });
-  return (u, was) => near.flatMap(({ s, from, to, off, points }) => {
+  return (u, was) => near.flatMap(({ s, from, to, off, meets }) => {
     const now = lerp(from, to, u), back = undone(lerp(from, to, was)), far = standing(s, inside(now, s.m))?.far;
-    return far ? [{ far, thick: off, near: points, out: (px, py, pz) => outAt(far, px, py, pz), went: back && inside(now, back) }] : [];
+    return far ? [{ far, thick: off, ...meets, went: back && inside(now, back) }] : [];
   });
 }
 
@@ -101,7 +105,7 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
   const shapes = shapesOf(model.solids), tips = tipsOf(model, shapes), cloths = model.solids.flatMap((s, i) => (s.kind === 'cloth' ? [i] : []));
   if (!tips.size && !cloths.length) return null;
   const weight = WEIGHT * (tall || PERSON), dt = 1 / RATE;
-  const cut = cloths.map((i) => { const s = model.solids[i]; const cloth = clothOf({ ...s, held: heldOf(s) }); return { solid: s, node: s.node, on: onOf(model.nodes, s.node), long: Math.max(...s.size), cloth, asCut: { x: cloth.flat.flat(), at: NOWHERE } }; });
+  const cut = cloths.map((i) => { const s = model.solids[i]; const cloth = clothOf({ ...s, held: heldOf(s) }); return { solid: s, node: s.node, on: onOf(model.nodes, s.node), long: Math.max(...s.size), off: offOf(s), cloth, asCut: { x: cloth.flat.flat(), at: NOWHERE } }; });
   const later = broughtOut(model.nodes, begins), comesLater = (i) => i >= 0 && (later[i] !== model.nodes[i] || comesLater(model.nodes[i].parent));
   const firm = cloths.length ? shapes.filter(isFirm).map((s) => ({ s, fluff: standsOf(model.paints[s.paint].fur) })) : [];
   /** How far its part will ever spread each cloth, for a thing one unit big. */
@@ -111,6 +115,7 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
     return cut.map((c) => spreadIn(inside(all[c.node], c.solid.m)).spread.map((v) => v / root.by ** 2));
   })();
   const heldIn = ({ cloth }, m) => [...cloth.held].flatMap((p) => pointIn(m, cloth.flat[p]));
+  const stays = (tall || PERSON) * STAYS, strays = (x, from) => { for (let i = 0; i < x.length; i += 3) if ((x[i] - from[i]) ** 2 + (x[i + 1] - from[i + 1]) ** 2 + (x[i + 2] - from[i + 2]) ** 2 > stays ** 2) return true; return false; };
   const turnedBy = (i, m, x) => { const from = m.slice(9), to = pointIn(m, tips.get(i).end); return turnedTo(m, to.map((v, r) => v - from[r]), x.map((v, r) => v - from[r])); };
 
   /** One loose part on, and its place turned to where its far end has come. */
@@ -127,7 +132,9 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
    * opening and is not yet a quarter open, goes with its part as it is: `shape` is how it had hung and in what place, {x, at}, kept
    * until there is room for it to move. WHY a quarter: a strip much longer than it is wide turns over on itself, and opens that way up.
    */
-  const hang = (own, c, k, before, after, by, air, calm) => {
+  const hang = (own, c, k, before, after, by, air, calm, quiet) => {
+    if (!quiet) own.rest = null;
+    if (own.rest?.steps >= RESTS) { own.v.fill(0); return; }
     const m = inside(after[c.node], c.solid.m), was = inside(before[c.node], c.solid.m), { spread, wide } = spreadIn(m), held = heldIn(c, m), grew = c.on.some((i) => isStretched(before[i], after[i]));
     const room = wide > 0 && Math.max(...spread) * c.long ** 2 >= (weight * dt * dt * 3) ** 2 && (!grew || isOut(spread, k, by));
     if (!own.x || !room) own.shape ??= own.x ? { x: own.x, at: was } : c.asCut;
@@ -139,17 +146,18 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
       own.x = carried(c.cloth, x, wayTo(at, m), spreadIn(at).spread, spread); own.v = new Float64Array(own.x.length);
       if (room) own.shape = null;
     } else {
-      const thick = c.solid.thick * wide / 2, bends = c.solid.limp * 2;
+      const thick = c.off * wide, bends = c.solid.limp * 2;
       // it is taken along by what it is on as that is stretched, and so is all it keeps out of; what else moves is left to the steps
       const taking = grew && stretchOf(c.on, before, after), stood = taking ? (i) => inside(taking, before[i]) : (i) => before[i], way = taking && wayTo(was, inside(taking, was));
       if (way) {
         own.x = carried(c.cloth, own.x, way, spreadIn(was).spread, spread); taken(own.held, way);
-        eased(c.cloth, own.x, dt, { held: own.held, bends, keepsOut: outsOf(firm, own.x, stood, stood, by, thick), floor, thick, spread });
+        eased(c.cloth, own.x, dt, { held: own.held, bends, keepsOut: outsOf(firm, c.cloth, own.x, stood, stood, by, thick), floor, thick, spread });
       }
       const pad = Math.hypot(...own.v.reduce((n, v, i) => { n[i % 3] = Math.max(n[i % 3], Math.abs(v)); return n; }, [0, 0, 0])) * dt * 1.5 + weight * dt * dt * 4 + Math.max(0, ...held.map((v, i) => Math.abs(v - own.held[i])));
-      stepped(c.cloth, own, dt, { held, heldBefore: own.held, weight, wind: air, airy: 0.4 + c.solid.airy * 6, bends, calm: 0.3 + calm * 6, keepsOut: outsOf(firm, own.x, stood, (i) => after[i], by, pad + thick), floor, thick, rub: 0.3, spread });
+      stepped(c.cloth, own, dt, { held, heldBefore: own.held, weight, wind: air, airy: 0.4 + c.solid.airy * 6, bends, calm: 0.3 + calm * 6, keepsOut: outsOf(firm, c.cloth, own.x, stood, (i) => after[i], by, pad + thick), floor, thick, rub: 0.3, spread });
     }
     own.held = held;
+    if (quiet) own.rest = own.rest && !strays(own.x, own.rest.x) ? { x: own.rest.x, steps: own.rest.steps + 1 } : { x: own.x.slice(), steps: 0 };
   };
   /** Everything as it was, as big as its thing now is. WHY apart from what moves it: a thing that pops in grows from nothing in a few frames, and what hangs on it would be flung. */
   const regrown = (state, root) => {
@@ -165,12 +173,15 @@ export function softOf({ model, wind, tall, begins }, standsAt) {
     regrown(state, root);
     // a breath while it settles. WHY: a flat cloth hung exactly in line with its weight stands on edge for ever, as no real one does
     const breath = calm * (tall || PERSON) * 0.15, air = windAt(wind, t).map((v, r) => v + (r === 1 ? 0 : breath)), now = places((i, m) => (tips.has(i) ? swing(state.tips.get(i), i, m, air, calm) : m));
-    cut.forEach((c, k) => hang(state.cloths[k], c, k, state.places ?? now, now, root.by, air, calm));
+    // quiet is with no wind, and all within a hundredth of a cloth's own rest of where it stood when it last moved
+    const quiet = !!state.stood && air.every((v) => v === 0) && now.every((m, i) => m.every((v, r) => Math.abs(v - state.stood[i][r]) <= stays / 100));
+    if (!quiet) state.stood = now;
+    cut.forEach((c, k) => hang(state.cloths[k], c, k, state.places ?? now, now, root.by, air, calm, quiet));
     Object.assign(state, { places: cut.length ? now : null, root });
   };
   /** Everything at rest where it begins, as `stands` says; `shapes` are what cloths already have, by the cloth. */
   const settled = (stands, shapes = []) => {
-    const state = { tips: new Map([...tips.keys()].map((i) => [i, { x: null, v: null }])), cloths: cut.map((_, k) => ({ x: null, shape: shapes[k] ?? null })), places: null, root: null };
+    const state = { tips: new Map([...tips.keys()].map((i) => [i, { x: null, v: null }])), cloths: cut.map((_, k) => ({ x: null, shape: shapes[k] ?? null })), places: null, root: null, stood: null };
     for (let i = 0; i < SETTLES; i++) move(state, stands, 0, 1 - i / SETTLES);
     return state;
   };
