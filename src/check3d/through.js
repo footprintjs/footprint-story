@@ -1,10 +1,10 @@
 /**
- * What goes into what: one thing into another, and one part of a thing into a part of its own that it was apart from as it was made.
+ * What goes into what: one thing into another, and one part of a thing into a part of its own that it was apart from as it was made and as it stands.
  *
  * WHY only those of its own: a drawing is made of shapes put into each other, an arm in its sleeve and a wick in its candle, and that
  * is no fault. A hand that was beside a chest as it was drawn, and is in it now, is.
  */
-import { asMade } from '../scene3d/draw.js';
+import { asMade, asStands } from '../scene3d/draw.js';
 import { boxRound, isAiry, middleSize, nearPairs, shapesIn, thickOf } from './shapes.js';
 import { boxesApart, liftOf, overlapOf } from './meet.js';
 
@@ -14,14 +14,16 @@ import { boxesApart, liftOf, overlapOf } from './meet.js';
 export const INTO = Object.freeze({ sinks: 0.03, half: 0.5, part: 0.5, brush: 0.15, low: 0.25, up: 0.6, apart: 0.5 });
 
 /** Whether two shapes of a model were well apart as it is made, and with them the parts they are in when both have a name. WHY apart, and not only out of each other: an
- *  eyelid beside its eye, a tooth behind its lip and a forearm at its elbow are drawn to go into each other. Asked once a pair. */
+ *  eyelid beside its eye, a tooth behind its lip and a forearm at its elbow are drawn to go into each other. Nor are those that are in each other as its body stands with its arms
+ *  hanging: a round body's arms lie half in its sides, however it was made. Asked once a pair. */
 const MADE = new WeakMap();
 function wereApart(model, a, b) {
-  if (!MADE.has(model)) MADE.set(model, { shapes: shapesIn(model, asMade(model).map((m) => ({ m, show: 1 })), ''), pairs: new Map() });
-  const { shapes, pairs } = MADE.get(model), key = [a.index, b.index].sort((x, y) => x - y).join(), parts = a.named && b.named ? [a.part, b.part].sort().join('\u0000') : key;
+  if (!MADE.has(model)) { const all = (places) => (places ? shapesIn(model, places.map((m) => ({ m, show: 1 })), '') : []); MADE.set(model, { made: all(asMade(model)), stands: all(asStands(model)), pairs: new Map() }); }
+  const { made, stands, pairs } = MADE.get(model), key = [a.index, b.index].sort((x, y) => x - y).join(), parts = a.named && b.named ? [a.part, b.part].sort().join('\u0000') : key;
   if (!pairs.has(parts)) {
-    const like = (s) => shapes.filter((x) => (a.named && b.named ? x.named && x.part === s.part : x.index === s.index)), [own, other] = [like(a), like(b)];
-    pairs.set(parts, own.length > 0 && other.length > 0 && own.every((x) => other.every((y) => boxesApart(x.box, y.box) >= INTO.apart * Math.min(middleSize(a.box), middleSize(b.box)))));
+    const like = (shapes, s) => shapes.filter((x) => (a.named && b.named ? x.named && x.part === s.part : x.index === s.index)), [own, other] = [like(made, a), like(made, b)];
+    const isIn = (x, y) => { const hit = overlapOf(x, y); return hit !== null && isDeep(x, y, hit.deep); };
+    pairs.set(parts, own.length > 0 && other.length > 0 && own.every((x) => other.every((y) => boxesApart(x.box, y.box) >= INTO.apart * Math.min(middleSize(a.box), middleSize(b.box)))) && !like(stands, a).some((x) => like(stands, b).some((y) => isIn(x, y))));
   }
   return pairs.get(parts);
 }

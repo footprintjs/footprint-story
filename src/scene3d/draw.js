@@ -13,6 +13,7 @@
  */
 import { readCamera } from '../shot/camera.js';
 import { deepFreeze } from '../shot/fields.js';
+import { gestureAt } from '../face/gestures.js';
 import { readModel, stretchOf } from '../model3d/model.js';
 import { NOWHERE, inside, placed } from '../model3d/matrix.js';
 import { broughtOut, nodesAt } from '../model3d/nodes.js';
@@ -73,7 +74,10 @@ export function buildScene3d(given, models = {}) {
 }
 
 /** A model's nodes as its skins are made: its dials at rest, what they bring out there already, a body's arms out from its sides. */
-export const asMade = (model) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, model.body && rigOf(limbsAsMade(model.body))).map((n) => n.m);
+const madeWith = (model, limbs) => nodesAt(broughtOut(model.nodes, model.dials), NOWHERE, model.dials, limbs && rigOf(limbs)).map((n) => n.m);
+export const asMade = (model) => madeWith(model, model.body && limbsAsMade(model.body));
+/** The same with its body standing as it does when nothing is asked of it, its arms hanging; null for a model with no body, which has no other way to stand. */
+export const asStands = (model) => (model.body ? madeWith(model, limbsAt(model.body, { root: NOWHERE, ground: NOWHERE, arms: gestureAt([], 0, model.body.arms?.rest) })) : null);
 
 /** The skins made last, by all they are made from. WHY kept: one takes a second or two, and a film builds its scene to check it, to draw it, and again after each edit. */
 const MADE = new Map(), MOST_MADE = SOFT_LIMITS.skins + 4;

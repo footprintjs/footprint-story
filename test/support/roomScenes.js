@@ -1,10 +1,12 @@
 // Ordinary scenes for the check on what floats, sinks in and goes through: small models, and scenes that are right or wrong in one known way.
-import { robotLimbs } from '../../model3d.js';
+import { robotLimbs, softLimbs } from '../../model3d.js';
 
 const wood = { colour: '#9a6b3f' }, clay = { colour: '#d9d4c7' }, red = { colour: '#b23a30' }, blue = { colour: '#30608f' }, dark = { colour: '#22252c' }, skin = { colour: '#e2b091' };
 const legs = (w, h, d, t = 0.05) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ box: [t, h, t], at: [x * (w / 2 - t), h / 2, z * (d / 2 - t)], paint: 'wood' }));
 
 const robo = robotLimbs({ arms: { at: [0.21, 1.05, 0], long: [0.26, 0.24], thick: [0.08, 0.07], hand: 0.08 }, legs: { at: [0.1, 0.62, 0], long: [0.3, 0.3], thick: [0.09, 0.08], foot: [0.11, 0.07, 0], size: [0.11, 0.1, 0.2] }, paints: { shell: 'clay', trim: 'clay', joint: 'dark', inset: 'dark' } });
+// a round body whose arms, hanging, lie half in its sides, and whose cheeks are where its paw goes when it waves
+const soft = softLimbs({ arms: { at: [0.08, 0.345, 0], long: [0.12, 0.09], thick: [0.064, 0.056], hand: 0.064 }, legs: { at: [0.05, 0.155, 0], long: [0.07, 0.06], thick: [0.084, 0.064], foot: [0.054, 0.03, 0], size: [0.076, 0.056, 0.11] }, paints: { limb: 'wood' } });
 
 export const MODELS = {
   table: { paints: { wood }, parts: [{ box: [1.4, 0.04, 0.8], at: [0, 0.72, 0], paint: 'wood', name: 'top' }, ...legs(1.4, 0.7, 0.8)] },
@@ -26,6 +28,7 @@ export const MODELS = {
   bust: { paints: { red, skin }, dials: { heart: 0, deep: 0 }, parts: [{ ball: [0.2, 0.3, 0.14], at: [0, 0.3, 0], paint: 'red', name: 'chest' }, { ball: 0.12, at: [0, 0.7, 0], paint: 'skin', name: 'head' }, { bar: [[0, 0.55, 0], [0, 0.62, 0]], thick: 0.09, paint: 'skin' },
     { name: 'hand', at: [0.32, 0.1, 0.32], moves: [{ by: 'heart', at: [0.03, 0.34, 0.158] }, { by: 'deep', at: [0.03, 0.34, 0.08] }], parts: [{ ball: [0.05, 0.05, 0.02], paint: 'skin' }] }] },
   robot: { paints: { clay, dark }, body: robo.body, parts: [{ box: [0.36, 0.5, 0.24], at: [0, 0.86, 0], round: 0.06, paint: 'clay', name: 'trunk' }, { bar: [[0, 1.08, 0], [0, 1.18, 0]], thick: 0.08, paint: 'dark' }, { ball: 0.17, at: [0, 1.3, 0], paint: 'clay', name: 'head' }, ...[-1, 1].map((s) => ({ ball: 0.02, at: [s * 0.06, 1.32, 0.16], paint: 'dark' })), ...robo.parts] },
+  bear: { paints: { wood, clay }, body: soft.body, parts: [{ skin: [{ ball: [0.115, 0.13, 0.1], at: [0, 0.23, 0], paint: 'wood', name: 'belly' }, { ball: 0.05, at: [0, 0.35, 0], paint: 'wood' }, { ball: 0.14, at: [0, 0.46, 0], paint: 'clay', name: 'head' }, ...soft.parts] }] },
   hologram: { paints: { light: { colour: '#66ddff', glow: 1, show: 0.2 }, line: { colour: '#ffffff', glow: 2 } }, parts: [{ box: [0.5, 0.4, 0.01], at: [0, 0.3, 0], paint: 'light' }, { box: [0.3, 0.02, 0.012], at: [0, 0.3, 0], paint: 'line' }] },
   face: { paints: { skin, dark }, parts: [{ ball: 0.1, at: [0, 0.1, 0], paint: 'skin', name: 'head' }, { ball: 0.012, at: [-0.035, 0.12, 0.092], paint: 'dark', name: 'eye' }, { box: [0.03, 0.006, 0.006], at: [-0.035, 0.145, 0.083], paint: 'dark', name: 'brow' }] },
   oddface: { paints: { skin, dark }, parts: [{ ball: 0.1, at: [0, 0.1, 0], paint: 'skin', name: 'head' }, { box: [0.05, 0.03, 0.03], at: [-0.035, 0.145, 0.111], paint: 'dark', name: 'brow' }] },
@@ -54,6 +57,7 @@ export const RIGHT = {
   'a ball that hops across the floor': scene([prop('floor'), prop('ball', [-1, 0, 0])], { acts: [{ who: 'ball', at: 1, to: [1, 0, 0], by: 'hop' }] }),
   'a mug taken from the table to the floor': scene([prop('floor'), table, prop('mug', [0.65, TOP, 0.35])], { acts: [{ who: 'mug', at: 1, to: [1.2, TOP, 0.35], seconds: 0.8 }, { who: 'mug', at: 2, to: [1.2, 0, 0.35], seconds: 0.8 }] }),
   'a robot that stands and waves': scene([prop('floor')], { on: 'robot', cast: [someone()], acts: [{ who: 'robot', at: 1, gesture: 'wave' }] }),
+  'a round bear whose arms hang in its sides': scene([prop('floor')], { on: 'bear', cast: [{ name: 'bear', model: 'bear', height: 0.6 }] }),
   'a robot that walks past a table': scene([prop('floor'), prop('table', [0, 0, -1])], { on: 'robot', cast: [someone({ at: [-1, 0, 0.3] })], acts: [{ who: 'robot', at: 0.5, to: [1, 0, 0.3], by: 'walk' }] }),
   'a robot that points and nods': scene([prop('floor'), prop('ball', [1, 0, 0.5])], { on: 'robot', cast: [someone()], acts: [{ who: 'robot', at: 0.5, look: 'ball' }, { who: 'robot', at: 1, gesture: 'point' }, { who: 'robot', at: 2.5, gesture: 'nod' }] }),
   'a hand laid on a chest': scene([prop('bust')], { acts: [{ who: 'bust', at: 1, set: { heart: 1 }, seconds: 1 }] }),
@@ -83,6 +87,7 @@ export const WRONG = {
   'a robot up to its ankles in the floor': [scene([prop('floor')], { on: 'robot', cast: [someone({ at: [0, -0.05, 0] })] }), 'sinks', 'robot', 'into "floor"'],
   'a mug under the skin of a book': [scene([table, prop('book', [0, TOP, 0]), prop('mug', [0, TOP + 0.02, 0])]), 'sinks', 'mug', 'into "book"'],
   'a hand that goes into a chest': [scene([prop('bust')], { acts: [{ who: 'bust', at: 1, set: { deep: 1 }, seconds: 1 }] }), 'goes-into', 'bust', 'its "hand" goes'],
+  'a bear that waves its paw into its cheek': [scene([prop('floor')], { on: 'bear', cast: [{ name: 'bear', model: 'bear', height: 0.6 }], acts: [{ who: 'bear', at: 1, gesture: 'wave' }] }), 'goes-into', 'bear', 'into its "head"'],
   'a ball through a wall': [scene([prop('floor'), prop('wall', [0, 0, 0]), prop('ball', [0, 0.6, 0.02])]), 'goes-into', 'ball', '"wall"'],
   'a robot that walks through a table': [scene([prop('floor'), prop('table', [0, 0, 0])], { on: 'robot', cast: [someone({ at: [-1.4, 0, 0] })], acts: [{ who: 'robot', at: 0.3, to: [1.4, 0, 0], by: 'walk' }] }), 'goes-into', null, 'into'],
   'two chairs in one place': [scene([prop('chair1'), prop('chair2', [0.1, 0, 0.12])]), 'goes-into', null, 'chair'],
