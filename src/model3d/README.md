@@ -123,13 +123,13 @@ Not right yet, and what to write instead:
   than another (`grow: [1, 0, 1]`) it may be drawn far too long while that is nearly shut. Let the part grow evenly (`grow: 0`). One that hangs
   upright by its `top` or its `corners` is right however its part grows.
 - Held by `none`: on a part that comes up through the floor, it lies on the floor before that and is lifted; on one shut flat above the floor
-  it falls through. Let the part grow from the floor.
+  it falls through. Let the part grow from the floor, evenly or in height.
 - Close under a roof, in a thing that sinks through the floor and comes back: it may end on the roof. Make the thing small where it stands,
   or take the prop away with `show`.
 - In a group that opens while a roof outside that group comes up past it: it is caught on the roof. Put it in the group of its roof, or open
   it once the roof is up.
-- On a thing that goes or turns far in a third of a second while it opens: it is flung, as a real one would be, and may come down on a roof.
-  Give it more time, or open it before or after.
+- On a thing that goes or turns far in a third of a second, open or opening: it is flung, as a real one would be, and may come down on a roof.
+  Give it more time, or open it once the thing is there.
 
 **Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. It swings about its `at`,
 so draw it from there: a ball or a box, which is all round its `at`, goes in a group. Put one in another for a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).
