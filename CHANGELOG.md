@@ -6,6 +6,8 @@
   picture would show wrong, with what to do: `"cup" floats 2 cm above "table"`, `"ana": its "hand" goes 2.7 cm into its "chest" from 3.1 s to 4 s`.
   It finds what floats, what sinks into what it stands on, what goes through what, fronts that lie in one plane and will show as stripes, and parts that
   touch nothing. Until now only the camera was checked.
+- **Each finding has a `view`**, a camera close to the fault on a side it can be seen from, and `drawScene3d(built, t, camera)` draws a moment through
+  any camera: the picture that shows it.
 - **What the camera does not see is a note**, and what is meant is left alone: parts drawn into each other, a tear that grows from nothing, a hologram, a
   thing on its way. `src/check3d/README.md` says what is told, what is not, and what it cannot tell.
 - **As a chart**: `runCheckScene3dFlow` and `checkScene3dFlow` (`footprint-story/scene3dflow`) give the same report, and a record of what each look found.

@@ -57,7 +57,7 @@ export function whatIsIn(shapes, things, models) {
     const [first, second] = names.map((n, i) => ({ thing: n, on: names[1 - i], by: sunkBy(list, of(n), boxes[i]), round: boxes[i] })), up = [first, second].filter((x) => x.by !== null).sort((x, y) => x.by - y.by)[0];
     if (up) {
       const high = up.round[1][1] - up.round[0][1];
-      if (up.by > Math.min(INTO.sinks * middleSize(up.round), INTO.half * high)) sinks.push({ thing: up.thing, on: up.on, by: up.by, high, foot: up.round[0][1], round: up.round });
+      if (up.by > Math.min(INTO.sinks * middleSize(up.round), INTO.half * high)) sinks.push({ thing: up.thing, on: up.on, by: up.by, high, foot: up.round[0][1] });
       continue;
     }
     const deep = list.filter((x) => isDeep(x.a, x.b, x.deep));

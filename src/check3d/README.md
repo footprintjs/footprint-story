@@ -24,6 +24,8 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
   something where the camera does not see it is a `note`, and says so. Something high in the air is a note too: it may be meant.
 - **A length** is in the scene's units, or in mm, cm and m with `metres`, how many of them a unit is.
 - **`at`** is the moment it was worst, `from` and `until` the first and the last look that saw it, and `more` the words of others like it.
+- **`view`** is a camera close to the fault, on a side from which nothing stands before it, the scene's own when it can be:
+  `drawScene3d(built, finding.at, finding.view)` is the frame a renderer draws of it.
 - **The moments** are the scene's beginning and end, the end of each move, and one at least every half second, 60 at most; `most` and
   `times` say otherwise. `looked` has them and `every` the longest stretch between two: what is wrong only in between is not told.
 - **To see why** a sentence is there, run it as a chart: `runCheckScene3dFlow(built, {metres})` of `footprint-story/scene3dflow` gives the same

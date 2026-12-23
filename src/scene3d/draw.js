@@ -1,8 +1,8 @@
 /**
  * What a renderer draws: the scene's shapes once, and for each moment only what moved.
  *
- *   buildScene3d(plan, models)  → { frame, look, paints, objects, pictures, … }                                  once
- *   drawScene3d(built, t)       → { t, camera, eye, at: {object: [12 numbers]}, lit, shown, holes, pictured }    each frame
+ *   buildScene3d(plan, models)      → { frame, look, paints, objects, pictures, … }                                  once
+ *   drawScene3d(built, t, camera?)  → { t, camera, eye, at: {object: [12 numbers]}, lit, shown, holes, pictured }    each frame
  *
  * A skin is one object, its `at` twelve numbers for each of its bones: how far that has gone since the skin was made. A cloth
  * is one too, its `at` where each of its points is, [x, y, z …], in the scene.
@@ -11,6 +11,7 @@
  * of a pose is worked out here: a knee, a blink or a drawer is the same maths whoever draws it, so a renderer is told where
  * things are and never why, and two of them agree.
  */
+import { readCamera } from '../shot/camera.js';
 import { deepFreeze } from '../shot/fields.js';
 import { readModel, stretchOf } from '../model3d/model.js';
 import { NOWHERE, inside, placed } from '../model3d/matrix.js';
@@ -18,7 +19,7 @@ import { broughtOut, nodesAt } from '../model3d/nodes.js';
 import { limbsAsMade, limbsAt, rigOf, sinkOf } from '../model3d/body.js';
 import { SOFT_LIMITS } from '../model3d/softParts.js';
 import { boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../model3d/skin/skin.js';
-import { poseAt } from './pose.js';
+import { eyeOf, poseAt } from './pose.js';
 import { softOf } from './softly.js';
 
 const digits = (v) => Math.round(v * 1e5) / 1e5 + 0, fine = (v) => Math.round(v * 1e7) / 1e7 + 0;
@@ -157,9 +158,11 @@ export function placesAt(built, t) {
 /**
  * One frame: where every object is, how lit and how much of it is there. `lit` and `shown` hold only what is not as painted;
  * `holes` the ball of nothing in an object, {at, r, wide, glow} in the scene's space, its rim `wide` and as bright as `glow`;
- * `pictured` the name of the picture each picture paint shows.
+ * `pictured` the name of the picture each picture paint shows. `camera` looks at it in place of the scene's own, and nothing else
+ * changes: who looks at the camera still looks at the scene's.
  */
-export function drawScene3d(built, t) {
+export function drawScene3d(built, t, camera = undefined) {
+  const other = camera === undefined ? null : readCamera(camera);
   const at = {}, lit = {}, shown = {}, holes = {}, pictured = {}, { pose, things } = placesAt(built, t);
   for (const o of built.objects) {
     const { nodes, state, cloths, model } = things.get(o.thing), node = nodes[o.node], paint = built.paints[o.paint];
@@ -170,5 +173,5 @@ export function drawScene3d(built, t) {
     if (paint.picture) pictured[o.name] = pictureAt(paint.picture, state);
     if (node.hole) holes[o.name] = { at: node.hole.at.map(digits), r: digits(node.hole.r), wide: digits(node.hole.wide), glow: o.hole.edge === null ? 0 : digits(litBy(built.paints[o.hole.edge], state)) };
   }
-  return { t: pose.t, camera: pose.camera, eye: pose.eye, at, lit, shown, holes, pictured };
+  return { t: pose.t, camera: other ?? pose.camera, eye: other ? eyeOf(other).map(digits) : pose.eye, at, lit, shown, holes, pictured };
 }

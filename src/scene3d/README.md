@@ -36,7 +36,8 @@ second or `{way, gusts}`, for what hangs loose; `look.light` and
 **To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
 blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
 A frame says `at` (twelve numbers for each object; for a skin twelve for each of its bones, for a cloth where each of its points is), `lit` and `shown` where they are not as painted, `holes` (the ball of nothing
-an object has now, in the scene's space, with its rim) and `pictured` (the name of the picture on each sheet).
+an object has now, in the scene's space, with its rim) and `pictured` (the name of the picture on each sheet). `drawScene3d(built, t, camera)`
+is the same moment through another camera, one of the shot door's: a close look, or the scene from behind.
 
 **What hangs and swings** (a model's cloths and `loose` parts) is worked out sixty times a second from the scene's first moment, once it has
 settled there, and any moment can be asked for: one far on waits for what comes before it, and the same moment is always the same. How

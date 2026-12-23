@@ -38,24 +38,34 @@ function alikeIn(built) {
 /** What a look keeps from one to the next: which things were looked over already for parts that hang loose, as they are when they are first there. */
 export const memoOf = () => ({ loose: new Set() });
 
-/** What is wrong at t: [{critic, key, worst, much, seen}], `key` telling one fault from another at two moments, `much` how bad it is, `seen` whether the camera sees it. */
+/** The middle of the foot of a box, `up` above it. */
+const underOf = ([lo, hi], up = 0) => [(lo[0] + hi[0]) / 2, lo[1] + up, (lo[2] + hi[2]) / 2];
+
+/** What is wrong at t: [{critic, key, worst, much, seen, view}], `key` telling one fault from another at two moments, `much` how bad it is, `seen` whether the camera sees it,
+ *  `view` a camera close to it (sight.js). */
 export function seenAt(built, t, memo = memoOf()) {
-  const { pose, things } = thereAt(built, t), shapes = [...things.values()].flat(), models = new Map(built.things.map((x) => [x.name, x.model])), sees = sightOf(pose, built.plan.frame, shapes);
-  const out = [], add = (critic, key, worst, much, seen) => out.push({ critic, key: [critic, ...key].join('\u0000'), worst, much, seen }), isOf = (name) => (s) => s.thing === name, among = (ids) => (s) => ids.includes(s.id);
+  const { pose, things } = thereAt(built, t), shapes = [...things.values()].flat(), models = new Map(built.things.map((x) => [x.name, x.model])), { sees, viewOf } = sightOf(pose, built.plan.frame, shapes), round = (name) => boxRound(things.get(name));
+  const out = [], add = (critic, key, worst, much, seen, view) => out.push({ critic, key: [critic, ...key].join('\u0000'), worst, much, seen, view }), isOf = (...names) => (s) => names.includes(s.thing), among = (ids) => (s) => ids.includes(s.id);
   const { sinks, into, touching } = whatIsIn(shapes, things, models);
-  for (const { round, ...x } of sinks) add('sinks', [x.thing, x.on], x, x.by, sees(footOf(round, x.by), isOf(x.thing)));
-  // the place is inside both, and inside what each is one surface or one part with: what stands before those is what hides it
-  for (const { shapes: both, ...x } of into) add('goes-into', [x.thing, x.part, x.other, x.otherPart].sort(), x, x.deep, sees([x.at], (s) => both.some((o) => s.thing === o.thing && (s.part === o.part || (s.skin !== null && s.skin === o.skin)))));
+  for (const x of sinks) add('sinks', [x.thing, x.on], x, x.by, sees(footOf(round(x.thing), x.by), isOf(x.thing)), viewOf(underOf(round(x.thing), x.by), middleSize(round(x.thing)) * 0.6 + x.by, isOf(x.thing, x.on)));
+  for (const { shapes: both, ...x } of into) {
+    // the place is inside both, and inside what each is one surface or one part with: what stands before those is what hides it
+    const but = (s) => both.some((o) => s.thing === o.thing && (s.part === o.part || (s.skin !== null && s.skin === o.skin)));
+    add('goes-into', [x.thing, x.part, x.other, x.otherPart].sort(), x, x.deep, sees([x.at], but), viewOf(x.at, Math.max(x.deep * 2, Math.min(...both.map((o) => middleSize(o.box)))), but));
+  }
   for (const x of inTheAir(things, touching)) {
-    const { air } = pose.cast[x.name] ?? { air: 0 }, round = boxRound(things.get(x.name));
-    if (air > 0 || isMoving(built, x.name, round, t)) continue;
-    const near = x.fall <= x.high * SLIP;
-    add('floats', [near || !x.next ? x.name : x.next.name, near ? 'near' : x.next ? 'beside' : 'far'], { ...x, near }, near || !x.next ? x.fall : x.next.gap, sees(footOf(round), isOf(x.name)));
+    const { air } = pose.cast[x.name] ?? { air: 0 }, box = round(x.name), near = x.fall <= x.high * SLIP;
+    if (air > 0 || isMoving(built, x.name, box, t)) continue;
+    const beside = !near && x.next, name = beside ? x.next.name : x.name, much = beside ? x.next.gap : x.fall;
+    add('floats', [name, near ? 'near' : beside ? 'beside' : 'far'], { ...x, near }, much, sees(footOf(box), isOf(x.name)), viewOf(underOf(round(name), beside ? middleSize(round(name)) / 2 : 0), middleSize(round(name)) * 0.7 + Math.min(much, middleSize(round(name))), isOf(name)));
   }
   // stripes and a gap are only what a picture shows of them: where no one sees them they are not faults
-  for (const x of flickering(shapes, alikeIn(built), (places, way) => sees(places, undefined, way))) add('flickers', [x.thing, x.part, x.paint, x.other, x.otherPart, x.otherPaint].sort(), { ...x, step: middleSize(boxRound(things.get(x.thing))) * 0.002 }, 0, true);
-  for (const [name, own] of things) for (const { round, ids, ...x } of memo.loose.has(name) ? [] : looseParts(own)) {
-    if (sees(footOf(round, (round[1][1] - round[0][1]) / 2), among(ids))) add('comes-loose', [x.thing, x.part, x.otherPart], x, x.gap, true);
+  for (const { middle, out: way, wide, shapes: both, ...x } of flickering(shapes, alikeIn(built), (places, front) => sees(places, undefined, front))) {
+    add('flickers', [x.thing, x.part, x.paint, x.other, x.otherPart, x.otherPaint].sort(), { ...x, step: middleSize(round(x.thing)) * 0.002 }, 0, true, viewOf(middle, wide, (s) => both.includes(s), way));
+  }
+  for (const [name, own] of things) for (const { round: box, ids, ...x } of memo.loose.has(name) ? [] : looseParts(own)) {
+    const half = (box[1][1] - box[0][1]) / 2;
+    if (sees(footOf(box, half), among(ids))) add('comes-loose', [x.thing, x.part, x.otherPart], x, x.gap, true, viewOf(underOf(box, half), x.size + x.gap, among(ids)));
   }
   for (const name of things.keys()) memo.loose.add(name);
   return out;

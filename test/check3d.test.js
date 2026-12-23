@@ -1,7 +1,7 @@
 // The check on where things are in a 3D scene: ordinary scenes that are right stay quiet, and each fault is told in words.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildScene3d, checkScene3d, planScene3d } from '../scene3d.js';
+import { buildScene3d, checkScene3d, drawScene3d, planScene3d } from '../scene3d.js';
 import { runCheckScene3dFlow } from '../scene3dflow.js';
 import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
 import { boxOf } from '../src/model3d/skin/skin.js';
@@ -66,6 +66,17 @@ test('two paints that look alike show no stripes', () => {
   const card = (colour) => ({ ...scene([prop('sign')]), models: { sign: { ...MODELS.sign, paints: { ...MODELS.sign.paints, clay: { colour } } } } });
   assert.equal(check(card('#25282f')).findings.length, 0);
   assert.equal(check(card('#ffffff')).findings.length, 1);
+});
+
+test('each says where to look at it from: the camera\'s own side when it can be, else one that is clear', () => {
+  const intent = WRONG['a mug 2 cm above a table'][0], { view } = check(intent).findings[0];
+  const own = drawScene3d(built(intent), 0).camera, looked = drawScene3d(built(intent), 0, view);
+  close(view.target[0], 0.2, 0.03); close(view.target[1], 0.76); close(view.azimuth, own.azimuth, 0.1); assert.ok(view.distance < own.distance && view.distance > 0.1);
+  assert.deepEqual(looked.camera.target, view.target); assert.ok(looked.eye[1] > view.target[1]);
+  assert.deepEqual({ ...looked, camera: null, eye: null }, { ...drawScene3d(built(intent), 0), camera: null, eye: null });
+  const hidden = check({ ...intent, props: [...intent.props, prop('wall', [0, 0, 0.25])], shots: [{ at: 0, on: 'mug', from: 'front' }] }).findings.find((x) => x.thing === 'mug' && x.critic === 'floats');
+  assert.equal(hidden.seen, false);
+  assert.ok(Math.abs(hidden.view.azimuth) > 1.5, `${hidden.view.azimuth} is behind the wall`);
 });
 
 // ——— when ———

@@ -36,13 +36,13 @@ const LEVELS = ['error', 'warn', 'note'], MOST_MORE = 12;
 /** What a thing is made with is told once and not looked for again, so from the first moment is always. */
 const ALWAYS = new Set(['comes-loose']);
 
-/** The findings, the worst first: [{critic, level, thing, on, at, from, until, by, seen, message, fix, more?}]. `looks` is how many moments were looked at, `metres` how many of them a
+/** The findings, the worst first: [{critic, level, thing, on, at, from, until, by, seen, message, fix, view, more?}]. `looks` is how many moments were looked at, `metres` how many of them a
  *  unit of the scene is, when it is known. What the camera never sees is a note. Faults of one kind between the same two things are told as one, by the worst of them: `more` has the others' words. */
 export function sayAll(found, looks, metres = null) {
   const say = (v) => lengthOf(v, metres), kinds = new Map();
-  const all = found.map(({ critic, from, to, times, worst, at, seen }) => {
+  const all = found.map(({ critic, from, to, times, worst, at, seen, view }) => {
     const { level, message, fix, by } = SAY[critic](worst, say), thing = critic === 'floats' && !worst.near && worst.next ? worst.next.name : worst.thing ?? worst.name;
-    return { critic, level: seen ? level : 'note', thing, on: worst.on ?? worst.other ?? worst.next?.by ?? null, at, from, until: to, by: +by.toPrecision(4), seen, message: `${message}${whenOf({ from, to, all: ALWAYS.has(critic) ? from === 0 : times === looks })}${seen ? '' : ', where the camera does not see it'}`, fix };
+    return { critic, level: seen ? level : 'note', thing, on: worst.on ?? worst.other ?? worst.next?.by ?? null, at, from, until: to, by: +by.toPrecision(4), seen, message: `${message}${whenOf({ from, to, all: ALWAYS.has(critic) ? from === 0 : times === looks })}${seen ? '' : ', where the camera does not see it'}`, fix, view };
   }).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || b.seen - a.seen || b.by - a.by || (a.message < b.message ? -1 : 1));
   for (const x of all) { const key = [x.critic, x.level, x.seen, x.thing, x.on].join('\u0000'); if (!kinds.has(key)) kinds.set(key, []); kinds.get(key).push(x); }
   return [...kinds.values()].map(([first, ...rest]) => (rest.length ? { ...first, message: `${first.message}, and ${rest.length} more like it`, more: rest.slice(0, MOST_MORE).map((x) => x.message) } : first));

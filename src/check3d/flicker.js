@@ -39,7 +39,7 @@ function isOn(f, p) {
   return f.round ? Math.hypot(a, b) <= 1 && Math.hypot(a, b) >= f.hole : Math.abs(a) <= 1 && Math.abs(b) <= 1;
 }
 
-/** The pairs of shapes that flicker where the camera sees it: [{thing, part, paint, other, otherPart, otherPaint}], each two parts once. `alike(a, b)` says whether two shapes' paints look the
+/** The pairs of shapes that flicker where the camera sees it: [{thing, part, paint, other, otherPart, otherPaint, middle, out, wide, shapes}], `middle` of what they share, each two parts once. `alike(a, b)` says whether two shapes' paints look the
  *  same, and `seen(places, out)` whether the camera sees any of them. */
 export function flickering(shapes, alike, seen) {
   const fronts = new Map(), of = (s) => { if (!fronts.has(s)) fronts.set(s, frontsOf(s)); return fronts.get(s); }, out = new Map();
@@ -59,8 +59,9 @@ export function flickering(shapes, alike, seen) {
       }
       if (places.length < LEAST) continue;
       if (!seen(places, f.out)) continue;
+      const middle = [0, 1, 2].map((r) => places.reduce((n, p) => n + p[r], 0) / places.length);
       const [x, y] = small.shape === a ? [a, b] : [b, a], key = [`${x.thing} ${x.part}`, `${y.thing} ${y.part}`].sort().join('\u0000');
-      if (!out.has(key)) out.set(key, { thing: x.thing, part: x.part, named: x.named, paint: x.paint, other: y.thing, otherPart: y.part, otherNamed: y.named, otherPaint: y.paint });
+      if (!out.has(key)) out.set(key, { thing: x.thing, part: x.part, named: x.named, paint: x.paint, other: y.thing, otherPart: y.part, otherNamed: y.named, otherPaint: y.paint, middle, out: f.out, wide: Math.max(Math.hypot(...small.u), Math.hypot(...small.v)), shapes: [a, b] });
     }
   }
   return [...out.values()];
