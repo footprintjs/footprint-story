@@ -12,7 +12,7 @@ const JUST_BEFORE = 0.05, STILL = 0.002;
 /** Every thing's shapes at t: {pose, things: Map of name → shapes}, those that are there. */
 function thereAt(built, t) {
   const { pose, things } = placesAt(built, t), out = new Map();
-  for (const thing of built.things) { const shapes = shapesIn(thing.model, things.get(thing.name).nodes, thing.name); if (shapes.length) out.set(thing.name, shapes); }
+  for (const thing of built.things) { const shapes = shapesIn(thing.model, things.get(thing.name).nodes, thing.name, things.get(thing.name).state); if (shapes.length) out.set(thing.name, shapes); }
   return { pose, things: out };
 }
 
@@ -47,7 +47,7 @@ export function seenAt(built, t, memo = memoOf()) {
   const { pose, things } = thereAt(built, t), shapes = [...things.values()].flat(), models = new Map(built.things.map((x) => [x.name, x.model])), { sees, viewOf } = sightOf(pose, built.plan.frame, shapes), round = (name) => boxRound(things.get(name));
   const out = [], add = (critic, key, worst, much, seen, view) => out.push({ critic, key: [critic, ...key].join('\u0000'), worst, much, seen, view }), isOf = (...names) => (s) => names.includes(s.thing), among = (ids) => (s) => ids.includes(s.id);
   const { sinks, into, touching } = whatIsIn(shapes, things, models);
-  for (const x of sinks) add('sinks', [x.thing, x.on], x, x.by, sees(footOf(round(x.thing), x.by), isOf(x.thing)), viewOf(underOf(round(x.thing), x.by), middleSize(round(x.thing)) * 0.6 + x.by, isOf(x.thing, x.on)));
+  for (const { at, ...x } of sinks) add('sinks', [x.thing, x.on], x, x.by, sees(footOf(round(x.thing), x.by), isOf(x.thing)), viewOf(at, Math.max(x.by * 2, middleSize(round(x.thing)) * 0.4), isOf(x.thing, x.on)));
   for (const { shapes: both, ...x } of into) {
     // the place is inside both, and inside what each is one surface or one part with: what stands before those is what hides it
     const but = (s) => both.some((o) => s.thing === o.thing && (s.part === o.part || (s.skin !== null && s.skin === o.skin)));

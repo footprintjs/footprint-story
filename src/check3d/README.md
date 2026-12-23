@@ -16,7 +16,7 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
 |---|---|---|
 | `floats` | nothing holds it: it touches neither the floor nor anything that is held, and hangs a little above something, or a little beside it | what is on its way, what is light or mist |
 | `sinks` | its foot is in what it stands on | less than a thirtieth of how big it is |
-| `goes-into` | one thing is in another, or a part of a thing in a part it was well apart from as it was made | parts drawn into each other, the arms of a round body where they hang, and what a dial brings out from nothing |
+| `goes-into` | one thing is in another, or a part of a thing in a part it was well apart from as it was made | parts drawn into each other, the arms of a round body where they hang, and what a dial brings out from nothing, limbs that fold out too |
 | `flickers` | two flat fronts in one plane, facing one way, in two paints that look different: a renderer shows stripes of both | what lies back to back |
 | `comes-loose` | a part near the rest of its thing that touches none of it, as the thing is first there | what is far from it, as a moon is |
 

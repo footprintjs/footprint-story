@@ -9,6 +9,7 @@
  * `skin` telling which one. WHY a cloth is left out: it lies on what is
  * under it by its own maths, points and threads, and has no inside either.
  */
+import { LIMB } from '../model3d/body.js';
 import { inside, pointIn } from '../model3d/matrix.js';
 import { distanceTo, ownBlock } from '../model3d/skin/field.js';
 import { ownTurned } from '../model3d/skin/round.js';
@@ -40,14 +41,18 @@ function leafOf(solid) {
   return { kind: 'block', size: [w, h, h * LEAF], round: 0 };
 }
 
-/** The shapes of one model whose nodes are at `places`, [{m, show}]. */
-export function shapesIn(model, places, thing) {
-  const out = [];
+/** How far out a body's limbs are, 0 folded away … 1: a dial's when it folds them. */
+const outOf = ({ body }, dials) => (body?.folds ? dials[body.folds] ?? 1 : 1);
+
+/** The shapes of one model whose nodes are at `places`, [{m, show}], its dials as `dials` says, or its limbs all the way out. Limbs on their way out of a body are a part a dial brings out, as `comes` says. */
+export function shapesIn(model, places, thing, dials = {}) {
+  const out = [], limbsOut = outOf(model, dials);
   solidsOf(model).forEach(({ solid, ...told }, i) => {
     const place = places[told.node];
-    if (place.show < THERE) return;
+    const folding = limbsOut < 1 && LIMB.test(told.part);
+    if (place.show < THERE || (folding && limbsOut < THERE)) return;
     const flat = !isFirm(solid), block = flat ? leafOf(solid) : solid, m = inside(place.m, solid.m), there = flat ? distanceTo(ownBlock(block), m) : standing(solid, m);
-    if (there) out.push({ ...told, id: `${thing}/${i}`, index: i, thing, solid: block, m, flat, box: boxOf(block, m), far: there.far, sure: there.sure });
+    if (there) out.push({ ...told, comes: told.comes || folding, id: `${thing}/${i}`, index: i, thing, solid: block, m, flat, box: boxOf(block, m), far: there.far, sure: there.sure });
   });
   return out;
 }
