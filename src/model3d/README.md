@@ -115,13 +115,21 @@ of it stays with its part: its `top`, its `corners`, its `left` or `right` side,
 `airy` is how much the air takes it. It stays out of its own model's balls, bars, pipes, boxes and turned parts, and off the
 floor; it knows nothing of other things, of a letter or a sheet, or of itself. Where more than 256 of those are near it at once, it stays out
 of the largest. Written inside what it should stay out of, it is pushed out by the nearest side as the scene begins: write it on the side it is worn.
-It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang, but for the case
-below; on a part, it begins to swing once that is a quarter open. One that comes up through the floor with its part is laid on the floor
-only when all of it has been out.
+It grows and stretches with its part. A part or a prop that comes in from nothing brings its cloth as it would hang; on a part, it begins to
+swing once that is a quarter open. One that comes up through the floor with the part that holds it is laid on the floor only when all of it has been out.
 
-Not right yet: held by an edge that stands upright (its `left` or `right`, or the `top` or `corners` of one turned on its side), on a part
-that opens or shuts in height alone (`grow: [1, 0, 1]`), a cloth is drawn far too long to either side while that is nearly shut. Let the
-part grow evenly (`grow: 0`), or hold the cloth by an edge that lies level.
+Not right yet, and what to write instead:
+- Held by its `left` or `right`, or turned on its side, or laid flat and held by its `corners`: on a part that opens or shuts more one way
+  than another (`grow: [1, 0, 1]`) it may be drawn far too long while that is nearly shut. Let the part grow evenly (`grow: 0`). One that hangs
+  upright by its `top` or its `corners` is right however its part grows.
+- Held by `none`: on a part that comes up through the floor, it lies on the floor before that and is lifted; on one shut flat above the floor
+  it falls through. Let the part grow from the floor.
+- Close under a roof, in a thing that sinks through the floor and comes back: it may end on the roof. Make the thing small where it stands,
+  or take the prop away with `show`.
+- In a group that opens while a roof outside that group comes up past it: it is caught on the roof. Put it in the group of its roof, or open
+  it once the roof is up.
+- On a thing that goes or turns far in a third of a second while it opens: it is flung, as a real one would be, and may come down on a roof.
+  Give it more time, or open it before or after.
 
 **Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. It swings about its `at`,
 so draw it from there: a ball or a box, which is all round its `at`, goes in a group. Put one in another for a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).

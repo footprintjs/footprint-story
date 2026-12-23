@@ -7,8 +7,8 @@
 - **Fur** is of a paint, `fur: {long, full, thick, lie, wild, curl}`, and grows where a skin has that paint; it keeps clear of eyes and collars.
   Two more things a paint can say: `soft` (light goes in, as in skin and wax) and `fuzz` (it catches at the edge, as on wool).
 - **A cloth**: `{cloth: [w, h], held: 'top'}` hangs, swings, blows, and lies on the body that wears it. `look.wind` is a scene's air.
-  Not right yet: a cloth held by an upright edge, as a flag is, on a part that opens or shuts in height alone. `src/model3d/README.md` says how
-  it looks and what to write instead.
+  A few ways of writing one are not right yet, as a flag on a part that opens in height alone: `src/model3d/README.md` lists them, and what
+  to write instead.
 - **Loose parts**: `loose: true` makes a tail or an ear come late and swing past. It swings about its `at`, so a ball or a box goes in a loose group.
 - **A head on a neck**: with `body.neck`, the part named `head` turns with the looks, nods and tilts a scene plans, and the body stays.
 - `softLimbs` makes an animal's arms, legs, mittens and feet for a skin, with `robotLimbs`' settings. `SOFT_LIMITS` says how much of what is slow a model may hold.
