@@ -43,7 +43,7 @@ collect["collect"]
 ## Stages
 
 - **read** (`read`, stage) — Read the scene: who, what, the words, the acts and the shots; every problem at once
-- **move** (`move`, stage) — Where each thing is over time: travels, turns, each footstep of a walk, what appears and what lights up
+- **move** (`move`, stage) — Where each thing is over time: what stands on what, travels, turns, each footstep of a walk, what appears and what lights up
 - **shoot** (`shoot`, stage) — Put the shots end to end: frame each subject, fly or cut to it, and stop at one that cannot be as it was asked
 - **decide** (`decide`, decision) — Put the shot it stopped at right and go on from there, or go on when every shot has its time and its place
 - **shoot again** (`fix`, stage) — Shoot again from that shot, with its fix taken

@@ -12,6 +12,7 @@ import { MOODS } from '../face/moods.js';
 import { GESTURES } from '../face/gestures.js';
 import { modelFrom, stretchOf } from '../model3d/model.js';
 import { colourOf } from '../model3d/parts.js';
+import { checkKnown, isInWords, placeFrom } from './spot.js';
 import { bodyOf, isFace, sceneAt } from './things.js';
 
 /** The most a scene may hold: bounds, so no input can make a plan that never ends. */
@@ -107,6 +108,14 @@ function modelNamed(f, v, otherwise, at, models) {
   return name;
 }
 
+/** Where a thing begins: {at}, or {at, spot} for a place in words, which moves.js finds; until then it stands in the middle. */
+function beginsFrom(f, v, at, own) {
+  const place = v === undefined ? [0, 0, 0] : placeFrom(f, v, at);
+  if (!isInWords(place)) return { at: place };
+  if (own.turn !== undefined && place.on !== undefined && place.side !== 'top') f.say(at.replace(/at$/, 'turn'), `is told from what it is on, and on its ${place.side} a thing faces out from it: leave \`turn\` out`);
+  return { at: [0, 0, 0], spot: place };
+}
+
 function castFrom(f, raw, at, seen, models) {
   const own = f.object(raw, at, CAST);
   if (!own) return null;
@@ -114,7 +123,7 @@ function castFrom(f, raw, at, seen, models) {
   const head = own.head === undefined ? {} : f.object(own.head, `${at}.head`, HEAD) ?? {}, part = { least: 0, most: 1, above: true };
   const height = own.height === undefined ? model?.size[1] ?? 1.6 : f.length(own.height, `${at}.height`, { least: 0, above: true });
   return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'robot', `${at}.model`, models),
-    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), height, pivot: model ? model.pivot.map((v) => v * height / model.size[1]) : [0, height / 2, 0],
+    ...beginsFrom(f, own.at, `${at}.at`, own), height, pivot: model ? model.pivot.map((v) => v * height / model.size[1]) : [0, height / 2, 0],
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), speaks: flag(f, own.speaks, false, `${at}.speaks`),
     // where the head's middle is, and its radius, as shares of the height: a model draws its head there, and the camera frames it
     head: { at: head.at === undefined ? 0.72 : f.number(head.at, `${at}.head.at`, part), r: head.r === undefined ? 0.24 : f.number(head.r, `${at}.head.r`, part) },
@@ -136,7 +145,7 @@ function propFrom(f, raw, at, seen, models) {
   const text = own.text === undefined ? null : typeof own.text === 'string' && own.text.length <= SCENE3D_LIMITS.text ? own.text : f.say(`${at}.text`, `must be text, at most ${SCENE3D_LIMITS.text} characters`);
   const asked = own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0');
   return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'box', `${at}.model`, models),
-    at: own.at === undefined ? [0, 0, 0] : pointOf(f, own.at, `${at}.at`), ...boxFrom(asked, model),
+    ...beginsFrom(f, own.at, `${at}.at`, own), ...boxFrom(asked, model),
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), round: flag(f, own.round, own.model === 'ball', `${at}.round`),
     glow: own.glow === undefined ? 0 : f.number(own.glow, `${at}.glow`, { least: 0, most: 1 }), dials: dialsOf(f, own.set, model, `${at}.set`), colours: coloursFrom(f, own.colours, `${at}.colours`), text };
 }
@@ -172,7 +181,7 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
   if (own.high !== undefined) { act.high = f.number(own.high, `${at}.high`, { least: 0, above: true }); if (own.by !== 'leap') f.say(`${at}.high`, 'is how high a leap goes: it belongs to `by: \'leap\'`'); }
   if (['look', 'mood', 'gesture'].includes(verb) && !actor) return f.say(`${at}.who`, `"${who}" is a prop: only the cast can ${verb === 'look' ? 'look' : `have a ${verb}`}`);
   if (['show', 'glow'].includes(verb) && !prop) return f.say(`${at}.who`, `"${who}" is in the cast: only a prop can ${verb}`);
-  if (verb === 'to') act.to = pointOf(f, v, `${at}.to`);
+  if (verb === 'to') act.to = placeFrom(f, v, `${at}.to`);
   else if (verb === 'turn' || verb === 'tilt') act.to = f.number(v, `${at}.${verb}`, { least: -720, most: 720 });
   else if (verb === 'set') { const has = (actor ?? prop).dials, to = dialsOf(f, v, Object.keys(has).length ? { dials: has } : null, `${at}.set`); act.to = Object.fromEntries(Object.keys(v ?? {}).filter((k) => Object.hasOwn(has, k)).map((k) => [k, to[k]])); if (!Object.keys(act.to).length) f.say(`${at}.set`, 'turns no dial: name one, such as {open: 1}'); }
   else if (verb === 'show') act.to = flag(f, v, true, `${at}.show`);
@@ -230,6 +239,9 @@ export function scene3dFrom(raw, f) {
   if (!cast.length && !props.length) f.say('cast', 'and props are both empty: a scene needs something in it');
   if (cast.filter((c) => c.speaks === true).length > 1) f.say('cast', 'has more than one that speaks: give each word its speaker instead');
   const acts = listOf(f, own.acts, L.acts, 'acts', (a, at) => actFrom(f, a, at, { seconds, cast, props }));
+  const names = [...cast, ...props].map((x) => x.name);
+  for (const { name, spot } of [...cast, ...props]) if (spot) checkKnown(f, spot, name, names);
+  for (const a of acts) if (a.do === 'to' && isInWords(a.to)) checkKnown(f, a.to, a.who, names);
   // the shots' names are read against the scene, so only once the scene itself can be read
   const scene = f.problems.length ? null : sceneFrom(sceneAt({ cast, props }, null, 0, null), f, 'scene');
   if (!Array.isArray(own.shots) || !own.shots.length) f.say('shots', 'must be a list with at least one shot: {at: 0, on: a name}');

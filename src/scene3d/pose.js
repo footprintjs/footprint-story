@@ -14,8 +14,10 @@ import { moodNumbersAt } from '../face/moods.js';
 import { gestureAt } from '../face/gestures.js';
 import { nodAt } from '../face/nods.js';
 import { feetAt } from './feet.js';
+import { carryIn, takenBy } from './ride.js';
 import { dialAt, glowAt, placeAt, shownAt, swingAt, tiltAt, turnAt } from './tracks.js';
 import { cameraAt } from './shoot.js';
+import { pointIn } from '../model3d/matrix.js';
 import { anglesTo, lookPoint } from './act.js';
 
 /** Breathing and the slow shift of weight, in seconds and degrees. Starting choices, ours. */
@@ -25,6 +27,17 @@ const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k,
 
 /** Where a camera's eye is. */
 export const eyeOf = (c) => { const ce = Math.cos(c.elevation); return [c.target[0] + c.distance * ce * Math.sin(c.azimuth), c.target[1] + c.distance * Math.sin(c.elevation), c.target[2] + c.distance * ce * Math.cos(c.azimuth)]; };
+
+/**
+ * A pose where the scene has it. What stands on another is taken along by it: `at`, `ground`, `turn`, `tilt` and its feet are then the scene's, as near as a turn and a tilt can say it,
+ * and `own` keeps the pose as its own tracks have it, which is what is drawn and then taken along by the drawn thing under it (draw.js).
+ */
+function inScene(plan, name, t, own) {
+  const carry = carryIn(plan.moves, name, t);
+  if (!carry) return own;
+  const taken = takenBy(carry, own), by = taken.turn - own.turn, foot = (f) => ({ at: pointIn(carry, f.at).map(place), turn: angle(f.turn + by), roll: f.roll });
+  return { ...own, at: taken.at.map(place), ...(own.ground ? { ground: pointIn(carry, own.ground).map(place) } : {}), turn: angle(taken.turn), tilt: angle(taken.tilt), ...(own.feet ? { feet: each(own.feet, foot) } : {}), own };
+}
 
 const dialsAt = (track, t) => Object.fromEntries(Object.keys(track.dials).map((d) => [d, place(dialAt(track, d, t))]));
 
@@ -49,5 +62,5 @@ export function poseAt(plan, t) {
   if (typeof t !== 'number' || !Number.isFinite(t)) throw new TypeError(`poseAt's t is a number of seconds — not ${String(t)}`);
   const c = cameraAt(plan.camera, plan, Math.max(0, Math.min(plan.seconds, t))), eye = eyeOf(c), fine = (v) => Math.round(v * 1e6) / 1e6 + 0;
   const camera = { target: c.target.map(place), azimuth: fine(c.azimuth), elevation: fine(c.elevation), distance: place(c.distance), focal: fine(c.focal), aperture: fine(c.aperture ?? 0), focus: place(c.focus ?? c.distance), shift: [...(c.shift ?? [0, 0])] };
-  return { t: place(t), camera, eye: eye.map(place), cast: Object.fromEntries(plan.cast.map((x) => [x.name, castPose(plan, x, t, eye)])), props: Object.fromEntries(plan.props.map((x) => [x.name, propPose(plan, x, t)])) };
+  return { t: place(t), camera, eye: eye.map(place), cast: Object.fromEntries(plan.cast.map((x) => [x.name, inScene(plan, x.name, t, castPose(plan, x, t, eye))])), props: Object.fromEntries(plan.props.map((x) => [x.name, inScene(plan, x.name, t, propPose(plan, x, t))])) };
 }

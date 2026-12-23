@@ -11,6 +11,7 @@
  * whose body was cut short in the air, or that was cut short in a step, comes down as softly as a body does.
  */
 import { minJerk } from '../timing/minJerk.js';
+import { offRides } from './ride.js';
 import { MOVES_3D, current, placeAt, turnAt } from './tracks.js';
 import { BOTH_DOWN, WALK, strideFor, timeOf } from './walk.js';
 
@@ -25,7 +26,7 @@ const left = (m, t) => 1 - minJerk((t - m.at) / (m.land === undefined ? MOVES_3D
 /** A foot put down where it was: what was left of its height, let go. */
 const lowered = ({ at, up }, k) => ({ at: [at[0], at[1] - up * (1 - k), at[2]], up: up * k });
 
-/** Where a foot is at t: {at, turn, roll, up}. `roll` is up on its toes above 0 and on its heel below; `up` how far it is off the ground. */
+/** Where a foot is at t: {at, turn, roll, up}, in the places its body has by then: it may have got off what both were on. `roll` is up on its toes above 0 and on its heel below; `up` how far it is off the ground. */
 export function footAt(track, feet, side, t) {
   const m = current(feet[side], t);
   if (!m) return { ...bodyAt(track, t), roll: 0 };
@@ -34,6 +35,10 @@ export function footAt(track, feet, side, t) {
     const { at, turn, up } = bodyAt(track, t);
     return { at: at.map((v, i) => v + m.away[i] * k), turn: turn + m.twist * k, roll: m.roll * k, up: up + m.higher * k };
   }
+  return offRides(track, m.at, t, plantedAt(m, k, t));
+}
+/** A foot that is put down, or on its way there, `k` left of how it was. */
+function plantedAt(m, k, t) {
   const { from, to } = m;
   if (m.stands) return { ...lowered(from, k), turn: from.turn, roll: from.roll * k };
   if (t < m.lift) return { ...lowered(from, k), turn: from.turn, roll: from.roll + (m.off - from.roll) * minJerk((t - m.at) / (m.lift - m.at)) };

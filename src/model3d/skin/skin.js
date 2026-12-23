@@ -41,6 +41,8 @@ const apart = ([a, b], [c, d]) => Math.hypot(...a.map((v, r) => Math.max(0, c[r]
 
 /** How far a shape melts into the rest when nobody says: a share of the skin's longest side. More than that side is no more. */
 const MELTS = 0.06;
+/** How far one shape of a skin melts into the rest: what it says, or what the skin does, or a share of the skin's longest side; never more than that side. */
+export const meltOf = (own, asked, long) => Math.min(long, own ?? asked ?? long * MELTS);
 
 /** Fur at each point of a skin: how long, and which way it lies along the surface. WHY it is shorter near what is not skin: an
  *  eye or a collar would else be grown over. */
@@ -81,7 +83,7 @@ export function skinOf({ blocks: solids, melt: asked, fine, comb }, places, pain
     boxOf(s, m).forEach((corner, k) => corner.forEach((v, a) => { if (k ? v > hi[a] : v < lo[a]) (k ? hi : lo)[a] = v; }));
   }
   if (!found.length) return null;
-  const long = Math.max(...hi.map((v, a) => v - lo[a])), melt = asked ?? long * MELTS, shapes = found.map((s) => ({ ...s, melt: Math.min(long, s.melt ?? melt) })), round = roundFor(long);
+  const long = Math.max(...hi.map((v, a) => v - lo[a])), melt = meltOf(null, asked, long), shapes = found.map((s) => ({ ...s, melt: meltOf(s.melt, asked, long) })), round = roundFor(long);
   const bones = [...new Set(shapes.map((s) => s.node))], paints = [...new Set(shapes.map((s) => s.paint))], bone = new Map(bones.map((b, i) => [b, i])), paint = new Map(paints.map((p, i) => [p, i]));
   const wide = (step) => Math.max(Math.min(long, melt), step * 2), net = netOf([...shapes].sort((a, b) => b.melt - a.melt), lo, hi, long / fine, { reach: (step) => wide(step) * REACHES, most: MOST_POINTS }), { points, faces, nears, step } = net;
   if (!points.length) return null;

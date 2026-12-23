@@ -14,19 +14,17 @@
 import { readCamera } from '../shot/camera.js';
 import { deepFreeze } from '../shot/fields.js';
 import { gestureAt } from '../face/gestures.js';
-import { readModel, stretchOf } from '../model3d/model.js';
-import { NOWHERE, inside, placed } from '../model3d/matrix.js';
+import { NOWHERE, inside } from '../model3d/matrix.js';
 import { broughtOut, nodesAt } from '../model3d/nodes.js';
-import { limbsAsMade, limbsAt, rigOf, sinkOf } from '../model3d/body.js';
+import { limbsAsMade, limbsAt, rigOf } from '../model3d/body.js';
 import { SOFT_LIMITS } from '../model3d/softParts.js';
 import { boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../model3d/skin/skin.js';
 import { eyeOf, poseAt } from './pose.js';
+import { carryOf } from './ride.js';
 import { softOf } from './softly.js';
+import { drawnOf, nodesOf, sizeOf, stillOf } from './stand.js';
 
 const digits = (v) => Math.round(v * 1e5) / 1e5 + 0, fine = (v) => Math.round(v * 1e7) / 1e7 + 0;
-
-/** A thing nobody drew yet: a block of its size, so a scene can be seen before it has models. */
-const standIn = ([w, h, d], round) => ({ paints: { body: { colour: '#8a94a6', rough: 0.6 } }, parts: [round ? { ball: [w / 2, h / 2, d / 2], at: [0, h / 2, 0], paint: 'body' } : { box: [w, h, d], round: Math.min(w, h, d) * 0.12, at: [0, h / 2, 0], paint: 'body' }] });
 
 /** The hole written on a node or above it: a part has one at the most. */
 function holeOver(nodes, i) { for (let k = i; k >= 0; k = nodes[k].parent) if (nodes[k].hole) return nodes[k].hole; return null; }
@@ -39,14 +37,8 @@ export function buildScene3d(given, models = {}) {
   // a plan kept as JSON is the caller's own to edit: what is built holds a copy
   const plan = Object.isFrozen(given) ? given : structuredClone(given);
   const read = new Map(), things = [], paints = {}, objects = [], pictures = new Set();
-  const modelOf = (thing, size) => {
-    const key = Object.hasOwn(models, thing.model) ? thing.model : null;
-    if (key === null) return readModel(standIn(size, thing.round));
-    if (!read.has(key)) read.set(key, readModel(models[key]));
-    return read.get(key);
-  };
   for (const [kind, list] of [['cast', plan.cast], ['props', plan.props]]) for (const thing of list) {
-    const size = thing.size ?? [thing.height * 0.6, thing.height, thing.height * 0.4], model = modelOf(thing, size), byKey = new Map();
+    const drawn = drawnOf(kind, thing, models, read), { model } = drawn, byKey = new Map();
     /** The scene's own name of one of the model's paints, as this thing has it. */
     const painted = (paint) => {
       const own = Object.hasOwn(thing.colours, paint), name = `${own ? `${thing.name}:` : ''}${thing.model}/${paint}`;
@@ -63,9 +55,7 @@ export function buildScene3d(given, models = {}) {
       const { node, paint: _, ...solid } = s;
       byKey.get(key).solids.push(solid);
     }
-    // a body grows as one; a prop given a size is stretched to it, so what is drawn is what the camera framed
-    const stretch = kind === 'props' && Object.hasOwn(models, thing.model) ? stretchOf(thing.size, model.size) : [1, 1, 1];
-    things.push({ kind, name: thing.name, model, scale: model.unit * (kind === 'cast' ? thing.height / model.size[1] : 1), stretch });
+    things.push(drawn);
     objects.push(...byKey.values());
   }
   const tall = Math.max(0, ...plan.cast.map((c) => c.height));
@@ -100,50 +90,38 @@ function softObject(thing, model, solid, painted) {
   return { ...same, bones, made: madeAt(bones, places), paint: paints[0], solids: [{ ...skin, paints }] };
 }
 
-/** How far a thing leans the way it faces and to its own side, in degrees: `lean` is toward the scene's +x and +z, however it is turned. */
-function leaning({ lean: [x, z], turn }) { const c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180); return { ahead: x * s + z * c, aside: x * c - z * s }; }
-
-const looking = (pose) => ({ 'look x': Math.max(-1, Math.min(1, (pose.eyes.yaw + pose.head.yaw * 0.5) / 30)), 'look y': Math.max(-1, Math.min(1, (pose.eyes.pitch + pose.head.pitch * 0.5) / 20)) });
-
-/** One of the cast's nodes: its body placed, its limbs moved, its face's dials turned. */
-function castNodes({ model, scale }, pose, swung = null) {
-  const { body, looks, pivot } = model, legs = Boolean(body?.legs), drop = legs ? (pose.squash - 1) * model.size[1] / model.unit : 0, breath = legs ? pose.breath * model.size[1] / model.unit * 0.008 : 0, lean = leaning(pose);
-  const ground = placed(pose.at, [0, pose.turn, 0], scale), nod = pose.head.pitch * looks, stand = placed(pose.at, [0, pose.turn + pose.head.yaw * looks, 0], legs ? scale : [scale / Math.sqrt(pose.squash), scale * pose.squash, scale / Math.sqrt(pose.squash)]);
-  const held = inside(inside(stand, placed([pivot[0], pivot[1] + drop + breath, pivot[2]], [pose.tilt + lean.ahead - nod, 0, -lean.aside + pose.sway + pose.head.roll * looks])), placed(pivot.map((v) => -v)));
-  // a body in the air, or with its legs away, has nothing to reach the ground with
-  const out = body?.folds ? pose.dials[body.folds] : 1, sink = (1 - pose.air) * Math.max(0, Math.min(1, out)) * sinkOf(body, { root: held, ground, feet: pose.feet, size: scale }), root = sink ? held.map((v, i) => (i === 10 ? v - sink : v)) : held;
-  const state = { ...pose.dials, time: pose.t, shown: 1, talk: pose.mouth.open, lids: pose.lids, smile: Math.max(0, pose.smile), ...looking(pose), 'hand left': pose.arms.left.open, 'hand right': pose.arms.right.open };
-  const turned = [-pose.head.pitch, pose.head.yaw, pose.head.roll].map((v) => v * (1 - looks));
-  const limbs = body ? limbsAt(body, { root, ground, arms: pose.arms, out, air: pose.air, size: scale, feet: pose.feet, head: turned }) : null;
-  return { nodes: nodesAt(model.nodes, root, state, limbs && rigOf(limbs), swung), state };
-}
-
-/** How big a prop is drawn: never nothing, or it could not be turned. */
-const sizeOf = (scale, pose) => scale * Math.max(1e-4, pose.scale);
-function propNodes({ model, scale, stretch }, pose, t, swung = null) {
-  // stretched first and tipped after, about the middle it then has: the other way round, a tipped prop would lean out of square
-  const pivot = model.pivot.map((v, i) => v * stretch[i]), lean = leaning(pose), tipped = placed(pivot, [pose.tilt + lean.ahead, 0, -lean.aside]);
-  const root = inside(placed(pose.at, [0, pose.turn, 0], sizeOf(scale, pose)), inside(tipped, placed(pivot.map((v) => -v), [0, 0, 0], stretch)));
-  const state = { ...pose.dials, time: t, shown: pose.scale > 0.001 ? 1 : 0, glow: pose.glow };
-  return { nodes: nodesAt(model.nodes, root, state, null, swung), state };
-}
-
-const nodesOf = (thing, pose, swung = null) => (thing.kind === 'cast' ? castNodes(thing, { ...pose.cast[thing.name], t: pose.t }, swung) : propNodes(thing, pose.props[thing.name], pose.t, swung));
 /** A thing's dials as the scene begins. WHY not as its model rests: a scene may begin with shut what rests open. */
 const beginsAs = (thing, plan) => poseAt(plan, 0)[thing.kind][thing.name].dials;
+/** A thing's pose in its own tracks: what it is on goes along under it (ride.js). */
+const ownOf = (pose, { kind, name }) => pose[kind][name].own ?? pose[kind][name];
+
+/**
+ * What takes each thing along that is on another, as that is drawn: a hat goes with the nod of the head it is on, and not only with its body. `nodesIn(name, t)` gives the nodes of a thing at a
+ * moment, itself taken along by what it is on; how that stood when another got to it, nothing of its own acting, is worked out once.
+ */
+function carriesOf(plan, things) {
+  const byName = new Map(things.map((thing) => [thing.name, thing])), known = new Map();
+  const keep = (key, make) => { if (!known.has(key)) known.set(key, make()); return known.get(key); };
+  const nodesOnly = (name, t, still, carry) => { const thing = byName.get(name), own = ownOf(poseAt(plan, t), thing); return nodesOf(thing, still ? stillOf(thing, own) : own, t, null, carry).nodes; };
+  const stillNodes = (name, t) => nodesOnly(name, t, true, carryOf(plan.moves[name], t, (ride, when) => stoodAt(ride, when ?? ride.at)));
+  const stoodAt = ({ on, node }, t) => keep(`${on} ${node} still ${t}`, () => stillNodes(on, t)[node].m);
+  const carryAt = (name, t, nodesIn) => carryOf(plan.moves[name], t, (ride, when) => (when === undefined ? stoodAt(ride, ride.at) : when === t ? nodesIn(ride.on, t)[ride.node].m : keep(`${ride.on} ${ride.node} ${when}`, () => nodesOnItsOwn(ride.on, when)[ride.node].m)));
+  const nodesOnItsOwn = (name, t) => nodesOnly(name, t, false, carryAt(name, t, nodesOnItsOwn));
+  return { carryAt, nodesOnItsOwn };
+}
+/** Beside the scene and not in it: a built scene is frozen. */
+const CARRIES = new WeakMap(), SOFT = new WeakMap(), keptIn = (kept, built, make) => { if (!kept.has(built)) kept.set(built, make()); return kept.get(built); };
+const carriesIn = (built) => keptIn(CARRIES, built, () => carriesOf(built.plan, built.things));
+
 /** A thing at t as softly.js asks for it. While it settles, before the film begins, a prop that is not there yet stands as it will;
  *  with `least`, each part of it that begins at less than that share of the most its dials make it is at its most (nodes.js · broughtOut). */
-function standsAt(whole, plan, t, settling, least) {
-  const thing = least ? { ...whole, model: { ...whole.model, nodes: broughtOut(whole.model.nodes, beginsAs(whole, plan), least) } } : whole;
-  const pose = poseAt(plan, t), cast = thing.kind === 'cast', was = pose[thing.kind][thing.name], own = settling && !cast && was.scale <= 0.001 ? { ...was, scale: 1 } : was;
-  return { root: { at: own.at, by: cast ? thing.scale : sizeOf(thing.scale, own) }, places: (swung) => nodesOf(thing, { ...pose, [thing.kind]: { ...pose[thing.kind], [thing.name]: own } }, swung).nodes.map((n) => n.m) };
+function standsAt(whole, built, t, settling, least) {
+  const { plan } = built, thing = least ? { ...whole, model: { ...whole.model, nodes: broughtOut(whole.model.nodes, beginsAs(whole, plan), least) } } : whole;
+  const pose = poseAt(plan, t), cast = thing.kind === 'cast', was = ownOf(pose, thing), own = settling && !cast && was.scale <= 0.001 ? { ...was, scale: 1 } : was, { carryAt, nodesOnItsOwn } = carriesIn(built), carry = carryAt(thing.name, t, nodesOnItsOwn);
+  return { root: { at: pose[thing.kind][thing.name].at, by: cast ? thing.scale : sizeOf(thing.scale, own) }, places: (swung) => nodesOf(thing, own, pose.t, swung, carry).nodes.map((n) => n.m) };
 }
-/** What is loose in each built scene, worked out as far as it has been asked for. Beside the scene and not in it: a built scene is frozen. */
-const SOFT = new WeakMap();
-function softIn(built) {
-  if (!SOFT.has(built)) SOFT.set(built, new Map(built.things.map((thing) => [thing.name, softOf({ ...thing, begins: beginsAs(thing, built.plan) }, (...at) => standsAt(thing, built.plan, ...at))])));
-  return SOFT.get(built);
-}
+/** What is loose in each built scene, worked out as far as it has been asked for. */
+const softIn = (built) => keptIn(SOFT, built, () => new Map(built.things.map((thing) => [thing.name, softOf({ ...thing, begins: beginsAs(thing, built.plan) }, (...at) => standsAt(thing, built, ...at))])));
 
 /** How bright a paint is with its dials as they are. */
 const litBy = (paint, state) => Math.max(0, paint.glow + Object.entries(paint.lit ?? {}).reduce((n, [dial, k]) => n + k * (state[dial] ?? 0), 0));
@@ -154,9 +132,13 @@ function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?
 
 /** Where every node of every thing is at t: {pose, things: Map of name → {nodes, state, cloths, model}}. */
 export function placesAt(built, t) {
-  const pose = poseAt(built.plan, t), soft = softIn(built), things = new Map();
-  for (const thing of built.things) { const own = soft.get(thing.name)?.(pose.t); things.set(thing.name, { ...nodesOf(thing, pose, own?.swung), cloths: own?.cloths, model: thing.model }); }
-  return { pose, things };
+  const pose = poseAt(built.plan, t), soft = softIn(built), { carryAt } = carriesIn(built), byName = new Map(built.things.map((thing) => [thing.name, thing])), found = new Map();
+  /** One thing, what it is on first. */
+  const placesOf = (name) => {
+    if (!found.has(name)) { const thing = byName.get(name), own = soft.get(name)?.(pose.t); found.set(name, { ...nodesOf(thing, ownOf(pose, thing), pose.t, own?.swung, carryAt(name, pose.t, (on) => placesOf(on).nodes)), cloths: own?.cloths, model: thing.model }); }
+    return found.get(name);
+  };
+  return { pose, things: new Map(built.things.map(({ name }) => [name, placesOf(name)])) };
 }
 
 /**
