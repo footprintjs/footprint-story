@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.51.1 — what a cloth cannot do yet, written down
+
+- **The first release on npm with skin, fur, cloth and loose parts.** 0.51.0 was tagged and never put there. The code is the same; everything
+  under 0.51.0 below is new to whoever comes from 0.50. It takes FootPrintJS 16 as 0.50.1 does, which 0.51.0 did not.
+- **A cloth over a hard edge or a thin bar** is kept out of them at its points only, so the edge of a table shows through one laid on it as
+  written, and a towel falls through a thin rail. `src/model3d/README.md` says what to write instead for a table, things on it, a rail, a chair,
+  a post, a belt and fur, each tried. A cape or an apron held by its top, with nothing tied round it, needs none of it.
+
 ## 0.51.0 — skin, fur and cloth in 3D
 
 - **A skin** (`footprint-story/model3d`): `{skin: [balls, bars, pipes, boxes, turned outlines]}` melts them into one surface that bends with
@@ -7,7 +15,7 @@
 - **Fur** is of a paint, `fur: {long, full, thick, lie, wild, curl}`, and grows where a skin has that paint; it keeps clear of eyes and collars.
   Two more things a paint can say: `soft` (light goes in, as in skin and wax) and `fuzz` (it catches at the edge, as on wool).
 - **A cloth**: `{cloth: [w, h], held: 'top'}` hangs, swings, blows, and lies on the body that wears it. `look.wind` is a scene's air.
-  A few ways of writing one are not right yet, as a flag on a part that opens in height alone: `src/model3d/README.md` lists them, and what
+  Some ways of writing one are not right yet, as a cloth on a table with a hard edge: `src/model3d/README.md` lists them, and what
   to write instead.
 - **Loose parts**: `loose: true` makes a tail or an ear come late and swing past. It swings about its `at`, so a ball or a box goes in a loose group.
 - **A head on a neck**: with `body.neck`, the part named `head` turns with the looks, nods and tilts a scene plans, and the body stays.
@@ -15,6 +23,12 @@
 - **For a renderer**: a scene's objects may have the solid `skin` or `cloth`, each alone in an object of its own, so in TypeScript `SceneObject.solids` is now
   one of three lists: look at `solids[0].kind` first. For a skin `at[name]` is twelve numbers a
   bone, and `bentBy(skin, at[name])` (`footprint-story/scene3d`) where its points are; for a cloth it is the points themselves. A model with none of these is drawn as it was.
+
+## 0.50.1 — read saved runs with FootPrintJS 16
+
+Chart and record consumers can supply FootPrintJS 16. The installed tests
+reopen a saved run with FootPrintJS 16.0.0 and Foottrace 4.6.2. Both peers
+remain optional for drawing and captions.
 
 ## 0.50.0 — a picture on a sheet, a hole in a part
 
