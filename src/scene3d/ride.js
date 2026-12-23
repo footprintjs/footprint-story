@@ -22,7 +22,7 @@ const DEG = Math.PI / 180;
 /** A place's turn and where it is, without how big it is: twelve numbers. */
 const firm = (m) => { const at = [m[9], m[10], m[11]]; return alongFrom(at, at.map((v, i) => v + m[3 + i]), [m[6], m[7], m[8]]); };
 /** What takes a thing that touches `was` at `hold` to where that point of it is `now`. */
-function gone(was, now, hold) {
+export function gone(was, now, hold) {
   const back = undone(was), to = back ? pointIn(now, pointIn(back, hold)) : hold.map((v, i) => v + now[9 + i] - was[9 + i]), turn = inside(firm(now), undone(firm(was))), from = pointIn(turn, hold);
   return [...turn.slice(0, 9), ...to.map((v, i) => turn[9 + i] + v - from[i])];
 }
@@ -55,7 +55,7 @@ export function carryOf(track, t, seatOf) {
 }
 
 /** Where what a ride is on is, as its planner knows it: its own tracks, and the dials that move the part. `still` leaves out how it leans as it goes; `known` is carryIn's. */
-function seatIn(moves, still, known) {
+export function seatIn(moves, still = false, known = new Map()) {
   return function seatOf({ on, base, at }, t) {
     const calm = still || t === undefined, when = t ?? at, track = moves[on], { at: foot, lean } = placeAt(track, when), turn = turnAt(track, when), c = Math.cos(turn * DEG), s = Math.sin(turn * DEG), [x, z] = calm ? [0, 0] : lean;
     const root = inside(placed(foot, [0, turn, 0]), inside(placed(base.pivot, [tiltAt(track, when) + x * s + z * c, 0, z * s - x * c]), placed(base.pivot.map((v) => -v), [0, 0, 0], base.grow)));

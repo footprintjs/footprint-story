@@ -5,17 +5,21 @@
  * told from each other in a ring have no first one, and are refused.
  */
 import { undone } from '../model3d/skin/field.js';
+import { pointIn } from '../model3d/matrix.js';
 import { LIMB } from '../model3d/body.js';
 import { nearOf } from './spot.js';
 import { restOf } from './rest.js';
-import { carryIn, takenBy } from './ride.js';
+import { carryIn, gone, seatIn, takenBy } from './ride.js';
 import { drawnOf } from './stand.js';
-import { dialAt, placeAt, tiltAt, turnAt } from './tracks.js';
+import { current, dialAt, placeAt, tiltAt, turnAt } from './tracks.js';
 
 const named = (name) => JSON.stringify(name);
 
 /** The dials of a thing at t. */
 export const dialsAt = (track, t) => Object.fromEntries(Object.keys(track.dials).map((d) => [d, dialAt(track, d, t)]));
+
+/** When a thing that is on its way at t, or turning, has come to rest. WHY: "beside the books" while those are carried across is beside where they are put down, and not where they fly. */
+const restsBy = (track, t) => Math.max(t, ...[track.places, track.turns].map((list) => { const m = current(list, t); return m ? m.at + m.seconds : t; }));
 
 /** The node that moves a part: the part's own, or the nearest it is in that anything turns. WHY: what stands on two parts of a table that never part stands on one thing. */
 function moverOf({ nodes, body }, i) {
@@ -51,18 +55,21 @@ export function placesIn({ cast, props }, models, tracks, plan, say) {
   const put = (who, spot, t, stands) => {
     const near = nearOf(spot), key = `${spot.told}.${spot.on === undefined ? 'beside' : 'on'}`;
     if (!plan(near)) return say(key, `goes round in a ring: where ${named(near)} is waits for where ${named(who)} is`);
-    const base = seenAt(near, t);
+    const then = spot.beside === undefined ? t : restsBy(tracks[near], t), base = seenAt(near, then);
     if (spot.beside !== undefined) {
-      const under = list(near).filter((x) => x.at <= t).at(-1) ?? { on: null };
+      const under = list(near).filter((x) => x.at <= then).at(-1) ?? { on: null };
       if (under.on !== null && under.side !== 'top') return say(key, `is ${named(near)}, which is on the ${under.side} of ${named(under.on)}: there is nothing beside it to stand on. Say {on: ${named(under.on)}, side: '${under.side}', off: […]}`);
-      base.under = under.on === null ? null : { ...seenAt(under.on, t), part: under.part };
+      base.under = under.on === null ? null : { ...seenAt(under.on, then), part: under.part };
     }
-    const rest = restOf(drawnAs(who), stands, base, spot, t);
+    const rest = restOf(drawnAs(who), stands, base, spot, then);
     if (rest.why) return say(spot.told, rest.why);
     const { at, turn, tilt, hold, turned = 0, tipped = 0 } = rest, seat = rest.node === null ? null : spot.beside === undefined ? base : base.under;
     if (!seat) return { at, turn, tilt, turned, tipped, ride: null, on: null, part: null, side: null };
-    const node = moverOf(seat.thing.model, rest.node);
-    return { at, turn, tilt, turned, tipped, ride: { on: seat.name, node, hold, turned, base: baseOf(seat.thing, node) }, on: seat.name, part: spot.beside === undefined ? spot.part : base.under.part, side: spot.beside === undefined ? spot.side : 'top' };
+    const node = moverOf(seat.thing.model, rest.node), ride = { on: seat.name, node, hold, turned, base: baseOf(seat.thing, node) }, on = { on: seat.name, part: spot.beside === undefined ? spot.part : base.under.part, side: spot.beside === undefined ? spot.side : 'top' };
+    if (then === t) return { at, turn, tilt, turned, tipped, ride, ...on };
+    // what both stand on may go on until then: where on it this will be is where on it this gets to
+    const seatOf = seatIn(tracks, true), back = gone(seatOf(ride, then), seatOf(ride, t), hold), stood = takenBy(back, { at, turn, tilt });
+    return { ...stood, turned: turned + stood.turn - turn, tipped, ride: { ...ride, hold: pointIn(back, hold), turned: turned + stood.turn - turn }, ...on };
   };
   return { put, keeps };
 }

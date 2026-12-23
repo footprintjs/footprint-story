@@ -136,9 +136,9 @@ function pictureAt({ of, by, rate }, state) { const i = Math.floor(((state[by] ?
 /** Where every node of every thing is at t: {pose, things: Map of name → {nodes, state, cloths, model}}. */
 export function placesAt(built, t) {
   const pose = poseAt(built.plan, t), soft = softIn(built), { carryAt } = carriesIn(built), byName = new Map(built.things.map((thing) => [thing.name, thing])), found = new Map();
-  /** One thing, what it is on first. */
+  /** One thing, what it is on first. Carried as at t itself, as its tracks are read, and not at the pose's t, which is rounded: as it gets off, a hair either way is another place. */
   const placesOf = (name) => {
-    if (!found.has(name)) { const thing = byName.get(name), own = soft.get(name)?.(pose.t); found.set(name, { ...nodesOf(thing, ownOf(pose, thing), pose.t, own?.swung, carryAt(name, pose.t, (on) => placesOf(on).nodes)), cloths: own?.cloths, model: thing.model }); }
+    if (!found.has(name)) { const thing = byName.get(name), own = soft.get(name)?.(pose.t); found.set(name, { ...nodesOf(thing, ownOf(pose, thing), pose.t, own?.swung, carryAt(name, t, (on) => placesOf(on).nodes)), cloths: own?.cloths, model: thing.model }); }
     return found.get(name);
   };
   return { pose, things: new Map(built.things.map(({ name }) => [name, placesOf(name)])) };

@@ -76,17 +76,19 @@ function trackOf(thing, mine, tracks, words, placed) {
   const said = mine.filter((a) => a.do === 'turn'), sideways = (a) => said.some((x) => x.at === a.at);
   /** Goes there, in numbers or in words. */
   const goTo = (a) => {
+    // where it was on its way to it never gets
+    for (let i = placed.length - 1; i >= 0; i--) if (placed[i].who === name && placed[i].at > a.at) placed.splice(i, 1);
     const carry = carryIn(tracks, name, a.at), ride = rideAt(track, a.at), inOwn = { at: placeAt(track, a.at).ground, turn: turnAt(track, a.at), tilt: 0 }, inScene = carry ? takenBy(carry, inOwn) : inOwn, turnedBy = inScene.turn - inOwn.turn;
     const after = back?.to ?? facesAfter(track, a.at), ownTilt = (current(track.tilts, a.at)?.to ?? start.tilt) - frame.tipped, spot = isInWords(a.to) ? a.to : null, sets = track.rides?.at(-1)?.until === null;
-    /** Where it goes from and to, when it gets there at t: in its own places while it `stays` on what it is on, else in the scene's. */
+    /** Where it goes from and to, when it gets there at t: in its own places while it `stays` on what it is on, else in the scene's. As though that stood upright: how it leans as it goes is no part of a place on it. */
     const aimAt = (t, stays) => {
-      const then = stays ? carryIn(tracks, name, t) : null, told = said.filter((x) => x.at >= a.at && x.at < t).at(-1), faces = then ? takenBy(then, { ...inOwn, turn: after }).turn : after + (stays ? 0 : turnedBy);
+      const upright = carryIn(tracks, name, t, true), then = stays ? upright : null, told = said.filter((x) => x.at >= a.at && x.at < t).at(-1), faces = then ? takenBy(then, { ...inOwn, turn: after }).turn : after + (stays ? 0 : turnedBy);
       const goal = words.put(name, spot, t, { tilt: ownTilt, dials: dialsAt(track, t), ...(told ? { turn: told.to } : { turn: 0, faces }) });
       if (!goal) return null;
-      const still = Boolean(ride && goal.ride && ride.on === goal.ride.on && ride.node === goal.ride.node), own = still ? ownPlace(then ?? carryIn(tracks, name, t), goal) : goal;
+      const still = Boolean(ride && goal.ride && ride.on === goal.ride.on && ride.node === goal.ride.node), own = still ? ownPlace(upright, goal) : goal;
       return { goal, stays: still, to: own.at, turn: own.turn, tilt: own.tilt, turned: own.turn - goal.turn + goal.turned, from: still ? inOwn : inScene };
     };
-    const wayTo = (aim, seconds = a.seconds) => goingBy({ ...a, seconds }, thing, { from: aim.from.at, to: aim.to, facing: aim.from.turn, sideways: sideways(a) });
+    const wayTo = (aim, seconds = a.seconds) => goingBy({ ...a, seconds }, thing, { from: aim.from.at, to: aim.to, facing: aim.from.turn, sideways: sideways(a), isPut: Boolean(spot || sets) });
     let aim = { from: inScene, to: a.to, stays: false, turned: 0, tilt: ownTilt }, way = null, there = a.at;
     if (spot) {
       aim = { stays: ride?.on === nearOf(spot) };
