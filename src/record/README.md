@@ -40,6 +40,6 @@ rows and 200 keys read (more are cut, and the answer says so); a saved decision 
 step of this record. A record that is not whole says so first, and a value it lacks is then "not found in what could
 be read", never "never written". A record written without the reads (before a tool kept them) says so under its answer.
 
-To use this entry point the caller supplies both optional peers, `footprintjs` (`^14.11.0 || ^15.0.0`) and `foottrace@^3.1.0`.
+To use this entry point the caller supplies both optional peers, `footprintjs` (`^14.11.0 || ^15.0.0 || ^16.0.0`) and a compatible `foottrace` (`^3.1.0 || ^4.0.0`).
 The chart entry points also need the engine. The walk uses Foottrace's `sliceForKey` and `formatSlice`.
 The root entry point supplies `oneLine`.

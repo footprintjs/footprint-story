@@ -1,6 +1,6 @@
 {
   "name": "footprint-story",
-  "version": "0.50.0",
+  "version": "0.50.1",
   "description": "Shared JavaScript narration, shown/spoken text, captions, motion, human movement, framing, choreography critics, script checks and planners, line-breaking and drawing-grid primitives for StoryDeck and StoryReel, with a separate Node voice-cache entry.",
   "type": "module",
   "license": "MIT",
@@ -181,7 +181,7 @@
     "foottrace": "3.3.1"
   },
   "peerDependencies": {
-    "footprintjs": "^14.11.0 || ^15.0.0",
+    "footprintjs": "^14.11.0 || ^15.0.0 || ^16.0.0",
     "foottrace": "^3.1.0 || ^4.0.0"
   },
   "peerDependenciesMeta": {
