@@ -12,6 +12,8 @@
 /** The sides a thing may be on, and those it may be beside. */
 export const SIDES_3D = Object.freeze(['top', 'front', 'back', 'left', 'right']);
 const ROUND = SIDES_3D.slice(1), ON = ['on', 'part', 'side', 'off'], BESIDE = ['beside', 'side', 'gap'];
+/** Further off than this is a mistake, whatever a scene is measured in. */
+const MOST_GAP = 1e6;
 const SHAPE = "three numbers [x, y, z], or a place in words such as {on: 'table'} or {beside: 'books'}";
 
 export const isInWords = (place) => place !== null && typeof place === 'object' && !Array.isArray(place);
@@ -26,7 +28,7 @@ export function placeFrom(f, v, at) {
   if ((v.on === undefined) === (v.beside === undefined)) return f.say(at, `must be ${SHAPE}${v.on === undefined ? '' : ': one of the two'}`);
   const own = f.object(v, at, v.on === undefined ? BESIDE : ON);
   if (!own) return null;
-  if (own.beside !== undefined) return { told: at, beside: f.name(own.beside, `${at}.beside`), side: sideOf(f, own.side, 'right', ROUND, `${at}.side`), gap: own.gap === undefined ? null : f.number(own.gap, `${at}.gap`, { least: 0 }) };
+  if (own.beside !== undefined) return { told: at, beside: f.name(own.beside, `${at}.beside`), side: sideOf(f, own.side, 'right', ROUND, `${at}.side`), gap: own.gap === undefined ? null : f.number(own.gap, `${at}.gap`, { least: 0, most: MOST_GAP }) };
   return { told: at, on: f.name(own.on, `${at}.on`), part: own.part === undefined ? null : f.name(own.part, `${at}.part`), side: sideOf(f, own.side, 'top', SIDES_3D, `${at}.side`),
     off: own.off === undefined ? [0, 0] : f.numbers(own.off, `${at}.off`, 2, {}, 'two numbers: how far to its right, and to its front or up its side') };
 }

@@ -15,7 +15,7 @@ import { gestureAt } from '../face/gestures.js';
 import { nodAt } from '../face/nods.js';
 import { feetAt } from './feet.js';
 import { carryIn, takenBy } from './ride.js';
-import { dialAt, glowAt, placeAt, shownAt, swingAt, tiltAt, turnAt } from './tracks.js';
+import { dialAt, glowAt, placeAt, shownAt, swingAt, tiltAt, turnAt, turnedBy } from './tracks.js';
 import { cameraAt } from './shoot.js';
 import { pointIn } from '../model3d/matrix.js';
 import { anglesTo, lookPoint } from './act.js';
@@ -29,14 +29,14 @@ const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k,
 export const eyeOf = (c) => { const ce = Math.cos(c.elevation); return [c.target[0] + c.distance * ce * Math.sin(c.azimuth), c.target[1] + c.distance * Math.sin(c.elevation), c.target[2] + c.distance * ce * Math.cos(c.azimuth)]; };
 
 /**
- * A pose where the scene has it. What stands on another is taken along by it: `at`, `ground`, `turn`, `tilt` and its feet are then the scene's, as near as a turn and a tilt can say it,
+ * A pose where the scene has it. What stands on another is taken along by it: `at`, `ground`, `turn`, `tilt`, `lean` and its feet are then the scene's, as near as a turn and a tilt can say it,
  * and `own` keeps the pose as its own tracks have it, which is what is drawn and then taken along by the drawn thing under it (draw.js). `known` is carryIn's, one for the whole moment.
  */
 function inScene(plan, name, t, own, known) {
   const carry = carryIn(plan.moves, name, t, false, known);
   if (!carry) return own;
   const taken = takenBy(carry, own), by = taken.turn - own.turn, foot = (f) => ({ at: pointIn(carry, f.at).map(place), turn: angle(f.turn + by), roll: f.roll });
-  return { ...own, at: taken.at.map(place), ...(own.ground ? { ground: pointIn(carry, own.ground).map(place) } : {}), turn: angle(taken.turn), tilt: angle(taken.tilt), ...(own.feet ? { feet: each(own.feet, foot) } : {}), own };
+  return { ...own, at: taken.at.map(place), ...(own.ground ? { ground: pointIn(carry, own.ground).map(place) } : {}), turn: angle(taken.turn), tilt: angle(taken.tilt), lean: turnedBy(own.lean, by).map(angle), ...(own.feet ? { feet: each(own.feet, foot) } : {}), own };
 }
 
 const dialsAt = (track, t) => Object.fromEntries(Object.keys(track.dials).map((d) => [d, place(dialAt(track, d, t))]));

@@ -29,26 +29,51 @@ function spanOf([lo, hi], way) {
   return [mid - half, mid + half];
 }
 
+/** The two ways across a way that is straight up or level. */
+export const linesOf = (way) => (Math.abs(way[1]) < 0.5 ? [[way[2], 0, -way[0]], [0, 1, 0]] : [[1, 0, 0], [0, 0, 1]]);
+/** How far on, out of a part of a skin, one is out of the rest of it too, `{sure, reach}`; null when that is further than it reaches there, and it is some other part that is seen. */
+function outOfSkin({ sure, reach }, p, way, close) {
+  for (let i = 0, gone = 0; i < SURE_STEPS && gone <= reach; i++) { const d = sure(...p.map((v, r) => v + way[r] * gone)); if (d >= -close) return gone; gone += Math.max(-d, close); }
+  return null;
+}
+
+/** A search for the line on which one shape has furthest to go along `way` to be out of another: {tried, from(lines)}, `tried` lines all over what they share, and `from` the furthest that a
+ *  climb from the best of some lines comes to, -Infinity when it is on none of them. Null when they are on no line together. A line is [aside, across]. */
+export function climbOf(a, b, way, shave = 0) {
+  const ways = linesOf(way), back = way.map((v) => -v), [from, end] = spanOf(a.box, way), [start, to] = spanOf(b.box, way);
+  if (to <= from) return null;
+  const sides = ways.map((w) => { const [p, q] = [spanOf(a.box, w), spanOf(b.box, w)]; return [Math.max(p[0], q[0]), Math.min(p[1], q[1])]; });
+  if (sides.some(([lo, hi]) => hi <= lo)) return null;
+  const on = ([s, t], along) => [0, 1, 2].map((r) => ways[0][r] * s + ways[1][r] * t + way[r] * along);
+  const by = (line) => {
+    const low = metAt(a, on(line, from), way, shave, end - from), high = low === null ? null : metAt(b, on(line, to), back, shave, to - start);
+    if (high === null) return -Infinity;
+    const more = b.over ? outOfSkin(b.over, on(line, to - high), way, (to - start) * 1e-6) : 0;
+    return more === null ? -Infinity : to - high + more - from - low;
+  };
+  return {
+    tried: Array.from({ length: LINES * LINES }, (_, i) => [Math.floor(i / LINES), i % LINES].map((n, r) => sides[r][0] + (sides[r][1] - sides[r][0]) * (n + 0.5) / LINES)),
+    from(lines) {
+      let best = -Infinity, line = null, step = sides.map(([lo, hi]) => (hi - lo) / LINES / 2);
+      const look = (l) => { const d = by(l); if (d <= best) return false; best = d; line = l; return true; };
+      lines.forEach(look);
+      for (let i = 0, halved = 0; line && halved < HALVINGS && i < MOST_LOOKS; i++) {
+        const [s, t] = line;
+        let better = false;
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) if ((x || y) && look([s + x * step[0], t + y * step[1]])) better = true;
+        if (!better) { step = step.map((v) => v / 2); halved++; }
+      }
+      return best;
+    },
+  };
+}
+
 /** How far one shape has to go along `way`, a unit vector straight up or level, to have all of another behind it; 0 when it has, or when they are on no line together. What they
  *  share is not counted where it is less than two `shave`s thick: tea that fills its cup is a hair into the wall all the way up. `at` is a place in both, when one is known. */
 export function pastBy(a, b, way, shave = 0, at = null) {
-  const level = Math.abs(way[1]) < 0.5, ways = level ? [[way[2], 0, -way[0]], [0, 1, 0]] : [[1, 0, 0], [0, 0, 1]], back = way.map((v) => -v);
-  const [from, end] = spanOf(a.box, way), [start, to] = spanOf(b.box, way);
-  if (to <= from) return 0;
-  const sides = ways.map((w) => { const [p, q] = [spanOf(a.box, w), spanOf(b.box, w)]; return [Math.max(p[0], q[0]), Math.min(p[1], q[1])]; });
-  if (sides.some(([lo, hi]) => hi <= lo)) return 0;
-  const on = ([s, t], along) => [0, 1, 2].map((r) => ways[0][r] * s + ways[1][r] * t + way[r] * along);
-  const by = (line) => { const low = metAt(a, on(line, from), way, shave, end - from); if (low === null) return -Infinity; const high = metAt(b, on(line, to), back, shave, to - start); return high === null ? -Infinity : to - high - from - low; };
-  let best = -Infinity, line = null, step = sides.map(([lo, hi]) => (hi - lo) / LINES / 2);
-  const look = (l) => { const d = by(l); if (d <= best) return false; best = d; line = l; return true; };
-  for (let i = 0; i < LINES; i++) for (let k = 0; k < LINES; k++) look([i, k].map((n, r) => sides[r][0] + (sides[r][1] - sides[r][0]) * (n + 0.5) / LINES));
-  if (at) look(ways.map((w) => dot(w, at)));
-  for (let i = 0, halved = 0; line && halved < HALVINGS && i < MOST_LOOKS; i++) {
-    const [s, t] = line;
-    let better = false;
-    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) if ((x || y) && look([s + x * step[0], t + y * step[1]])) better = true;
-    if (!better) { step = step.map((v) => v / 2); halved++; }
-  }
+  const climb = climbOf(a, b, way, shave);
+  if (!climb) return 0;
+  const best = climb.from([...climb.tried, ...(at ? [linesOf(way).map((w) => dot(w, at))] : [])]);
   return Math.max(0, best > -Infinity ? best + 2 * shave : 0);
 }
 

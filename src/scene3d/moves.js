@@ -108,6 +108,7 @@ function trackOf(thing, mine, tracks, words, placed) {
       words.keeps(name, a.at, { on: null });
       // its feet are off what it was on, however little further it goes
       way ??= { travel: { at: a.at, seconds: timed(a, 0), from: aim.from.at, to: aim.to, hops: 0, high: 0, leap: false }, round: null };
+      if (Math.abs(by) > SAME) way.travel.turned = by;
     }
     if (way) {
       track.places.push(way.travel);

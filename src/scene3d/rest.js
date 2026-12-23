@@ -8,7 +8,7 @@ import { NOWHERE, inside, placed, pointIn } from '../model3d/matrix.js';
 import { fieldOf, undone } from '../model3d/skin/field.js';
 import { meltOf } from '../model3d/skin/skin.js';
 import { boxRound, shapesIn } from '../shapes3d/shapes.js';
-import { pastBy } from '../shapes3d/out.js';
+import { landsBy } from '../shapes3d/land.js';
 import { nodesOf, stillOf } from './stand.js';
 
 const DEG = Math.PI / 180, UP = Object.freeze([0, 1, 0]), OUT = Object.freeze([0, 0, 1]);
@@ -27,17 +27,26 @@ function surfacesOf(shapes, { model, scale, stretch }) {
   for (const s of shapes) if (s.skin === null) out.push(s); else { if (!skins.has(s.skin)) skins.set(s.skin, []); skins.get(s.skin).push(s); }
   for (const [i, own] of skins) {
     const box = boxRound(own), long = Math.max(...box[0].map((v, r) => box[1][r] - v)), melts = own.map((s) => ({ s, melt: meltOf(s.solid.melt, model.solids[i].melt, long / grow) * grow })).sort((a, b) => b.melt - a.melt), wide = melts[0].melt / 4;
-    out.push({ ...own[0], solid: { kind: 'skin' }, own, box: [box[0].map((v) => v - wide), box[1].map((v) => v + wide)], far: fieldOf(melts.map(({ s, melt }) => ({ far: s.far, melt }))), sure: fieldOf(melts.map(({ s, melt }) => ({ far: s.sure, melt }))), uneven: Math.max(...own.map((s) => s.uneven)) });
+    // sure of it is what its own field says, less: shapes that are each sure, melted, are another surface, further out where one is stretched
+    const far = fieldOf(melts.map(({ s, melt }) => ({ far: s.far, melt }))), uneven = Math.max(...own.map((s) => s.uneven));
+    out.push({ ...own[0], solid: { kind: 'skin' }, own, reach: melts[0].melt, box: [box[0].map((v) => v - wide), box[1].map((v) => v + wide)], far, sure: (x, y, z) => far(x, y, z) / uneven, uneven });
   }
   return out;
+}
+/** The top of one part to rest on: where it is in a skin, with what the rest of the skin melts over it there. */
+function topsOf(own, all, thing) {
+  const skins = new Map(surfacesOf(all.filter((s) => s.skin !== null), thing).map((s) => [s.skin, s]));
+  return own.map((s) => (s.skin === null ? s : { ...s, over: skins.get(s.skin) }));
 }
 /** The node of the shape that is touched at a point: of a skin's, the one that is nearest there. */
 const nodeAt = (shape, [x, y, z]) => (shape.own ?? [shape]).reduce((a, b) => (b.far(x, y, z) < a.far(x, y, z) ? b : a)).node;
 
 /** How far shapes go along `way` until they are out of all of `theirs`, and which of those is the last they touch; null when they are over none of them. */
 function letDown(mine, theirs, way) {
+  const span = ([lo, hi], end) => way.reduce((n, v, r) => n + v * (end ? hi[r] : lo[r]), 0), pairs = theirs.flatMap((b) => mine.map((a) => ({ a, b, most: span(b.box, 1) + (b.over?.reach ?? 0) - span(a.box, 0) }))).sort((p, q) => q.most - p.most);
   let by = 0, on = null;
-  for (const b of theirs) for (const a of mine) { const d = pastBy(a, b, way); if (d > by) { by = d; on = b; } }
+  // what could ask for no more than is known is not looked at, and those that could ask for most come first
+  for (const { a, b, most } of pairs) { if (most <= by) break; const d = landsBy(a, b, way, by); if (d > by) { by = d; on = b; } }
   return on && { by, on };
 }
 
@@ -74,8 +83,8 @@ function onTop(mine, stands, base, { part, off, middle: at = null }, t) {
   const own = under.named.filter((s) => !s.airy), box = boxRound(own), foot = at ? pointIn(undone(under.back), at) : middle(box).map((v, r) => v + [off[0], 0, off[1]][r]), over = [0, 2].every((r) => foot[r] >= box[0][r] - 1e-9 && foot[r] <= box[1][r] + 1e-9);
   if (!over) return { why: `is past the edge of ${named(part ?? base.name)}, which goes from ${short(box[0][0])} to ${short(box[1][0])} across and from ${short(box[0][2])} to ${short(box[1][2])} deep, told from ${at ? 'its own middle' : 'where it stands'}` };
   const rest = { ...stands, at: [foot[0], 0, foot[2]] }, shapes = surfacesOf(shapesOf(mine, rest, t, NOWHERE), mine), low = boxRound(shapes), start = box[0][1] - low[1][1], lifted = shapesOf(mine, { ...rest, at: [foot[0], start, foot[2]] }, t, NOWHERE);
-  const found = letDown(surfacesOf(lifted, mine), surfacesOf(own, base.thing), UP);
-  if (!found) return { why: `has nothing of ${named(part ?? base.name)} under it there` };
+  const found = letDown(surfacesOf(lifted, mine), part === null ? surfacesOf(own, base.thing) : topsOf(own, under.all, base.thing), UP);
+  if (!found) return { why: `has nothing of ${named(part ?? base.name)} under it there${part !== null && own.some((s) => s.skin !== null) ? ' that the rest of its skin does not cover: say how far \`off\` its middle' : ''}` };
   const stood = [foot[0], start + found.by, foot[2]];
   return { at: pointIn(under.back, stood), turn: base.turn + stands.turn, tilt: stands.tilt, node: nodeAt(found.on, stood), hold: pointIn(under.back, stood), turned: base.turn, tipped: 0 };
 }

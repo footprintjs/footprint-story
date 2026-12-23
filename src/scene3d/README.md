@@ -46,9 +46,11 @@ acts: [{ who: 'phone', at: 3, to: { beside: 'mug', side: 'left' }, by: 'leap' },
 - **Sides are the thing's own**, as its model was written: its front is where it faces, its right the viewer's when it faces the viewer. So "right of the table"
   is the same place on it however the table is turned, and `turn` is told from it too.
 - **How long it takes** to be put somewhere, when nobody says: as its longest side is long, and never more than three seconds.
-- `plan.placed` says what each came to: `{who, at, on, part, side, place, told}`.
+- `plan.placed` says what each came to: `{who, at, on, part, side, place, told}`, `place` as it is once what it is on stands still and upright.
+- **On a part of a skin** it touches the skin as it is drawn there, melted into the rest. Where the rest covers that part, as a neck does the middle of the shoulders, it is refused: say how far `off`.
 - **What it does not do.** It goes straight there, through what stands between: say `by: 'leap'`, or go round in two acts. Two things put in the middle of one table are in one
-  place: `checkScene3d` says so. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
+  place: `checkScene3d` says so. What stands on a table that comes or goes is drawn going up or down with it, but the camera looks where it stands when the table is all there.
+  What only grazes an edge, by less than two thousandths of its size, goes past it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
 
 **The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
 and `<name>.face` is a thing a shot can be on.
