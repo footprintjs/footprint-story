@@ -26,10 +26,6 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
   something where the camera does not see it is a `note`, and says so. Something high in the air is a note too: it may be meant.
 - **`by`** is how far a thing has to go to be clear, and the `fix` says which way: "lift it 2 cm", "move it 8 cm back, by [0, 0, 0.08]". One move
   clears it of that one part; where things stand close, look again after it. `goes-into` names the smaller of two things as the one that is in the other.
-- **Of two things on one ground** neither is told to go over the other: a crate half in a crate, two tables with their tops in each other or two people too close
-  are moved apart along the floor. Three are not: what is on something low or flat, a step or a rug; what is about the other and only a little way in, an apple
-  in the bottom of its bowl or someone on a stool, which is lifted; and a crate a little too high for the table it is under, whose table is raised. Nothing is
-  told to go into the ground.
 - **What is set into something on purpose is told too**, when it is a thing of its own: a door in its wall, two walls that cross at a corner. That is what "or nothing, if it is
   meant to be in it" is for; parts of one model are never told so.
 - **A length** is in the scene's units, or in mm, cm and m with `metres`, how many of them a unit is.
@@ -43,6 +39,9 @@ for (const f of findings) console.log(f.level, f.message, '—', f.fix);
 
 **It is an estimate, made to miss little and to say little that is not so.** What it does not do:
 
+- **which way to move it can be wrong when both things stand on one ground.** That they are in each other is so; how far and which way may not be. It looks for a way aside where an eye
+  would lift one a little: an apple 5 mm into the bottom of its bowl "goes 15 cm into" it, someone 2 cm into a chair with their feet on the floor "38 cm", a crate 3 cm too high for its
+  table "65 cm". And of two pushed into each other, two bookcases or two people, one may be told to be lifted or lowered. Look at the finding's `view` before doing what its `fix` says;
 - a cloth is not looked at, nor what lies on one: a mug on a tablecloth is told as floating by the cloth's thickness;
 - a skin is taken as the shapes it is melted from, without the bridges between them, so two of them that nearly touch are a little further apart here than drawn;
 - fur, letters and flat sheets go through nothing (they do flicker);

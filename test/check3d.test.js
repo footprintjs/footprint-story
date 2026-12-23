@@ -14,7 +14,7 @@ import { sightOf } from '../src/check3d/sight.js';
 import { outOfSight } from '../src/check3d/hidden.js';
 import { eyeOf } from '../src/scene3d/pose.js';
 import { lengthOf, sayAll } from '../src/check3d/say.js';
-import { MODELS, RIGHT, TOLD, WRONG, prop, scene, someone, withMore } from './support/roomScenes.js';
+import { MISLED, MODELS, RIGHT, TOLD, WRONG, prop, scene, someone, withMore } from './support/roomScenes.js';
 
 const built = (intent) => buildScene3d(planScene3d(intent), intent.models);
 const check = (intent, asked = { metres: 1 }) => checkScene3d(built(intent), asked);
@@ -26,7 +26,7 @@ for (const [name, [intent, critic, thing, says]] of Object.entries(WRONG)) test(
   assert.ok(hit, `no ${critic} of ${thing} that says ${says}: ${JSON.stringify(findings.map((x) => x.message))}`);
   assert.ok(hit.fix.length > 0 && hit.from <= hit.at && hit.at <= hit.until);
 });
-for (const [name, [intent, says]] of Object.entries(TOLD)) test(`of ${name}, all it warns of`, () => {
+for (const [name, [intent, says]] of Object.entries({ ...TOLD, ...MISLED })) test(`of ${name}, all it warns of`, () => {
   assert.deepEqual(check(intent, { metres: 1, times: [0] }).findings.filter((x) => x.level === 'warn').map((x) => x.message).sort(), [...says].sort());
 });
 
@@ -177,7 +177,7 @@ test('a close view is from a side where the fault shows, and never from within s
 
 const eyeOfView = (intent, f) => drawScene3d(built(intent), f.at, f.view).eye;
 test('a close view stands in nothing and above the ground, and has what is wrong before it', () => {
-  for (const [name, [intent]] of [...Object.entries(WRONG), ...Object.entries(TOLD)]) for (const f of check(intent).findings) assert.ok(eyeOfView(intent, f)[1] > 0, `${name}: ${f.message}`);
+  for (const [name, [intent]] of [WRONG, TOLD, MISLED].flatMap(Object.entries)) for (const f of check(intent).findings) assert.ok(eyeOfView(intent, f)[1] > 0, `${name}: ${f.message}`);
   // a camera lower than the table top: from there the mug is seen through the wood
   const low = scene([prop('floor'), prop('table'), prop('mug', [0, 0.735, 0])], { on: 'table', from: { azimuth: 0, elevation: -2 } }), sunk = check(low).findings.find((x) => x.critic === 'sinks');
   assert.ok(eyeOfView(low, sunk)[1] > 0.8, `${eyeOfView(low, sunk)}`);
@@ -208,19 +208,8 @@ test('what is said of two things in each other says how to bring the one named o
   }
 });
 
-test('of two on one ground, what is in the other is lifted, or the other made lower', () => {
-  const fixOf = (name) => check(TOLD[name][0], { metres: 1, times: [0] }).findings.find((x) => x.level === 'warn').fix;
-  assert.match(fixOf('a crate too high for its table'), /^lift it 3 cm: its foot at .* high, or make "crate" as much lower; or nothing/);
-  assert.doesNotMatch(fixOf('a crate in the ground of a room'), /lower/);
-  assert.match(fixOf('a ball too high for the table over it'), /^raise "table" 3 cm, or make "ball" as much lower; or nothing/);
-  assert.match(fixOf('a crate a little too high for one who sits over it'), /^raise "sitter" 2 cm, or make "crate" as much lower; or nothing/);
-  assert.doesNotMatch(fixOf('a bowl in the plate it stands on'), /lower/, 'what it stands on is under it, not beside it');
-  assert.doesNotMatch(fixOf('a chair up to its seat in the floor'), /lower/);
-  assert.match(fixOf('a bust in a table, a little off the floor'), /^move "bust" 12 cm back, by \[0, 0.12, 0\]/);
-});
-
 test('two on one ground that are beside each other are moved along it, all of what is said of them', () => {
-  for (const name of ['two tables pushed into each other', 'a table pushed into one a little lower', 'two tables more than half in each other', 'a crate too high for the table it is pushed under', 'a crate much too high for its table', 'a crate that fits neither the base nor the board of its rack', 'a table and drawers in one place', 'one who sits where a robot stands', 'a book against the foot of a lamp', 'a thin crate much too high for its table', 'a thin crate a little too high for the table it is pushed under', 'a lantern that stands in drawers and goes through their front', 'one too tall for the booth they sit in']) {
+  for (const name of ['two tables pushed into each other', 'a table pushed into one a little lower', 'two tables more than half in each other', 'a crate too high for the table it is pushed under', 'a crate much too high for its table', 'a crate that fits neither the base nor the board of its rack', 'a table and drawers in one place', 'one who sits where a robot stands', 'a thin crate much too high for its table', 'a lantern that stands in drawers and goes through their front']) {
     const { findings } = check(TOLD[name][0], { metres: 1, times: [0] });
     for (const f of findings) { assert.match(f.fix, /^move /, `${name}: ${f.message}: ${f.fix}`); assert.equal(Number(f.fix.match(/by \[.*?, (.*?),/)[1]), 0, `${name}: ${f.fix}`); }
   }

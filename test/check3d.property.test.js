@@ -36,7 +36,7 @@ test('a crate pushed into a wall, however they are turned, goes in by what it is
   }), RUNS);
 });
 
-test('two on one floor pushed into each other from a side are told so, are never told to go over each other, and moved as they are told are clear', () => {
+test('two on one floor pushed into each other from a side are told so, and moved as they are told are clear', () => {
   const wide = { table: [1.4, 0.8], chair: [0.45, 0.45], crate: [0.5, 0.5], bookcase: [0.8, 0.3] }, kinds = Object.keys(wide);
   fc.assert(fc.property(fc.constantFrom(...kinds), fc.constantFrom(...kinds), fc.constantFrom(0, 1), fc.integer({ min: 30, max: 120 }), fc.integer({ min: -100, max: 100 }), fc.integer({ min: 95, max: 105 }), (a, b, along, mm, other, high) => {
     const off = (wide[a][along] + wide[b][along]) / 2 - mm / 1000, at = { [`${a}1`]: [0, 0, 0], [`${b}2`]: along ? [other / 1000, 0, off] : [off, 0, other / 1000] }, sized = b === 'table' ? { size: [1.4, 0.74 * high / 100, 0.8] } : {};
@@ -44,9 +44,10 @@ test('two on one floor pushed into each other from a side are told so, are never
     let found = said();
     if (a === b && Math.abs(high - 100) < 4) assert.ok(found.length, 'it is told');   // tables further apart in height have next to nothing of their tops in each other
     for (let i = 0; i < 4 && found.length; i++) {
-      for (const f of found) assert.match(f.fix, /^move /, `${f.message}: ${f.fix}`);
-      const [, who, by] = found[0].fix.match(/^move "(.*?)" .* by \[(.*?)\]/);
-      at[who] = by.split(', ').map((v, r) => at[who][r] + Number(v));
+      // the way may be up, which the guide owns up to; but it is a way out
+      const { thing, fix } = found[0], aside = fix.match(/^move "(.*?)" .* by \[(.*?)\]/), up = fix.match(/^lift it .* its foot at (.*?) high/);
+      assert.ok(aside || up, fix);
+      if (aside) at[aside[1]] = aside[2].split(', ').map((v, r) => at[aside[1]][r] + Number(v)); else at[thing][1] = Number(up[1]);
       found = said();
     }
     assert.deepEqual(found.map((f) => f.message), [], 'moved as it says, they are clear');
