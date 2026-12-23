@@ -15,4 +15,4 @@ know nothing of models or scenes (`test/doors.test.js` holds them to it): `src/s
 **Its cost:** a second of a creature with a scarf and a tail takes about 0.1 s of one processor, and a cloth of 1,700 points among two
 thousand shapes about 0.4 s. Before a film begins, a second and a half of settling.
 
-**Limits:** a cloth does not meet itself or another cloth, one shorter than it falls in a few steps goes with its thing as a board does, and what is thinner than it moves in a six-hundredth of a second can pass through it.
+**Limits:** a cloth does not meet itself or another cloth, one shorter than it falls in a few steps goes with its thing as a board does, and what is thinner than it moves in a six-hundredth of a second can pass through it. Only its points are kept out of shapes, so a hard edge may show between them, and a bar thinner than they are apart may slip through: the guide in `src/model3d/README.md` says what to write instead.

@@ -187,6 +187,24 @@ test('a cloth laid flush on a table lies there, one written inside it is put on 
   const small = onStage([{ ...table, moves: [{ by: 'gone', at: [1, 1, 0] }] }, { ...cloth(1.06), cloth: [0.4, 0.4] }], { dials: { gone: 0 }, acts: [{ who: 'it', at: 1, set: { gone: 1 }, seconds: 2 }] }), [low, high] = reach(clothAt(small, 3.9), 0); near((low + high) / 2, 1, 0.1, 'so did one that only lies on it');
 });
 
+test('what the guide says to write is right between the points of a cloth too: a table, a rail, a chair, a post. As anyone writes it, a table shows', () => {
+  const laid = (size, y, more) => ({ cloth: size, held: 'none', at: [0.013, y, 0.021], turn: [-90, 0, 0], paint: 'wool', ...more }), heavy = { fine: 40, thick: 0.04 }, box = (size, y, round = 0) => ({ box: size, at: [0, y, 0], round, paint: 'dark' }), rail = (thick) => ({ bar: [[-0.45, 1, 0], [0.45, 1, 0]], thick, paint: 'dark' });
+  /** How deep the middle of the cloth is in what it is on, looked at seven times each way between its points, and how high it still is. */
+  const lies = (parts, t = 3.9) => {
+    const built = onStage(parts), f = drawScene3d(built, t), o = of(built, 'cloth'), x = f.at[o.name], { across, down } = o.solids[0];
+    const shapes = built.objects.flatMap((q) => q.solids.filter((s) => s.kind === 'block').map((s) => distanceTo(ownBlock(s), inside(f.at[q.name], s.m)).far)); assert.ok(shapes.length, 'there is something to lie on');
+    let deep = 0; for (let j = 0; j + 1 < down; j++) for (let i = 0; i + 1 < across; i++) for (let k = 0; k < 49; k++) { const u = (k % 7) / 6, v = Math.floor(k / 7) / 6, p = (j * across + i) * 3, q = p + across * 3, at = [0, 1, 2].map((r) => (1 - v) * ((1 - u) * x[p + r] + u * x[p + 3 + r]) + v * ((1 - u) * x[q + r] + u * x[q + 3 + r])); for (const far of shapes) deep = Math.max(deep, -far(...at)); }
+    return { deep, top: reach(x, 1)[1] };
+  };
+  const right = (why, parts, on) => { const { deep, top } = lies(parts); assert.ok(top > on, `${why}: it fell to ${top}`); assert.ok(deep < 0.002, `${why}: ${deep} deep`); };
+  for (const [w, d] of [[0.6, 0.4], [1.2, 0.75]]) right(`a table ${w} wide`, [box([w, 0.04, d], 0.72, 0.0199), laid([w * 1.4, d * 1.4], 0.765, heavy)], 0.74);
+  right('a chair', [box([0.5, 0.5, 0.04], 0.75, 0.0199), laid([0.45, 0.8], 1.03, heavy)], 1);
+  right('a post with a ball', [{ bar: [[0, 0, 0], [0, 0.9, 0]], thick: 0.03, paint: 'dark' }, { ball: 0.15, at: [0, 0.85, 0], paint: 'dark' }, laid([1, 1], 1.03)], 1);
+  right('over a rail', [rail(0.03), laid([0.5, 0.9], 1.035, { fine: 40 })], 1);
+  right('held before a thin rail', [rail(0.012), { cloth: [0.6, 0.8], held: 'top', at: [0, 0.606, 0.018], paint: 'wool' }], 1);
+  assert.ok(lies([box([0.6, 0.04, 0.4], 0.72), laid([0.84, 0.56], 0.76)]).deep > 0.01, 'a hard edge no longer shows: say so in the guide'); assert.ok(lies([rail(0.012), laid([0.5, 0.9], 1.026)]).top < 0.5, 'a thin rail holds it now: say so in the guide');
+});
+
 test('a flag with no wind falls, and one in the wind flies', () => {
   const flag = (wind) => clothAt(onStage([{ bar: [[0, 0, 0], [0, 2, 0]], thick: 0.05, paint: 'dark' }, { cloth: [1, 0.6], held: 'left', at: [0.53, 1.6, 0], fine: 10, paint: 'wool' }], { look: { wind: { way: wind, gusts: 0 } } }), 3);
   assert.ok(reach(flag([0, 0, 0]), 0)[1] < 0.6, 'it hangs by its pole'); assert.ok(reach(flag([14, 0, 1]), 0)[1] > 0.8, 'it stands out');
