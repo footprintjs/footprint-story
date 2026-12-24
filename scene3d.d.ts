@@ -37,7 +37,7 @@ export type Act3d =
   | OnlyVerb<'look', string | Vector> | (OnlyVerb<'mood', MoodName | (string & {})> & { /** How much of it is shown, 0 … 1: for a model with moods of its own. */ readonly much?: number }) | (OnlyVerb<'gesture', GestureName> & { readonly hand?: 'left' | 'right' })
   | (OnlyVerb<'to', Place3d> & { readonly by?: Travel; /** How high a leap goes. */ readonly high?: number }) | OnlyVerb<'turn', number> | OnlyVerb<'tilt', number> | OnlyVerb<'set', Dials> | OnlyVerb<'show', boolean> | OnlyVerb<'glow', number>;
 /** One light. `power` is in watts where the scene's unit is a metre, and grows with the square of the unit; `size` is how wide it is, so how soft; `cone` is a spot's, in degrees. */
-export interface Light3d { readonly kind?: LightKind; readonly at: Vector; readonly to?: Vector; readonly size?: number; readonly power: number; readonly colour?: string; readonly cone?: number }
+export interface Light3d { readonly kind?: LightKind; readonly at: Vector; readonly to?: Vector; readonly size?: number; readonly power: number; readonly colour?: string; readonly cone?: number; /** Left out, it throws shadows. `false` is quicker to draw, and shines through walls: for a small lamp in a room others light. */ readonly shadow?: boolean }
 export interface Scene3dIntent {
   readonly seconds: number;
   readonly fps?: number;

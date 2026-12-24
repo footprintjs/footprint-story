@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.56.0 — what a real film asked for
+
+Found while making a film of five 3D scenes.
+
+- **A model with a body may be a prop.** It stands as that body does when nothing is asked of it, its arms hanging and its eyes open: a statue, or a crowd beside
+  the twelve of the cast. Until now its arms, legs and hands were drawn in a heap at its middle.
+- **Fixed: a prop with eyes had them shut**, when its model moves them by `lids`.
+- **A scene counts the models its own things name**, 32 at the most, and reads no others, so a film may give all its scenes one lot of models. Until now a film with
+  33 was refused, though no scene of it used half as many. A model that nothing names is no longer in `plan.models`, and one that is broken is told where it is used.
+- **A light may throw no shadow**: `shadow: false` in `look.lights`. Shadows are most of what a picture costs to draw. It shines through walls, so it is for a small
+  lamp in a room that others light. A plan's lights now say `shadow`, `true` when left out.
+
 ## 0.55.0 — a person, by name
 
 - **`person({hair, colours})`** (`footprint-story/kits3d`, a new door) gives a person as a model: a face, hands and clothes, plain on purpose. They walk, wave,

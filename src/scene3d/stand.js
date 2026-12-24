@@ -2,7 +2,7 @@
  * How a thing stands: where every part of its model is, given its pose. The planner asks it to rest one thing on another, and the drawing to draw them: one maths, so what is
  * planned to touch is drawn touching.
  */
-import { inside, placed, pointIn } from '../model3d/matrix.js';
+import { NOWHERE, inside, placed, pointIn } from '../model3d/matrix.js';
 import { gestureAt } from '../face/gestures.js';
 import { limbsAt, rigOf, shouldersAt, sinkOf } from '../model3d/body.js';
 import { readModel, stretchOf } from '../model3d/model.js';
@@ -41,12 +41,21 @@ function castNodes({ model, scale }, pose, swung = null) {
 
 /** How big a prop is drawn: never nothing, or it could not be turned. */
 export const sizeOf = (scale, pose) => scale * Math.max(1e-4, pose.scale);
+/** How a figure stands that is a thing and not somebody, in its model's own space: {rig, hands}, as one of the cast does when nothing is asked of it. WHY: a limb is only where a
+ *  body puts it (model3d/body.js), so one that no body placed would lie in a heap with the others. */
+function figureOf({ body, nodes }, state) {
+  const arms = gestureAt([], 0, body.arms?.rest), hands = { 'hand left': arms.left.open, 'hand right': arms.right.open };
+  return { hands, rig: rigOf(limbsAt(body, { root: NOWHERE, ground: NOWHERE, arms, out: body.folds ? state[body.folds] : 1, shoulders: shouldersAt(body, nodes, { ...state, ...hands }) })) };
+}
 function propNodes({ model, scale, stretch }, pose, t, swung = null) {
   // stretched first and tipped after, about the middle it then has: the other way round, a tipped prop would lean out of square
   const pivot = model.pivot.map((v, i) => v * stretch[i]), lean = leaning(pose), tipped = placed(pivot, [pose.tilt + lean.ahead, 0, -lean.aside]);
   const root = inside(placed(pose.at, [0, pose.turn, 0], sizeOf(scale, pose)), inside(tipped, placed(pivot.map((v) => -v), [0, 0, 0], stretch)));
-  const state = { ...pose.dials, time: t, shown: pose.scale > 0.001 ? 1 : 0, glow: pose.glow };
-  return { nodes: nodesAt(model.nodes, root, state, null, swung), state };
+  // what has eyes has them open: nobody shuts a thing's
+  const state = { ...pose.dials, time: t, lids: 1, shown: pose.scale > 0.001 ? 1 : 0, glow: pose.glow }, figure = model.body && figureOf(model, state);
+  if (!figure) return { nodes: nodesAt(model.nodes, root, state, null, swung), state };
+  const own = { ...state, ...figure.hands }, rig = (n) => { const put = figure.rig(n); return put?.m ? { m: inside(root, put.m) } : put; };
+  return { nodes: nodesAt(model.nodes, root, own, rig, swung), state: own };
 }
 
 /** A node taken along by what it is on: `by` takes all of it from where it would be to where it is. */
