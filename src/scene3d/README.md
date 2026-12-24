@@ -53,7 +53,11 @@ acts: [{ who: 'phone', at: 3, to: { beside: 'mug', side: 'left' }, by: 'leap' },
   What only grazes an edge, by less than two thousandths of its size, goes past it, so a lid written as wide as its jar goes over it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
 
 **The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
-and `<name>.face` is a thing a shot can be on.
+and `<name>.face` is a thing a shot can be on. A model can say it (`body.face`, src/model3d/README.md), and `on` which part it goes with: the camera
+and whoever looks at them then know where the face is when they bow. `follow: true` keeps it in the picture as they do; a shot that does not is told if it is cut off.
+
+**What is sharp.** On someone, or on their face, it is their eyes, wherever the camera stands; on several, the plane between theirs; on a thing, its middle. It stays so
+as a held camera creeps in. `focus` names something else, `'all'` has all of it sharp, and `blur` is how soft the rest is.
 
 **Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
 `model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
@@ -79,6 +83,11 @@ what, and which fronts will show as stripes ([../check3d](../check3d/README.md))
 `'leap'` with how `high`, or `'walk'`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
 worked out: the mouth from the words, blinks and nods, breathing; someone with no looks of their own looks at whoever is
 speaking, and at the viewer when it is their turn; a `point` goes to what they look at, with the arm on that side.
+
+**A mood** is one of nine for every face (`calm`, `happy`, `sad` …), four numbers a renderer draws. One of the cast whose model has `moods` of its own has those
+instead: `{who: 'ana', at: 3, mood: 'hopeful', much: 0.6, seconds: 2}` turns its dials, eyes first and the back last, `much` of the way (all of it when left out), in
+as long as it takes unless `seconds` says. The next mood takes back what it does not turn itself, and what one had not come to yet when the next began it never does.
+A `set` at the same moment wins. All the moods of a scene come to at most `SCENE3D_LIMITS.turns` turns of a dial.
 
 **A walk** is for one of the cast with legs: its model's (`body: {legs}`), or the usual ones when it has no model.
 
@@ -134,6 +143,7 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `check.js` | what is wrong with them, for the author |
 | `checkWalks.js` | what is wrong with the walks |
 | `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
+| `feel.js` | a mood on a model's own dials: what turns, when, and what the next mood takes back |
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
 | `softly.js` | what hangs and swings in each thing, at a moment: who wears which cloth, and what it stays out of |

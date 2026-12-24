@@ -25,6 +25,9 @@ export const nearLimit = (lens, p, r = 0) => 1e-12 * Math.max(r, ...lens.eye.map
 /** A point in the camera's axes: side, up, depth. */
 export const inCamera = (lens, p) => { const d = sub(p, lens.eye); return [dot(d, lens.right), dot(d, lens.up), dot(d, lens.forward) + 0]; };
 
+/** How deep a thing's part to look at is, its middle being at `depth`. A camera that is in the thing has no such part: it looks no nearer than half way to the middle. */
+export const lookedAt = (depth, near = 0) => depth - Math.min(near, depth / 2);
+
 /** Where a point lands: {x, y, depth}. At or behind the camera it lands nowhere, and x and y are null. */
 export function landing(lens, p) {
   const [x, y, depth] = inCamera(lens, p);

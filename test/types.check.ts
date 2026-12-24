@@ -553,6 +553,12 @@ import type { FootChange, FootPose, Legs3d, Travel, WalkSteps } from 'footprint-
 const stepsPlan: Scene3dPlan = planScene3d({ seconds: 6, cast: [{ name: 'ana' }], acts: [{ who: 'ana', at: 1, to: [2, 0, 0], by: 'walk' }], shots: [{ at: 0, on: 'ana' }] }), walkBy: Travel = 'walk';
 const stepsOf: WalkSteps | undefined = stepsPlan.moves.ana?.places[0]?.walk, footChange: FootChange | undefined = stepsPlan.moves.ana?.feet?.left[0], walkLegs: Legs3d | null | undefined = stepsPlan.cast[0]?.legs, footNow: FootPose | undefined = poseAt3d(stepsPlan, 2).cast.ana?.feet?.right;
 export const walkedIn3d: unknown[] = [walkBy, stepsOf?.lead, footChange && 'land' in footChange ? footChange.to.at : footChange?.at, walkLegs?.hip, footNow?.roll, readModel(chestModel).body?.legs?.sole.toe, gestureAt([], 1, null, { left: { raise: 10 } }).left.raise];
+// a model with moods, arms and a face of its own, and how much of a mood is shown
+const feelingModel: Model3d = { paints: { a: '#ffffff' }, dials: { brow: 0 }, body: { neck: [0, 2, 0], face: { at: 2.4, r: 0.4, on: 'head' }, arms: { at: [1, 1.8, 0], long: [1, 1], on: 'chest' } }, moods: { order: [{ dials: ['brow'], after: 0, seconds: 0.3 }], of: { wistful: { set: { brow: 1 }, pace: 1.4, beats: [{ after: 1, seconds: 0.2, set: { brow: 0.4 } }] } } }, parts: [{ name: 'chest', ball: 1, paint: 'a' }, { name: 'head', ball: 0.4, paint: 'a' }] };
+const feelingPlan: Scene3dPlan = planScene3d({ seconds: 4, models: { it: feelingModel }, cast: [{ name: 'it', model: 'it' }], acts: [{ who: 'it', at: 1, mood: 'wistful', much: 0.6 }], shots: [{ at: 0, on: 'it.face' }] });
+export const feeling3d: unknown[] = [feelingPlan.models.it?.moods?.of.wistful?.pace, feelingPlan.cast[0]?.head.on?.unit, readModel(feelingModel).body?.arms?.on?.left.node, readModel(feelingModel).body?.face?.on?.at, SCENE3D_LIMITS.turns];
+// @ts-expect-error `much` is a mood's
+export const muchOfALook: Act3d = { who: 'it', at: 1, look: 'camera', much: 0.5 };
 // @ts-expect-error a part is one shape
 export const twoShapes: Part3d = { box: [1, 1, 1], ball: 1, paint: 'gold' };
 

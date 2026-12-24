@@ -4,7 +4,7 @@
  * unless it says otherwise; `shift` slides the picture by a share of the frame, right and up. `frameOf` turns a shot into one.
  */
 import { FAR, deepFreeze, orRefuse, pointOf, readAll } from './fields.js';
-import { add, dot, mul, sub } from './lens.js';
+import { add, dot, lookedAt, mul, sub } from './lens.js';
 import { sceneFrom } from './scene.js';
 import { shotFrom } from './readShot.js';
 import { LENSES, shareOf, shiftTo, viewFrom } from './views.js';
@@ -66,9 +66,15 @@ export function shotCamera(rawShot, scene, f, at = '') {
   const view = viewFrom(shot.from, f, here('from')), focal = LENSES[shot.lens], distance = flat ? 2 * radius * focal / shareOf(shot.size) : distanceFor(radius, shareOf(shot.size), focal);
   if (distance > FAR) return f.say(here('on'), `would need the camera ${distance} away: make the subject smaller or the size wider`);
   const camera = { target: centre, azimuth: view.azimuth, elevation: view.elevation, distance, focal, aperture: shot.focus === 'all' ? 0 : apertureFor(distance) * (shot.blur ?? 1), ...(shot.place === undefined ? {} : { shift: shiftTo(shot.place) }) };
-  if (!shot.focus || shot.focus === 'all' || shot.on.includes(shot.focus) && shot.on.length === 1) return camera;
+  if (shot.focus === 'all') return camera;
+  if (!shot.focus || shot.on.includes(shot.focus) && shot.on.length === 1) {
+    // several things share the plane between them
+    const near = shot.on.reduce((sum, n) => sum + (scene.things.find((t) => t.name === n).near ?? 0), 0) / shot.on.length;
+    return near ? { ...camera, focus: lookedAt(distance, near) } : camera;
+  }
+  const { at: place, near } = scene.things.find((t) => t.name === shot.focus);
   const ce = Math.cos(view.elevation), back = [ce * Math.sin(view.azimuth), Math.sin(view.elevation), ce * Math.cos(view.azimuth)], eye = add(centre, mul(back, distance));
-  const focus = dot(sub(scene.things.find((t) => t.name === shot.focus).at, eye), mul(back, -1));
+  const focus = lookedAt(dot(sub(place, eye), mul(back, -1)), near);
   return focus > 0 ? { ...camera, focus } : f.say(here('focus'), `"${shot.focus}" is behind the camera from ${view.name}: focus on what it can see`);
 }
 

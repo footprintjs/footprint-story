@@ -7,6 +7,7 @@
  * What stands on another goes along with it (ride.js): its own changes are told as though that had stood still since it got there.
  */
 import { shortestTurn } from '../geom/angles.js';
+import { moodsOf, setsOf } from './feel.js';
 import { planFeet } from './feet.js';
 import { goingBy, timed } from './go.js';
 import { dialsAt, ownPlace, placesIn } from './put.js';
@@ -141,14 +142,16 @@ function trackOf(thing, mine, tracks, words, placed) {
  * Where everything in a scene is over time: {moves, placed}. `moves` are the tracks by name, {start, places, turns, tilts, shows, glows, dials, feet, rides?}, and `placed` what each place in words came
  * to: [{who, at, on, part, side, place, told}]. `models` are the scene's own drawings, which only those words need; `say(at, message)` is told of one that cannot be.
  */
-export function planMoves({ cast, props, acts }, models = {}, say = () => null) {
+export function planMoves({ cast, props, acts, models: known = {} }, models = {}, say = () => null) {
   const things = [...cast, ...props], tracks = {}, done = new Set(), placed = [];
   /** Plans a thing once, what it is told from first; false while that waits for this one. */
   const plan = (name) => {
     if (done.has(name)) return true;
     if (doing.has(name)) return false;
     doing.add(name);
-    trackOf(things.find((x) => x.name === name), acts.filter((a) => a.who === name), tracks, words, placed);
+    const thing = things.find((x) => x.name === name), own = acts.filter((a) => a.who === name), moods = cast.includes(thing) ? moodsOf(known, thing) : null;
+    // what is felt first, so that what is set by hand at that moment stays
+    trackOf(thing, moods ? [...setsOf(own, moods, thing.dials), ...own].sort((a, b) => a.at - b.at) : own, tracks, words, placed);
     done.add(name);
     return true;
   };

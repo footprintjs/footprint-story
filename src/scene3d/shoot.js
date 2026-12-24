@@ -18,6 +18,9 @@ import { bodyOf, flatOf, sceneAt, wayOf } from './things.js';
  *  a share of the distance. `views` are tried in this order when a shot names none (viewsFor). Starting choices, ours. */
 export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: FLOOR, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
 
+/** A camera that creeps up to what it is focused on stays at least this share of the way off it. */
+const LEAST_FOCUS = 0.1;
+
 const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.place === undefined ? {} : { place: s.place }), ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
 /** Everything a shot names, its focus too. */
 const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : [])];
@@ -60,7 +63,11 @@ function driftedAt(segment, t) {
   const { camera, drift, landed, until } = segment;
   if (!drift || until <= landed) return camera;
   const u = minJerk((t - landed) / (until - landed)), k = SHOOTING.drift * u;
-  if (drift === 'in' || drift === 'out') { const by = drift === 'in' ? 1 - k : 1 + k; return { ...camera, distance: camera.distance * by, focus: (camera.focus ?? camera.distance) * by }; }
+  if (drift === 'in' || drift === 'out') {
+    const by = drift === 'in' ? 1 - k : 1 + k, distance = camera.distance * by;
+    // what is sharp stays where it is, so its depth changes by as much as the camera goes, and never to nothing
+    return { ...camera, distance, focus: camera.focus === undefined ? distance : Math.max(camera.focus * LEAST_FOCUS, camera.focus + distance - camera.distance) };
+  }
   const side = (drift === 'right' ? 1 : -1) * SHOOTING.slide * u * camera.distance;
   return { ...camera, target: [camera.target[0] + side * Math.cos(camera.azimuth), camera.target[1], camera.target[2] - side * Math.sin(camera.azimuth)] };
 }

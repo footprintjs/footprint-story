@@ -10,20 +10,25 @@
  * the knees take it up. A body that walks says where each foot is. In the air there is no ground, so the feet hang from the body.
  */
 import { NOWHERE, alongFrom, inside, placed, pointIn, wayIn } from './matrix.js';
+import { placeOf } from './nodes.js';
 
 const DEG = Math.PI / 180, SIDES = Object.freeze({ left: 1, right: -1 });
 const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
 const plus = (...list) => [0, 1, 2].map((i) => list.reduce((n, [k, v]) => n + k * v[i], 0));
 
-/** An arm's two pieces in the body's own space: {elbow, wrist, front} from its angles. `twist` 0 bends the elbow forward, 90 out and up. */
-export function armAt({ at, long }, side, { raise, out, bend, twist = 0 }) {
+/** Where each arm starts, {left, right}, for a body whose arms are `on` a part: that part took them along as its dials, and those of what it is in, moved it. Null for one whose arms start where it
+ *  says. WHY the place and not the turning: a back that leans takes its shoulders with it, and the arms still hang down. */
+export const shouldersAt = (body, nodes, state) => (body?.arms?.on ? Object.fromEntries(Object.entries(body.arms.on).map(([side, { node, at }]) => [side, pointIn(placeOf(nodes, node, state), at)])) : null);
+
+/** An arm's two pieces in the body's own space: {elbow, wrist, front} from its angles. `twist` 0 bends the elbow forward, 90 out and up. It starts at `from`, or where the body says. */
+export function armAt({ at, long }, side, { raise, out, bend, twist = 0 }, from = null) {
   const s = SIDES[side], sin = (d) => Math.sin(d * DEG), cos = (d) => Math.cos(d * DEG);
   const hang = [0, -cos(raise), sin(raise)], ahead = [0, sin(raise), cos(raise)], aside = [s, 0, 0];
   const upper = plus([cos(out), hang], [sin(out), aside]), away = plus([-sin(out), hang], [cos(out), aside]);
   const flex = plus([cos(twist), ahead], [sin(twist), away]), third = plus([-sin(twist), ahead], [cos(twist), away]);
-  const lower = plus([cos(bend), upper], [sin(bend), flex]), from = [at[0] * s, at[1], at[2]];
-  const elbow = plus([1, from], [long[0], upper]), wrist = plus([1, elbow], [long[1], lower]);
-  return { shoulder: from, elbow, wrist, tip: plus([1, wrist], [1, lower]), front: ahead, palm: plus([-cos(twist) * sin(bend), upper], [cos(twist) * cos(bend), flex], [-sin(twist), third]) };
+  const lower = plus([cos(bend), upper], [sin(bend), flex]), shoulder = from ?? [at[0] * s, at[1], at[2]];
+  const elbow = plus([1, shoulder], [long[0], upper]), wrist = plus([1, elbow], [long[1], lower]);
+  return { shoulder, elbow, wrist, tip: plus([1, wrist], [1, lower]), front: ahead, palm: plus([-cos(twist) * sin(bend), upper], [cos(twist) * cos(bend), flex], [-sin(twist), third]) };
 }
 
 /** Where a knee goes between a hip and an ankle, bending towards `front`; a leg that cannot reach is straight. */
@@ -65,14 +70,15 @@ export function sinkOf(body, { root, ground, feet, size }) {
  * The places of every limb piece in the scene, by the piece's name: {m}. `root` is the body's place, `ground` where it stands
  * (its foot and the way it faces, nothing else), `out` how far its limbs are out (0 folded away … 1), `air` 0 on the ground … 1 off it.
  * `feet` says where each foot stands by itself, {left: {at, turn, roll}, right}, as `ground` says it for both; null when both stand under the body.
+ * `shoulders` says where each arm starts (shouldersAt); null when both start where the body says.
  * `head` is how a head on a neck is turned, in degrees; what is given for it is that turn about the neck, in the model's own space.
  */
-export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, feet = null, head = [0, 0, 0] }) {
+export function limbsAt(body, { root, ground, arms, out = 1, air = 0, size = 1, feet = null, head = [0, 0, 0], shoulders = null }) {
   const places = body.neck ? { head: inside(placed(body.neck, head), placed(body.neck.map((v) => -v))) } : {}, front = wayIn(root, [0, 0, 1]), k = Math.max(1e-4, out);
   for (const side of ['left', 'right']) {
     const s = SIDES[side];
     if (body.arms) {
-      const a = armAt(body.arms, side, arms[side]), fold = (p) => pointIn(root, mix(a.shoulder, p, k)), S = fold(a.shoulder), E = fold(a.elbow), W = fold(a.wrist);
+      const a = armAt(body.arms, side, arms[side], shoulders?.[side]), fold = (p) => pointIn(root, mix(a.shoulder, p, k)), S = fold(a.shoulder), E = fold(a.elbow), W = fold(a.wrist);
       places[`arm ${side} upper`] = alongFrom(S, E, wayIn(root, a.front), [k * size, k * size, k * size]);
       places[`arm ${side} lower`] = alongFrom(E, W, wayIn(root, a.palm), [k * size, k * size, k * size]);
       places[`hand ${side}`] = alongFrom(W, fold(a.tip), wayIn(root, a.palm), [k * size, k * size, k * size]);

@@ -90,6 +90,13 @@ test('a skin and a cloth have the hole they are given, or that of the group they
   assert.ok(filmed(beast()).objects.every((o) => o.hole === undefined));
 });
 
+test('a skin is as smooth far from the middle of a scene as in it', () => {
+  const stood = (at) => pointsAt(filmed(beast(), { cast: [{ name: 'bo', model: 'beast', at }] }), 1), here = stood([0, 0, 0]);
+  for (const far of [[30, 0, 0], [-400, 0, 900]]) stood(far).forEach((v, i) => near(v - far[i % 3], here[i], 3e-5, `point ${Math.floor(i / 3)} at ${far}`));
+  const { share } = of(filmed(beast()), 'skin').solids[0].carried;
+  for (let p = 0; p < share.length; p += 4) { near(share.slice(p, p + 4).reduce((n, v) => n + v, 0), 1, 1e-12); assert.ok(share.slice(p, p + 4).every((v) => v >= 0)); }
+});
+
 test('two of one model share a skin, and each goes its own way', () => {
   const models = { beast: beast() }, built = buildScene3d(planScene3d({ seconds: 2, models, cast: [{ name: 'bo', model: 'beast' }, { name: 'mo', model: 'beast', at: [1, 0, 0] }], shots: [{ at: 0, on: ['bo', 'mo'] }] }), models), [a, b] = built.objects.filter((o) => o.solids[0].kind === 'skin'), at = drawScene3d(built, 1).at;
   assert.equal(a.solids[0].points, b.solids[0].points); near(middleOf(bentBy(b.solids[0], at[b.name]), () => true)[0] - middleOf(bentBy(a.solids[0], at[a.name]), () => true)[0], 1, 0.05);

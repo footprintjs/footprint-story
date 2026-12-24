@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.54.0 — a body that feels
+
+- **A model can have moods of its own** (`footprint-story/model3d`): `moods: {order, of: {hopeful: {set: {brow: 0.6, nod: -0.2}, pace, beats}}}`. A scene's
+  `mood` act then turns its dials, the eyes first and the back last, `much` of the way, and goes on with a sob or a breath let go. Until now a mood was four
+  numbers of a face, and nothing below the neck knew of it. A model without moods is planned as before.
+- **Arms start from a part** (`body.arms.on`): shoulders that rise, or a back that sinks, take them along.
+- **A face goes with a part** (`body.face: {at, r, on}`): the camera knows where it is when a dial takes the head down, `follow: true` goes with it, and a shot it
+  leaves is told.
+- **Fixed: a shot of someone is sharp at the eyes.** It was sharp in the middle of the head, which close up left the face soft. On several people it is the plane
+  between them. In the shot door a ball may say `near` for this. The numbers a plan has for `focus` are others than before for every shot of one of the cast.
+- **Fixed: what is sharp stays sharp as a held camera creeps in or out.** The focus was scaled with the distance and not moved with the camera.
+- **Fixed: every point of a skin is carried whole.** Its few largest shares were rounded and could come to a little less or more than 1, so far from the model's
+  zero a skin that stood still was drawn a hair off.
+
 ## 0.53.0 — places in words
 
 - **A place may be words** (`footprint-story/scene3d`): `at: {on: 'table'}`, `{on: 'books', off: [0.03, 0]}`, `{beside: 'books', side: 'left', gap: 0.04}`,
