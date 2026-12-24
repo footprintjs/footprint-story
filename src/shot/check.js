@@ -41,12 +41,15 @@ function facingOf(lens, { n, thing }) {
 /** A thin lens: a point at this depth spreads to this radius in pixels. The same law a depth blur in a flat film follows. */
 const blurAt = (lens, camera, depth) => (camera.aperture ? camera.aperture * lens.k * Math.abs(1 / depth - 1 / camera.focus) : 0);
 
+/** How deep the part of a thing to look at is. */
+const sharpAt = (lens, { solid: { thing }, box }) => lookedAt(thing.look ? dot(sub(thing.look, lens.eye), lens.forward) : box.depth, thing.near);
+
 function rowOf(lens, camera, subject, others) {
   const { solid, box } = subject, name = solid.thing.name;
   if (box.state !== 'seen') return { name, state: box.state, depth: round(box.depth), inFrame: 0, height: 0, sides: [], blockers: [], through: [], blur: 0, facing: null, area: false };
   const sides = sidesPast(lens, box), kept = shareInFrame(lens, subject), inFrame = shareOf(sides.length && kept >= 1 ? 1 - 1 / FOUR : kept), height = (box.y1 - box.y0) / lens.h;
   const { blockers, through } = inFrame > 0 ? blockersOf(lens, subject, others) : { blockers: [], through: [] };
-  return { name, state: 'seen', depth: round(box.depth), inFrame, height: round(height), sides, blockers: blockers.map((b) => ({ name: b.name, share: shareOf(b.share) })), through, blur: round(blurAt(lens, camera, lookedAt(box.depth, solid.thing.near))), facing: facingOf(lens, solid), area: box.x1 > box.x0 && box.y1 > box.y0 };
+  return { name, state: 'seen', depth: round(box.depth), inFrame, height: round(height), sides, blockers: blockers.map((b) => ({ name: b.name, share: shareOf(b.share) })), through, blur: round(blurAt(lens, camera, sharpAt(lens, subject))), facing: facingOf(lens, solid), area: box.x1 > box.x0 && box.y1 > box.y0 };
 }
 
 const union = (boxes) => boxes.reduce((a, b) => ({ y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) }));

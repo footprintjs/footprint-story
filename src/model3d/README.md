@@ -166,18 +166,18 @@ takes the head down. What a look turns by itself is not counted: a few centimetr
 **What it feels.** A model with moods shows them its own way, by its own dials:
 
 ```js
-dials: { lids: 0, brow: 0, nod: 0, back: 0 },
+dials: { droop: 0, brow: 0, nod: 0, back: 0 },
 moods: {
-  order: [{ dials: ['lids', 'brow'], after: 0, seconds: 0.2 }, { dials: ['nod'], after: 0.3, seconds: 0.6 }, { dials: ['back'], after: 0.5, seconds: 0.9 }],
-  of: { sad: { set: { lids: 0.5, brow: 0.8, nod: 0.6, back: 0.7 }, pace: 1.8 },
+  order: [{ dials: ['droop', 'brow'], after: 0, seconds: 0.2 }, { dials: ['nod'], after: 0.3, seconds: 0.6 }, { dials: ['back'], after: 0.5, seconds: 0.9 }],
+  of: { sad: { set: { droop: 0.5, brow: 0.8, nod: 0.6, back: 0.7 }, pace: 1.8 },
         shaken: { set: { brow: 1 }, beats: [{ after: 1, seconds: 0.2, set: { nod: 0.4 } }, { after: 1.3, seconds: 0.4, set: { nod: 0 } }] } },
 }
 ```
 
 `order` is the order any change goes through the body in, seconds after the mood begins: a face that changes all at once is a mask being swapped, so the eyes go first
 and the back last. A dial no group has takes 0.35 s from the start. `pace` 2 takes twice as long. `beats` are what goes on once it is there, a sob, a breath let go.
-A dial a mood does not name goes back to where it rests; `calm` is all of them at rest, and is there without being written. What a dial does is the model's:
-this only says which, how far and when. A scene plays them (src/scene3d/README.md).
+`calm` is there without being written: a mood that names no dial. A mood takes back what the one before it turned and it does not name, but not what a scene's own `set`
+turned: a lid that was opened by hand stays open. What a dial does is the model's: this only says which, how far and when. A scene plays them (src/scene3d/README.md).
 
 **Counted before it is built.** Repeats inside repeats multiply, so a model says how many shapes it makes before one is
 made, and more than `MODEL_LIMITS.parts` is refused. What is slow to make or to move has limits of its own, `SOFT_LIMITS`: 12 skins, 200 shapes

@@ -8,25 +8,24 @@
 import { minJerk } from '../timing/minJerk.js';
 import { shotCamera } from '../shot/camera.js';
 import { orRefuse, readAll } from '../shot/fields.js';
+import { dot, refocused } from '../shot/lens.js';
 import { planCameraMove, sampleCameraMove } from '../shot/move.js';
 import { readScene } from '../shot/scene.js';
 import { FLOOR, mendFor, raised } from './mend.js';
 import { faultsAt } from './seen.js';
-import { bodyOf, flatOf, sceneAt, wayOf } from './things.js';
+import { bodyOf, bowOf, faceName, flatOf, sceneAt, wayOf } from './things.js';
 
 /** `drift` is how far a held shot creeps, as a share of its distance, over the whole hold; `floor` how high the eye stays, as
  *  a share of the distance. `views` are tried in this order when a shot names none (viewsFor). Starting choices, ours. */
 export const SHOOTING = Object.freeze({ drift: 0.08, slide: 0.05, floor: FLOOR, views: Object.freeze(['front', 'front-left', 'front-right', 'front high', 'front-left high', 'front-right high', 'left', 'right']) });
 
-/** A camera that creeps up to what it is focused on stays at least this share of the way off it. */
-const LEAST_FOCUS = 0.1;
-
+const DEG = Math.PI / 180;
 const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, ...(s.place === undefined ? {} : { place: s.place }), ...(s.focus ? { focus: s.focus } : {}), ...(s.blur === undefined ? {} : { blur: s.blur }) });
 /** Everything a shot names, its focus too. */
 const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : [])];
 
-/** The one thing a shot's lens is on: what it says, or what it is on when that is one thing; null for the plane between several, and when all of it is sharp. */
-const lensOn = (s) => (s.focus ? (s.focus === 'all' ? null : s.focus) : s.on.length === 1 ? s.on[0] : null);
+/** What a shot's lens is on: what it says, or else all it is on, and then it is sharp at the plane between them; nothing when all of the picture is sharp. */
+const lensOn = (s) => (s.focus === 'all' ? [] : s.focus ? [s.focus] : s.on);
 
 /** When what a shot is on has come to rest in it: the end of the last travel that starts before the next view, its own or of what it is on then. */
 export const restsAt = (moves, on, from, until) => on.reduce((t, name) => lastRest(moves, bodyOf(name), t, from, until), from);
@@ -52,13 +51,15 @@ function clearView(plan, s, view, when) {
   return best ?? orRefuse(refused, '3D scene');
 }
 
-/** The view of a shot: {camera, from}. WHY framed where its subject comes to rest: a held camera waits where the action
+/** The view of a shot: {camera, from, framed}, `framed` the moment it is put right for. WHY framed where its subject comes to rest: a held camera waits where the action
  *  arrives, so a body walks into the picture and not out of it. One that follows is framed where the subject is as it lands. */
 function viewOf3d(plan, i, landed, raise, until) {
   const s = plan.shots[i], when = s.follow ? landed : Math.min(until, restsAt(plan.moves, s.on, landed, until));
   const scene = readScene(sceneAt(plan, plan.moves, when, namedBy(s), s.on)), view = (from) => readAll((f) => shotCamera(wordsOfShot(s, from), scene, f, `shots[${i}]`));
+  // from higher up, what the lens is on is as deep as it is from there; what is behind the camera then leaves the lens as it was
+  const lifted = (camera) => { const up = raised(camera), { value } = view({ azimuth: up.azimuth / DEG, elevation: up.elevation / DEG }); return value ? { ...value, azimuth: up.azimuth, elevation: up.elevation } : up; };
   const { from, camera } = s.chosen ? clearView(plan, s, view, when) : { from: s.from, camera: orRefuse(view(s.from), '3D scene') };
-  return { from, camera: raise ? raised(camera) : camera };
+  return { from, camera: raise ? lifted(camera) : camera, framed: when };
 }
 
 /** A held camera creeping at t: in or out along its look, or to a side, from rest to rest. */
@@ -69,7 +70,7 @@ function driftedAt(segment, t) {
   if (drift === 'in' || drift === 'out') {
     const by = drift === 'in' ? 1 - k : 1 + k, distance = camera.distance * by;
     // what is sharp stays where it is, so its depth changes by as much as the camera goes, and never to nothing
-    return { ...camera, distance, focus: camera.focus === undefined ? distance : Math.max(camera.focus * LEAST_FOCUS, camera.focus + distance - camera.distance) };
+    return { ...camera, distance, focus: camera.focus === undefined ? distance : refocused(camera.focus, distance - camera.distance) };
   }
   const side = (drift === 'right' ? 1 : -1) * SHOOTING.slide * u * camera.distance;
   return { ...camera, target: [camera.target[0] + side * Math.cos(camera.azimuth), camera.target[1], camera.target[2] - side * Math.sin(camera.azimuth)] };
@@ -89,12 +90,29 @@ export function sharesAt(segments, t) {
   return [{ shot: i - 1, share: 1 - progress }, { shot: i, share: progress }];
 }
 
+/** The way a camera looks. */
+export const wayInto = ({ azimuth, elevation }) => { const c = Math.cos(elevation); return [-c * Math.sin(azimuth), -Math.sin(elevation), -c * Math.cos(azimuth)]; };
+/**
+ * How much deeper whom a shot's lens is on have taken their heads since a moment, by their own dials. WHY only by those: a lens that is held on someone goes with them as they bow, and stays
+ * where it is when they walk away. A camera that goes with that very face has gone as deep itself.
+ */
+function bowedBy(scene, { focus = [], follow }, from, t, into) {
+  return focus.reduce((n, name) => n + (follow === faceName(bodyOf(name)) ? 0 : dot(bowOf(scene, bodyOf(name), from, t), into)), 0) / (focus.length || 1);
+}
+
 /** The camera at t: flying, or held with its creep, and carried along with what it follows. `scene` is the plan as far as it is
  *  made: its cast and its moves. WHY a flight is carried at both
  *  ends: one that leaves a moving thing lets go of it as it goes, and one that lands on a moving thing is taken up by it, so
  *  the camera has no sudden start and its subject stays in sight. */
 export function cameraAt(segments, scene, t) {
-  const now = segments[nowAt(segments, t)];
+  const i = nowAt(segments, t), camera = placedAt(segments[i], scene, t), into = wayInto(camera);
+  // a flight starts from the lens as it was then
+  const deeper = sharesAt(segments, t).reduce((n, { shot, share }) => n + share * bowedBy(scene, segments[shot], shot === i ? segments[shot].framed : segments[i].at, t, into), 0);
+  return deeper ? { ...camera, focus: refocused(camera.focus, deeper) } : camera;
+}
+
+/** That camera with its lens as it was framed. */
+function placedAt(now, scene, t) {
   if (now.move && t < now.landed) {
     const { camera, progress } = sampleCameraMove(now.move, t - now.at);
     const left = now.leaves ? shifted(camera, goneBy(scene, now.leaves, now.at, t), 1 - progress) : camera;
@@ -127,14 +145,14 @@ function segmentOf(plan, segments, i, fixes) {
     // framed where things stand when it lands, and when that is depends on the flight: one more look settles it
     let shot = fly(s.at + (seconds ?? 1.5));
     if (shot.move.kind !== 'cut') shot = fly(s.at + shot.move.seconds);
-    if (shot.move.kind !== 'cut') return { ...base, do: 'fly', from: shot.from, landed: s.at + shot.move.seconds, camera: shot.move.to, move: shot.move, reason: shot.move.reason };
+    if (shot.move.kind !== 'cut') return { ...base, do: 'fly', from: shot.from, landed: s.at + shot.move.seconds, framed: shot.framed, camera: shot.move.to, move: shot.move, reason: shot.move.reason };
     reason = shot.move.reason;
   }
-  const { from, camera } = viewOf3d(plan, i, s.at, raise, until);
-  return { ...base, do: 'cut', from, landed: s.at, camera, move: null, reason };
+  const { from, camera, framed } = viewOf3d(plan, i, s.at, raise, until);
+  return { ...base, do: 'cut', from, landed: s.at, framed, camera, move: null, reason };
 }
 
-/** The shots as segments, end to end: [{at, landed, until, do, on, focus, from, camera, move, drift, follow, leaves, reason}], as far
+/** The shots as segments, end to end: [{at, landed, framed, until, do, on, focus, from, camera, move, drift, follow, leaves, reason}], as far
  *  as the first that needs putting right with a fix it was not given. `soFar` is what an earlier call gave, whose last shot the
  *  newest fix is for: the shots before it are settled and stay as they are. */
 export function planShooting(plan, fixes = [], soFar = []) {

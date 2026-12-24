@@ -56,10 +56,11 @@ acts: [{ who: 'phone', at: 3, to: { beside: 'mug', side: 'left' }, by: 'leap' },
 and `<name>.face` is a thing a shot can be on. A model can say it (`body.face`, src/model3d/README.md), and `on` which part it goes with: the camera
 and whoever looks at them then know where the face is when they bow. `follow: true` keeps it in the picture as they do; a shot that does not is told if it is cut off.
 
-**What is sharp.** On someone, or on their face, it is their eyes, wherever the camera stands; on several, the plane between theirs; on a thing, its middle. It stays so
-as a held camera creeps in. `focus` names something else, `'all'` has all of it sharp, and `blur` is how soft the rest is.
-The plan has the head as the body and its dials take it. A drawing also knows where a look has turned it, so `drawScene3d(…).camera.focus` is at the eyes that are drawn, for a model with a
-`body.face` on a part or on a neck; `poseAt(…).camera.focus` is the plan's.
+**What is sharp.** On someone, or on their face, it is their eyes, as far before the middle of the head as most eyes are; on several, the plane between theirs; on a thing, its middle.
+`focus` names something else, `'all'` has all of it sharp, and `blur` is how soft the rest is. A held camera that creeps in keeps it sharp, and goes with a head as its own dials take it, a nod or a
+back that bows; who walks out of it goes soft, and is told. Where the head is, is what the model's `body.face` or the scene's `head` says: with neither it is taken to be where most have it.
+The plan does not know where a look has turned the head. The drawing does, so `drawScene3d(…).camera.focus` is at the eyes that are drawn, for a model with a
+`body.face` on a part or on a neck; `poseAt(…).camera.focus` is the plan's. A shot that names no `from` is from the first side on which what it is on is clear and sharp, or else from the one with least wrong.
 
 **Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
 `model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
@@ -88,8 +89,9 @@ speaking, and at the viewer when it is their turn; a `point` goes to what they l
 
 **A mood** is one of nine for every face (`calm`, `happy`, `sad` …), four numbers a renderer draws. One of the cast whose model has `moods` of its own has those
 instead: `{who: 'ana', at: 3, mood: 'hopeful', much: 0.6, seconds: 2}` turns its dials, eyes first and the back last, `much` of the way (all of it when left out), in
-as long as it takes unless `seconds` says. The next mood takes back what it does not turn itself, and what one had not come to yet when the next began it never does.
-A `set` at the same moment wins. All the moods of a scene come to at most `SCENE3D_LIMITS.turns` turns of a dial.
+as long as it takes unless `seconds` says: that is for the whole body, so a mood of the eyes alone is over sooner. The next mood takes back what it does not turn itself, and what one had not come to yet when the next began it never does.
+**A dial is whose turned it last.** `set` one at the moment a mood begins, or while it is still coming, and it is yours: neither the rest of that mood nor its beats touch it.
+The next mood that names that dial takes it again; one that does not, `calm` too, leaves it as you set it, so `set` it back yourself. All the moods of a scene come to at most `SCENE3D_LIMITS.turns` turns of a dial.
 
 **A walk** is for one of the cast with legs: its model's (`body: {legs}`), or the usual ones when it has no model.
 
