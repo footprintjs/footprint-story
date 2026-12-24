@@ -91,6 +91,14 @@ function faceOn(f, nodes, { on, at }, dials, here) {
   if (isIn(nodes, found[0], (name) => LIMBS.test(name))) return f.say(here, `"${on}" is in a limb, and a face goes with the head or the body`);
   return onPart(f, nodes, found[0], [0, at, 0], dials, here);
 }
+/**
+ * Where a face is drawn, whichever way its head is turned: {node, at, to}, the middle of the head and the point as far before it as it is big, both in the own space of the part the face goes
+ * with. That is what it is `on`, or else the head on the neck. Null when it is neither, or when the part is next to nothing with its dials at rest.
+ */
+function faceAhead(nodes, { face, neck }, dials) {
+  const node = face.on ? face.on.node : neck ? nodes.findIndex((n) => n.neck) : -1, back = node < 0 ? null : undone(placeOf(nodes, node, dials));
+  return back && { node, at: pointIn(back, [0, face.at, 0]), to: pointIn(back, [0, face.at, face.r]) };
+}
 
 /**
  * Where each arm starts on what it is `on`: {left: {node, at}, right}, `at` in that part's own space, so that it starts where the body says with the dials at rest.
@@ -124,6 +132,7 @@ export function modelFrom(raw, f, at = '') {
   if (body?.neck) { if (!nodes.some((n) => n.name === 'head')) return f.say(`${here('body')}.neck`, "turns a part named 'head', and the model has none"); putOnNeck(nodes, body.neck, dials); }
   if (body?.arms?.on) { body.arms.on = onParts(f, nodes, body.arms, dials, `${here('body')}.arms.on`); if (!body.arms.on) return null; }
   if (body?.face?.on) { body.face.on = faceOn(f, nodes, body.face, dials, `${here('body')}.face.on`); if (!body.face.on) return null; }
+  if (body?.face) body.face.ahead = faceAhead(nodes, body, dials);
   if (body?.legs) body.legs.sole = soleOf(nodes, solids, body.legs.foot[1]);
   // the limbs are drawn at their joints' own zero, so they say nothing of the size: a body on legs stands from the ground up
   const limb = new Set(nodes.flatMap((n, i) => (n.name && LIMBS.test(n.name) ? [i] : []))), inLimb = (i) => i > 0 && (limb.has(i) || inLimb(nodes[i].parent));

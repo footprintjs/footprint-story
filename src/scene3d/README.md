@@ -58,6 +58,8 @@ and whoever looks at them then know where the face is when they bow. `follow: tr
 
 **What is sharp.** On someone, or on their face, it is their eyes, wherever the camera stands; on several, the plane between theirs; on a thing, its middle. It stays so
 as a held camera creeps in. `focus` names something else, `'all'` has all of it sharp, and `blur` is how soft the rest is.
+The plan has the head as the body and its dials take it. A drawing also knows where a look has turned it, so `drawScene3d(…).camera.focus` is at the eyes that are drawn, for a model with a
+`body.face` on a part or on a neck; `poseAt(…).camera.focus` is the plan's.
 
 **Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
 `model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
@@ -146,6 +148,7 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `feel.js` | a mood on a model's own dials: what turns, when, and what the next mood takes back |
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
+| `sharp.js` | the lens on the eyes that are drawn, wherever a look has turned them |
 | `softly.js` | what hangs and swings in each thing, at a moment: who wears which cloth, and what it stays out of |
 | `carried.js` | a cloth, and all round it, taken along when what wears it is stretched: a curtain that opens stays on its rail, and under its roof |
 | `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |

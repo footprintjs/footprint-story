@@ -18,6 +18,7 @@
   leaves is told.
 - **Fixed: a shot of someone is sharp at the eyes.** It was sharp in the middle of the head, which close up left the face soft. On several people it is the plane
   between them. In the shot door a ball may say `near` for this. The numbers a plan has for `focus` are others than before for every shot of one of the cast.
+  Someone who looks down at a thing has their eyes elsewhere again, which no plan knows: `drawScene3d` puts the lens on the eyes it draws.
 - **Fixed: what is sharp stays sharp as a held camera creeps in or out.** The focus was scaled with the distance and not moved with the camera.
 - **Fixed: every point of a skin is carried whole.** Its few largest shares were rounded and could come to a little less or more than 1, so far from the model's
   zero a skin that stood still was drawn a hair off.

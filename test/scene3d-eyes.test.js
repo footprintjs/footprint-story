@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { readModel } from '../model3d.js';
 import { buildScene3d, drawScene3d, planScene3d, poseAt } from '../scene3d.js';
 import { checkShot, frameOf, sceneProblems } from '../shot.js';
-import { pointIn } from '../src/model3d/matrix.js';
+import { pointIn, wayIn } from '../src/model3d/matrix.js';
 import { cameraAt } from '../src/scene3d/shoot.js';
 import { sceneAt } from '../src/scene3d/things.js';
 
@@ -62,6 +62,58 @@ test('what is sharp stays sharp as a held camera creeps in or out', () => {
   }
 });
 
+/** How deep in the picture the eyes of the head that is drawn are, by the drawing itself: a light ball whose own +z is ahead. */
+const eyesDrawn = (plan, model, t, tall = 1) => {
+  const built = buildScene3d(plan, { some: model }), ball = built.objects.find((o) => o.paint.endsWith('/light')), frame = drawScene3d(built, t), m = frame.at[ball.name], at = pointIn(m, ball.solids[0].m.slice(9)), { camera, eye } = frame;
+  const ce = Math.cos(camera.elevation), into = [-ce * Math.sin(camera.azimuth), -Math.sin(camera.elevation), -ce * Math.cos(camera.azimuth)], along = (v) => v[0] * into[0] + v[1] * into[1] + v[2] * into[2], ahead = [m[6], m[7], m[8]], faces = Math.abs(along(ahead)) / Math.hypot(...ahead);
+  return { frame, depth: along(at.map((v, i) => v - eye[i])) - 0.3 * tall * 0.7 * Math.max(0.5, faces) };
+};
+const low = [0.2, 0.7, 0.5];
+
+test('the lens is on the eyes that are drawn, though a look has turned the head, which the plan does not count', () => {
+  const off = [];
+  for (const [on, more] of [['ana.face', {}], ['ana', {}], ['ana', { focus: 'ana.face' }], ['ana.face', { follow: true }]]) for (const from of [{ azimuth: 0, elevation: 0 }, { azimuth: 50, elevation: 20 }, { azimuth: 170, elevation: 5 }]) {
+    // what its dials do to a face the plan counts, so a lens that is held on one stays; one that goes with it, or is on all of someone, is on the eyes
+    const nods = more.follow || !more.focus && on === 'ana' ? [{ at: 1, set: { nod: 0.4 }, seconds: 0.5 }] : [], model = someone(), plan = film({ acts: [{ at: 1, look: low }, ...nods], shots: [{ at: 0, on, from, size: 'close', ...more }] }, model), { frame, depth } = eyesDrawn(plan, model, 4), planned = poseAt(plan, 4).camera;
+    near(frame.camera.focus, depth, 3e-3, `${on} from ${from.azimuth}`); off.push(Math.abs(planned.focus - frame.camera.focus));
+    assert.deepEqual({ ...frame.camera, focus: 0 }, { ...planned, focus: 0 }, 'nothing else of the camera is touched');
+  }
+  assert.ok(Math.max(...off) > 0.08, `${off}`);
+});
+
+test('a lens that is held stays where it is held: who walks out of it goes soft, as the plan says', () => {
+  // the camera waits where the walk ends, three metres behind where it starts
+  const model = someone(), plan = film({ acts: [{ at: 1, to: [0, 0, -3], by: 'glide', seconds: 2 }] }, model);
+  for (const t of [0.5, 1.5, 4]) { const { frame, depth } = eyesDrawn(plan, model, t), { focus } = poseAt(plan, t).camera; near(frame.camera.focus, focus, 0.1, `at ${t}`); if (t < 1) assert.ok(focus - depth > 2, `${depth}`); }
+});
+
+test('the lens goes from one pair of eyes to the next with the flight, and never jumps', () => {
+  const model = someone(), looks = (who, to) => ({ who, at: 0, look: to }), plan = planScene3d({ seconds: 14, models: { some: model }, cast: [{ name: 'ana', model: 'some', at: [-0.3, 0, 0], height: 2 }, { name: 'bo', model: 'some', at: [0.4, 0, 0.3], height: 2 }], props: [{ name: 'cup', at: [0, 1.2, 1.2], size: [0.4, 0.4, 0.4], round: true }],
+    acts: [looks('ana', low), looks('bo', low)], shots: [{ at: 0, on: 'ana.face', from: 'front', size: 'medium' }, { at: 3, on: 'bo.face', from: 'front', size: 'medium', seconds: 1.2 }, { at: 4.2, on: 'cup', from: 'front', size: 0.3, seconds: 2 }, { at: 9, on: 'ana', from: 'front', size: 'close', seconds: 2 }] });
+  const built = buildScene3d(plan, { some: model }), focus = (t) => drawScene3d(built, t).camera.focus, was = (t) => poseAt(plan, t).camera.focus;
+  assert.ok(plan.camera.filter((s) => s.move).length === 3 && plan.camera[1].landed === plan.camera[2].at, 'three flights, one of them on the heels of another');
+  let most = 0; for (let i = 1; i <= 14 * 60; i++) most = Math.max(most, Math.abs((focus(i / 60) - was(i / 60)) - (focus((i - 1) / 60) - was((i - 1) / 60))));
+  assert.ok(most < 0.02, `what the drawing puts right goes ${most} in one frame`);
+  assert.ok([4.2, 13].every((t) => Math.abs(focus(t) - was(t)) > 0.01), `${[4.2, 13].map((t) => focus(t) - was(t))}`); assert.equal(focus(8), was(8), 'a cup has no eyes');
+});
+
+test('where the drawing cannot know better, the lens is where the plan has it', () => {
+  const same = (plan, model) => { const built = buildScene3d(plan, { some: model }); assert.deepEqual(drawScene3d(built, 4).camera, poseAt(plan, 4).camera); }, acts = [{ at: 1, look: low }], shot = { at: 0, on: 'ana.face', from: 'front', size: 'close' };
+  const plain = someone({ at: 3.4, r: 0.6 }), { neck: _, ...body } = plain.body;
+  same(film({ acts }, { ...plain, body }), { ...plain, body });                                    // the whole body turns, and no part of it is said to have the face
+  same(film({ acts }, someone(null)), someone(null));                                              // a model that says nothing of a face
+  same(film({ acts, cast: { head: { at: 0.5 } } }), someone());                                    // an author who says where it is
+  same(film({ acts, shots: [{ ...shot, focus: 'all' }] }), someone());
+  assert.deepEqual([{}, { focus: 'all' }, { focus: 'ana' }, { on: ['ana', 'cup'] }].map((more) => film({ props: [{ name: 'cup', at: [1, 0, 0], size: [0.1, 0.1, 0.1] }], shots: [{ ...shot, ...more }] }).camera[0].focus), ['ana.face', null, 'ana', null], 'a shot says what its lens is on');
+  const kept = structuredClone(film({ acts })); delete kept.camera[0].focus; same(kept, someone());   // a plan from before a shot said what its lens is on
+  // a head on a neck is known without being said
+  const plan = film({ acts, shots: [{ ...shot, follow: true }] }, plain), { frame, depth } = eyesDrawn(plan, plain, 4); near(frame.camera.focus, depth, 3e-3);
+});
+
+test('a camera of one\'s own is taken as it is given', () => {
+  const plan = film({ acts: [{ at: 1, look: low }] }), own = { ...poseAt(plan, 4).camera, focus: 1.234 }; assert.equal(drawScene3d(buildScene3d(plan, { some: someone() }), 4, own).camera.focus, 1.234);
+});
+
 test('the shot door: a ball looked at before its middle, one thing, several, and as the focus', () => {
   const ball = (name, at, more = {}) => ({ name, at, r: 1, ...more }), one = (things, shot) => frameOf({ from: 'front', ...shot }, { things });
   const plain = one([ball('a', [0, 0, 0])], { on: 'a' }), eyes = one([ball('a', [0, 0, 0], { near: 0.7 })], { on: 'a' });
@@ -90,5 +142,13 @@ test('any dials, place and turn: the camera has the face where the drawing has i
   fc.assert(fc.property(share, share, share, place, place, fc.integer({ min: -180, max: 180 }), fc.integer({ min: 5, max: 40 }), (bow, nod, far, x, z, turn, tall) => {
     const plan = film({ cast: { at: [x, 0, z], turn, height: tall / 10, set: { bow, nod, far } } }, model);
     near(faceAt(plan, 3).at, headDrawn(plan, model, 3), 2e-3);
+  }), RUNS);
+});
+
+test('any look, dials, place and view: the lens is on the eyes that are drawn', () => {
+  const share = fc.integer({ min: 0, max: 10 }).map((v) => v / 10), place = fc.integer({ min: -20, max: 20 }).map((v) => v / 10), model = someone();
+  fc.assert(fc.property(share, share, place, place, fc.integer({ min: 0, max: 20 }), fc.integer({ min: -180, max: 180 }), fc.integer({ min: 0, max: 60 }), fc.integer({ min: 5, max: 30 }), (bow, nod, x, z, y, azimuth, elevation, tall) => {
+    const height = tall / 10, plan = film({ cast: { height, set: { bow, nod } }, acts: [{ at: 0, look: [x * height, y / 10 * height, z * height] }], shots: [{ at: 0, on: 'ana.face', from: { azimuth, elevation }, size: 'close' }] }, model), { frame, depth } = eyesDrawn(plan, model, 3, height / 2);
+    near(frame.camera.focus, depth, 3e-3 * height + 1e-3);
   }), RUNS);
 });
