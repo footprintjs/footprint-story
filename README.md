@@ -41,7 +41,7 @@ The installed tests also cover FootPrintJS 15.0.0 with Foottrace 3.3.1 and 15.2.
 If your project still uses Foottrace 2 or an older engine, keep your current Story version until you can
 upgrade the packages that read and write records together. Check that they share a single reader.
 
-Fifteen doors, nothing else. A door loads only when you import it, so a page that only captions never loads motion:
+Twenty doors, nothing else. A door loads only when you import it, so a page that only captions never loads motion:
 
 | door | what | runs |
 |---|---|---|
@@ -62,6 +62,7 @@ Fifteen doors, nothing else. A door loads only when you import it, so a page tha
 | `footprint-story/body` | a body as data: a rig of parts (the usual person from a height), a pose and where it puts each part, the centre of mass, joint limits and the facing mirror, two-bone IK in closed form, FABRIK for a longer chain, footsteps from a path (the gait from the leg) | anywhere — browser or Node; no dependencies |
 | `footprint-story/face` | acting for a face as numbers: mouth shapes from a voice's word timings (or a lip-sync tool's cues), blinks that fall between words, eyes that lead the head, moods, gestures, nods | anywhere — browser or Node; no dependencies |
 | `footprint-story/model3d` | a thing drawn in 3D as data: boxes, balls, bars, rings, turned outlines, letters and sheets that show a picture, with dials that open, slide and light them, and holes that open to what is behind; skins that bend, with fur, cloths that hang and parts that swing; a face on a screen, a robot's limbs and an animal's to start from | anywhere — browser or Node; no dependencies |
+| `footprint-story/kits3d` | ready-made 3D things by name, each a model as plain data: a person with a face, hands and clothes who walks, talks, and feels one of 18 things with the whole body | anywhere — browser or Node; no dependencies |
 | `footprint-story/scene3d` | a 3D scene as data: who is in it, what is said, what they do (walk on their own legs, turn, look, gesture), what stands on what (in words) and where the camera goes in; small tracks and the numbers of any moment out, the camera checked before anything is drawn. Any renderer draws it | anywhere — browser or Node; no dependencies |
 | `footprint-story/scene3dflow` | the 3D scene planner built as a footprintjs chart, so a run's record says why each shot flies or cuts | wherever `footprintjs` runs; needs `footprintjs`, the caller's |
 | `footprint-story` (also) | `oneLine`, `errorText`: a row of a tool's reply stays one line whatever a project's files hold | anywhere |
@@ -744,11 +745,12 @@ draws at t; `checkChoreography({drawn, ...plan.checkInput})` checks the drawn fi
 | `/choreographyflow` `runChoreographyCheck`, `runChoreographyFlow`, `choreographyFlow` | the check as a footprintjs chart, and the planners as one (0.44.0, `decide` looping back to `place` once), the drawn record kept as a summary and its digest (needs footprintjs, the caller's): [src/choreographyflow/README.md](src/choreographyflow/README.md) |
 | `/face` `planMouth`, `mouthFromCues`, `mouthShapeAt`, `planBlinks`, `lidsAt`, `gazeAt`, `dartAt`, `moodNumbersAt`, `gestureAt`, `planNods`, `nodAt`; `MOUTHS`, `MOODS`, `GESTURES` | acting for a face as numbers (0.48.0): [src/face/README.md](src/face/README.md) |
 | `/model3d` `modelProblems`, `readModel`, `faceScreen`, `robotLimbs`, `softLimbs`; `SHAPES`, `SIGNALS`, `MODEL_LIMITS`, `SOFT_LIMITS` | a drawing in 3D as data (0.48.0): [src/model3d/README.md](src/model3d/README.md) |
+| `/kits3d` `person`; `PERSON_HAIR`, `PERSON_MOODS` | a person who can act, as a model (0.55.0): [src/kits3d/README.md](src/kits3d/README.md) |
 | `/scene3d` `planScene3d`, `poseAt`, `sceneAt`, `buildScene3d`, `drawScene3d`, `bentBy`, `checkScene3d` (0.52.0); `SCENE3D_LIMITS`, `ACT_VERBS` | a 3D scene planned from an intent, any moment of it, and what a renderer draws (0.48.0): [src/scene3d/README.md](src/scene3d/README.md) |
 | `/scene3dflow` `runScene3dFlow`, `scene3dFlow`, `runCheckScene3dFlow`, `checkScene3dFlow` | that planner as a footprintjs chart, `decide` looping back to `shoot` while the camera can mend something (0.48.0; needs footprintjs, the caller's): [src/scene3dflow/README.md](src/scene3dflow/README.md) |
 | `/body` `readRig`, `humanRig`, `restPose`, `placeParts`, `centreOf`, `windowAngle`, `clampPose`, `mirrorPose`, `twoBone`, `fabrik`, `planSteps`, `gaitOf`, `PACE_FROUDE`, `WALK_RUN_FROUDE`, `STANCE_SHARE`, `DOUBLE_SHARE`, `MOST_STEPS`, `MOST_PARTS`, `MOST_CHAIN`, `MOST_LENGTH`, `REACH_TOLERANCE` | a body as data: a rig read and refused in words, the usual person (Winter's tables), forward kinematics, the centre of mass, the window rule and the one clamp, the facing mirror, two-bone IK by Kahan's angles, FABRIK for a chain of 2 to 16, footsteps from a path with the gait numbers and contact phases (0.41.0): [src/body/README.md](src/body/README.md) |
 
-Types ship with every door (`index.d.ts`, `voice.d.ts`, `motion.d.ts`, `storyboard.d.ts`, `shot.d.ts`, `isometric.d.ts`, `layout.d.ts`, `record.d.ts`, `mapflow.d.ts`, `human.d.ts`, `humanflow.d.ts`, `geometry.d.ts`, `body.d.ts`, `choreography.d.ts`, `choreographyflow.d.ts`, `face.d.ts`, `model3d.d.ts`, `scene3d.d.ts`, `scene3dflow.d.ts`). Each `src/` folder has a README saying why it exists.
+Types ship with every door (`index.d.ts`, `voice.d.ts`, `motion.d.ts`, `storyboard.d.ts`, `shot.d.ts`, `isometric.d.ts`, `layout.d.ts`, `record.d.ts`, `mapflow.d.ts`, `human.d.ts`, `humanflow.d.ts`, `geometry.d.ts`, `body.d.ts`, `choreography.d.ts`, `choreographyflow.d.ts`, `face.d.ts`, `model3d.d.ts`, `kits3d.d.ts`, `scene3d.d.ts`, `scene3dflow.d.ts`). Each `src/` folder has a README saying why it exists.
 
 ## What is guaranteed
 

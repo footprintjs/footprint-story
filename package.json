@@ -1,6 +1,6 @@
 {
   "name": "footprint-story",
-  "version": "0.54.0",
+  "version": "0.55.0",
   "description": "Shared JavaScript narration, shown/spoken text, captions, motion, human movement, framing, choreography critics, script checks and planners, line-breaking and drawing-grid primitives for StoryDeck and StoryReel, with a separate Node voice-cache entry.",
   "type": "module",
   "license": "MIT",
@@ -125,6 +125,10 @@
       "types": "./scene3dflow.d.ts",
       "default": "./scene3dflow.js"
     },
+    "./kits3d": {
+      "types": "./kits3d.d.ts",
+      "default": "./kits3d.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -166,6 +170,8 @@
     "scene3d.d.ts",
     "scene3dflow.js",
     "scene3dflow.d.ts",
+    "kits3d.js",
+    "kits3d.d.ts",
     "src",
     "plugin",
     "README.md",
@@ -173,7 +179,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include=index.js --test-coverage-include=voice.js --test-coverage-include=motion.js --test-coverage-include=storyboard.js --test-coverage-include=shot.js --test-coverage-include=isometric.js --test-coverage-include=layout.js --test-coverage-include=record.js --test-coverage-include=mapflow.js --test-coverage-include=human.js --test-coverage-include=geometry.js --test-coverage-include=humanflow.js --test-coverage-include=body.js --test-coverage-include=choreography.js --test-coverage-include=choreographyflow.js --test-coverage-include=face.js --test-coverage-include=model3d.js --test-coverage-include=scene3d.js --test-coverage-include=scene3dflow.js --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=90 test/*.test.js"
+    "test": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include=index.js --test-coverage-include=voice.js --test-coverage-include=motion.js --test-coverage-include=storyboard.js --test-coverage-include=shot.js --test-coverage-include=isometric.js --test-coverage-include=layout.js --test-coverage-include=record.js --test-coverage-include=mapflow.js --test-coverage-include=human.js --test-coverage-include=geometry.js --test-coverage-include=humanflow.js --test-coverage-include=body.js --test-coverage-include=choreography.js --test-coverage-include=choreographyflow.js --test-coverage-include=face.js --test-coverage-include=model3d.js --test-coverage-include=kits3d.js --test-coverage-include=scene3d.js --test-coverage-include=scene3dflow.js --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=90 test/*.test.js"
   },
   "devDependencies": {
     "fast-check": "^4.10.2",
