@@ -1,9 +1,9 @@
 /** One look at a scene: every shape where it is at a moment, and what is wrong there, as facts and numbers. The words are say.js's. */
 import { placesAt } from '../scene3d/draw.js';
-import { boxRound, middleSize, pointsOn, shapesIn } from './shapes.js';
-import { boxesApart } from './meet.js';
+import { boxRound, middleSize, pointsOn, shapesIn } from '../shapes3d/shapes.js';
+import { boxesApart } from '../shapes3d/meet.js';
 import { whatIsIn } from './through.js';
-import { SLIP, inTheAir } from './held.js';
+import { SLIP, inTheAir, laidOn } from './held.js';
 import { flickering } from './flicker.js';
 import { looseParts } from './loose.js';
 import { footOf, sightOf } from './sight.js';
@@ -75,7 +75,7 @@ export function seenAt(built, t, memo = memoOf()) {
     const showsOf = (p) => (p.way ? comingOut(p.shapes.slice(0, 1), p) : []), isSeen = (p) => (p.way ? sees(showsOf(p)) : sees([p.at], but(p))), inSight = places.slice(0, PLACES).find(isSeen), worst = inSight ?? places[0], { shapes: both, ...x } = worst;
     add('goes-into', x.thing === x.other ? [x.thing, ...[x.part, x.otherPart].sort()] : [x.thing, x.other].sort(), x, x.by, inSight !== undefined, viewOf(x.at, Math.max(x.by, Math.min(...both.map((o) => middleSize(o.box)))), { but: but(worst), shows: showsOf(worst) }));
   }
-  for (const x of inTheAir(things, touching)) {
+  for (const x of inTheAir(things, new Set([...touching, ...laidOn(built.plan.moves, things, t)]))) {
     const box = round(x.name), near = x.fall <= x.high * SLIP;
     if (isMoving(built, x.name, things, t)) continue;
     if (!near && x.next) { const { name, by, gap, at, way } = x.next, own = middleSize(round(name)); add('floats', [name, 'beside'], { ...x, near }, gap, sees([at], isOf(name, by)), viewOf(at, own * 0.7 + gap, { but: isOf(name, by), across: way })); continue; }

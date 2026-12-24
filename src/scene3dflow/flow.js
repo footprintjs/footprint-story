@@ -13,12 +13,14 @@ import { SCENE3D_STEPS } from '../scene3d/steps.js';
 import { keysOf, put, take, QUIET } from './stages.js';
 
 const named = (name) => SCENE3D_STEPS.find((s) => s.name === name);
-const stageOf = (step) => (s) => { put(s, step.run(take(s, step.reads)), step.writes); };
+/** What a step is given: the intent is the chart's input and is kept there, everything else is its state. */
+const given = (s, { reads }) => (reads.includes('intent') ? { ...take(s, reads.filter((k) => k !== 'intent')), intent: s.$getArgs()?.intent } : take(s, reads));
+const stageOf = (step) => (s) => { put(s, step.run(given(s, step)), step.writes); };
 
 /** The chart. Its input is {intent} and its result the state's `plan`, so it can be mounted whole in a bigger chart. */
 export function scene3dFlow() {
   const read = named('read'), d = named('decide'), check = named('check');
-  let chart = flowChart('read', (s) => { put(s, read.run({ intent: s.$getArgs()?.intent }), read.writes); }, 'read', { description: read.about });
+  let chart = flowChart('read', stageOf(read), 'read', { description: read.about });
   for (const name of ['move', 'shoot']) chart = chart.addFunction(name, stageOf(named(name)), name, named(name).about);
   chart = chart.addDeciderFunction('decide', (s) => {
     const out = d.run(take(s, d.reads));

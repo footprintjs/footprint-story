@@ -15,13 +15,19 @@ import { planActing } from './act.js';
 import { checkWalks } from './checkWalks.js';
 import { eyeOf } from './pose.js';
 
+/** The scene with each thing where it begins: a place in words has become numbers. */
+const begun = (scene, moves) => { const at = ({ spot, ...thing }) => (spot ? { ...thing, at: moves[thing.name].start.at, turn: moves[thing.name].start.turn, tilt: moves[thing.name].start.tilt } : thing); return { ...scene, cast: scene.cast.map(at), props: scene.props.map(at) }; };
+
 const step = (name, about, reads, writes, run) => Object.freeze({ name, about, reads: Object.freeze(reads), writes: Object.freeze(writes), run });
 
 export const SCENE3D_STEPS = Object.freeze([
   step('read', 'Read the scene: who, what, the words, the acts and the shots; every problem at once', ['intent'], ['scene'],
     ({ intent }) => ({ scene: orRefuse(readAll((f) => scene3dFrom(intent, f)), '3D scene') })),
-  step('move', 'Where each thing is over time: travels, turns, each footstep of a walk, what appears and what lights up', ['scene'], ['moves', 'walkFindings'],
-    ({ scene }) => { const moves = planMoves(scene); return { moves, walkFindings: checkWalks(scene, moves) }; }),
+  step('move', 'Where each thing is over time: what stands on what, travels, turns, each footstep of a walk, what appears and what lights up', ['intent', 'scene'], ['scene', 'moves', 'placed', 'walkFindings'],
+    ({ intent, scene }) => {
+      const { moves, placed } = orRefuse(readAll((f) => planMoves(scene, intent.models, f.say)), '3D scene');
+      return { scene: begun(scene, moves), moves, placed, walkFindings: checkWalks(scene, moves) };
+    }),
   step('shoot', 'Put the shots end to end: frame each subject, fly or cut to it, and stop at one that cannot be as it was asked', ['scene', 'moves', 'camera', 'fixes', 'pass'], ['camera', 'pass'],
     ({ scene, moves, camera, fixes, pass }) => ({ camera: planShooting({ ...scene, moves }, fixes ?? [], camera ?? []), pass: (pass ?? 0) + 1 })),
   step('decide', 'Put the shot it stopped at right and go on from there, or go on when every shot has its time and its place', ['scene', 'camera', 'fixes'], ['decision', 'why', 'fixes'],
@@ -33,8 +39,8 @@ export const SCENE3D_STEPS = Object.freeze([
     ({ scene, moves, camera }) => ({ cameraFindings: checkShooting({ ...scene, moves }, camera) })),
   step('act', 'Give each of the cast a mouth, looks, blinks, nods, moods and gestures', ['scene', 'moves', 'camera'], ['faces', 'actingFindings'],
     ({ scene, moves, camera }) => { const { faces, findings } = planActing({ ...scene, moves }, (t) => eyeOf(cameraAt(camera, { ...scene, moves }, Math.max(0, t)))); return { faces, actingFindings: findings }; }),
-  step('collect', 'The plan: small tracks any renderer turns into frames', ['scene', 'moves', 'camera', 'faces', 'cameraFindings', 'walkFindings', 'actingFindings', 'fixes'], ['plan'],
-    ({ scene, moves, camera, faces, cameraFindings, walkFindings, actingFindings, fixes }) => ({ plan: { version: 1, seconds: scene.seconds, fps: scene.fps, frame: scene.frame, look: scene.look, models: scene.models, cast: scene.cast, props: scene.props, moves, camera, faces,
+  step('collect', 'The plan: small tracks any renderer turns into frames', ['scene', 'moves', 'placed', 'camera', 'faces', 'cameraFindings', 'walkFindings', 'actingFindings', 'fixes'], ['plan'],
+    ({ scene, moves, placed, camera, faces, cameraFindings, walkFindings, actingFindings, fixes }) => ({ plan: { version: 1, seconds: scene.seconds, fps: scene.fps, frame: scene.frame, look: scene.look, models: scene.models, cast: scene.cast, props: scene.props, moves, placed, camera, faces,
       findings: [...cameraFindings, ...walkFindings, ...actingFindings], fixes: fixes.map((x) => x.why) } })),
 ]);
 

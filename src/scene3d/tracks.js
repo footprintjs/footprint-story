@@ -18,7 +18,10 @@ export const current = (list, t) => list[indexAt(list, t)] ?? null;
 /** How much is left, at t, of what a thing was doing as a change began. */
 const left = (m, t) => 1 - minJerk((t - m.at) / MOVES_3D.gather);
 const share = (m, t) => Math.min(1, (t - m.at) / m.seconds);
-const between = (list, start, t) => { const m = current(list, t); return m ? m.from + (m.to - m.from) * minJerk(share(m, t)) : start; };
+const readAt = (m, start, t) => (m ? m.from + (m.to - m.from) * minJerk(share(m, t)) : start);
+const between = (list, start, t) => readAt(current(list, t), start, t);
+/** Something that leans or points along the floor, turned by so many degrees. */
+export const turnedBy = ([x, z], by) => { const c = Math.cos(by * DEG), s = Math.sin(by * DEG); return [x * c + z * s, z * c - x * s]; };
 
 /** A body part way through a walk: over its feet at an even pace, lowest as each foot lands, leaning the way it goes as it sets off. */
 function steppingAt(m, t) {
@@ -46,37 +49,38 @@ function travelAt(m, t) {
 }
 
 const higher = (p, by) => [p[0], p[1] + by, p[2]];
-/** A travel at t with its whole lean told as the scene sees it. */
-function leaningAt(track, m, t) {
+/** A travel at t with its whole lean told in the places it goes by, `faces` the way the thing faces in them. */
+function leaningAt(m, t, faces) {
   const { rock, ...now } = travelAt(m, t);
-  if (!rock) return now;
-  const a = turnAt(track, t) * DEG, [aside, ahead] = rock;
-  return { ...now, lean: [aside * Math.cos(a) + ahead * Math.sin(a), ahead * Math.cos(a) - aside * Math.sin(a)] };
+  return rock ? { ...now, lean: turnedBy(rock, faces) } : now;
 }
 
 /** Where a thing is at t: {at, ground, way, lean: [toward +x, toward +z] in degrees, squash: 1 is its own height, air: 1 off the ground}. `ground` leaves the air out, and `way`
  *  is what a camera follows: no bounce of hops, and a leap's arc taken up and let go softly, so the knock of a landing is the body's and
- *  not the picture's. A travel cut short lets go of its height, its lean and its bend softly, whatever comes next. */
-export function placeAt(track, t, i = indexAt(track.places, t)) {
+ *  not the picture's. A travel cut short lets go of its height, its lean and its bend softly, whatever comes next; its lean turned with its places, by the travel's `turned`, where the
+ *  thing has just got off what it was on. */
+export function placeAt(track, t, i = indexAt(track.places, t), faces = turnAt(track, t)) {
   if (i < 0) return { at: track.start.at, ground: track.start.at, way: track.start.at, lean: [0, 0], squash: 1, air: 0 };
-  const m = track.places[i], now = leaningAt(track, m, t), k = i ? left(m, t) : 0;
+  const m = track.places[i], now = leaningAt(m, t, faces), k = i ? left(m, t) : 0;
   if (!k) return now;
-  const was = placeAt(track, m.at, i - 1), up = (p) => (p[1] - was.ground[1]) * k;
-  return { at: higher(now.at, up(was.at)), ground: now.ground, way: higher(now.way, up(was.way)), lean: now.lean.map((v, j) => v + was.lean[j] * k), squash: now.squash + (was.squash - 1) * k, air: Math.max(now.air, was.air * k) };
+  const was = placeAt(track, m.at, i - 1, turnTill(track, m.at)), leant = turnedBy(was.lean, m.turned ?? 0), up = (p) => (p[1] - was.ground[1]) * k;
+  return { at: higher(now.at, up(was.at)), ground: now.ground, way: higher(now.way, up(was.way)), lean: now.lean.map((v, j) => v + leant[j] * k), squash: now.squash + (was.squash - 1) * k, air: Math.max(now.air, was.air * k) };
 }
 
 /** Which way a thing faces at t, in degrees. */
 export const turnAt = (track, t) => between(track.turns, track.start.turn, t);
+/** Which way it faced up to t, in the places it went by till then: another way when it has just got off what it was on, and as turnAt has it when it has not. */
+const turnTill = (track, t) => { let i = indexAt(track.turns, t); while (i >= 0 && track.turns[i].at >= t) i--; return readAt(track.turns[i], track.start.turn, t); };
 /** What one walk adds to its body's arms and its weight at t. */
-function swingOf(track, m, t) {
-  const { x, pace } = strideAt(m, t), side = m.walk.lead === 'left' ? 1 : -1, ahead = Math.max(0, Math.cos(Math.atan2(m.to[0] - m.from[0], m.to[2] - m.from[2]) - turnAt(track, t) * DEG));
+function swingOf(m, t, faces) {
+  const { x, pace } = strideAt(m, t), side = m.walk.lead === 'left' ? 1 : -1, ahead = Math.max(0, Math.cos(Math.atan2(m.to[0] - m.from[0], m.to[2] - m.from[2]) - faces * DEG));
   const arm = (s) => { const raise = s * m.walk.swing * Math.cos(Math.PI * x) * pace * ahead; return { raise, bend: pace * WALK.elbow + Math.max(0, raise) * 0.6 }; }, lead = arm(1), other = arm(-1);
   return { sway: side * WALK.sway * pace * Math.sin(Math.PI * x), left: side > 0 ? lead : other, right: side > 0 ? other : lead };
 }
 /** What walking adds to a body's arms and its weight at t, in degrees: {sway, left: {raise, bend}, right}; null when it is not walking. Each arm goes with the other leg. */
-export function swingAt(track, t, i = indexAt(track.places, t)) {
+export function swingAt(track, t, i = indexAt(track.places, t), faces = turnAt(track, t)) {
   if (i < 0) return null;
-  const m = track.places[i], now = m.walk && t < m.at + m.seconds ? swingOf(track, m, t) : null, k = i ? left(m, t) : 0, was = k ? swingAt(track, m.at, i - 1) : null;
+  const m = track.places[i], now = m.walk && t < m.at + m.seconds ? swingOf(m, t, faces) : null, k = i ? left(m, t) : 0, was = k ? swingAt(track, m.at, i - 1, turnTill(track, m.at)) : null;
   if (!was) return now;
   const add = (a, b) => ({ raise: (a?.raise ?? 0) + b.raise * k, bend: (a?.bend ?? 0) + b.bend * k });
   return { sway: (now?.sway ?? 0) + was.sway * k, left: add(now?.left, was.left), right: add(now?.right, was.right) };

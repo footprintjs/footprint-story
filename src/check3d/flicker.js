@@ -2,7 +2,7 @@
  * Two flat fronts in one plane, facing the same way, in two paints: a renderer cannot tell which is in front, and shows stripes of both.
  */
 import { pointIn, wayIn } from '../model3d/matrix.js';
-import { nearPairs } from './shapes.js';
+import { nearPairs } from '../shapes3d/shapes.js';
 
 const GRID = 7, SAME_WAY = 1 - 1e-7;
 /** How near two planes are to be one: what a frame's numbers are rounded to (draw.js), and a hundred-thousandth of how big the fronts are. */

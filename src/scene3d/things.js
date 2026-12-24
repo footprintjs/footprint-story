@@ -6,6 +6,7 @@
  * on it alone when it lies flat: framed by a front that is hardly there, the camera would stand inside it.
  */
 import { pointIn, placed } from '../model3d/matrix.js';
+import { carryIn, takenBy } from './ride.js';
 import { placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
 
 /** What is lower than this share of its width and of its depth lies flat: a rug, a closed book. Ours. */
@@ -23,20 +24,29 @@ export function thereFor(track, from, to) {
   return turns.slice(1).reduce((n, t, i) => (isThere(track, (turns[i] + t) / 2) ? n + t - turns[i] : n), 0);
 }
 
-/** How a thing stands at t: {at, turn, tilt}, in degrees; as the scene begins when there are no moves yet. */
-export const standsAt = (thing, moves, t) => { const track = moves?.[thing.name]; return track ? { at: placeAt(track, t).at, turn: turnAt(track, t), tilt: tiltAt(track, t) } : thing; };
-/** Where a point of a thing's own space is in the scene: tipped about its pivot, turned, and put where it stands, as it is drawn (draw.js). */
-const pointOn = ({ pivot }, { at, turn, tilt }, point) => pointIn(placed(at, [0, turn, 0]), tilt ? pointIn(placed(pivot, [tilt, 0, 0]), point.map((v, i) => v - pivot[i])) : point);
+/** How a thing stands in the scene at t: {at, turn, tilt}, in degrees; as the scene begins when there are no moves yet. What is taken along by what it is on has `own` too, how it
+ *  stands in its own tracks, and `carry`, what takes it from there (ride.js). */
+export function standsAt(thing, moves, t) {
+  const track = moves?.[thing.name];
+  if (!track) return thing;
+  const own = { at: placeAt(track, t).at, turn: turnAt(track, t), tilt: tiltAt(track, t) }, carry = carryIn(moves, thing.name, t);
+  return carry ? { ...takenBy(carry, own), own, carry } : own;
+}
+/** Where a point of a thing's own space is in the scene: tipped about its pivot, turned, put where it stands and taken along, as it is drawn (draw.js). */
+function pointOn({ pivot }, stands, point) {
+  const { at, turn, tilt } = stands.own ?? stands, p = pointIn(placed(at, [0, turn, 0]), tilt ? pointIn(placed(pivot, [tilt, 0, 0]), point.map((v, i) => v - pivot[i])) : point);
+  return stands.carry ? pointIn(stands.carry, p) : p;
+}
 /** Where the middle of a thing is, however it stands; and the middle of a head. */
 export const middleOf = (thing, stands) => pointOn(thing, stands, thing.middle ?? [0, thing.height / 2, 0]);
 export const headOf = (c, stands) => pointOn(c, stands, [0, c.height * c.head.at, 0]);
 
 /** Where what a camera follows is, its hops left out so that the picture does not hop: a thing on the ground, or a face, which goes where its body tips it. */
 export function wayOf({ cast, moves }, name, t) {
-  const { way } = placeAt(moves[bodyOf(name)], t);
-  if (!isFace(name)) return way;
-  const c = cast.find((x) => x.name === bodyOf(name));
-  return headOf(c, { ...standsAt(c, moves, t), at: way });
+  const body = bodyOf(name), { way } = placeAt(moves[body], t), carry = carryIn(moves, body, t);
+  if (!isFace(name)) return carry ? pointIn(carry, way) : way;
+  const c = cast.find((x) => x.name === body), stands = standsAt(c, moves, t);
+  return headOf(c, { ...stands, own: { ...(stands.own ?? stands), at: way } });
 }
 
 /** The one prop a shot is on, when it is on nothing else and the prop lies flat; else null. */

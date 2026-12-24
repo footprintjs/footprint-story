@@ -10,6 +10,7 @@ import { planBlinks } from '../face/blinks.js';
 import { planMouth } from '../face/mouth.js';
 import { planNods } from '../face/nods.js';
 import { GESTURES } from '../face/gestures.js';
+import { rideAt } from './ride.js';
 import { turnAt } from './tracks.js';
 import { headOf, middleOf, standsAt } from './things.js';
 
@@ -31,9 +32,9 @@ export function lookPoint(plan, to, t, eye) {
 /** The angles from a face to a point, in degrees from the way its body faces: yaw to its own left, pitch up. */
 export function anglesTo(plan, c, point, t) {
   if (!point) return { yaw: 0, pitch: 0 };
-  const track = plan.moves[c.name], from = headOf(c, standsAt(c, plan.moves, t)), [x, y, z] = point.map((v, i) => v - from[i]), flat = Math.hypot(x, z);
+  const stands = standsAt(c, plan.moves, t), from = headOf(c, stands), [x, y, z] = point.map((v, i) => v - from[i]), flat = Math.hypot(x, z);
   if (flat < 1e-6 && Math.abs(y) < 1e-6) return { yaw: 0, pitch: 0 };
-  return { yaw: flat < 1e-6 ? 0 : held(Math.atan2(x, z) / DEG - turnAt(track, t)), pitch: Math.atan2(y, flat) / DEG };
+  return { yaw: flat < 1e-6 ? 0 : held(Math.atan2(x, z) / DEG - stands.turn), pitch: Math.atan2(y, flat) / DEG };
 }
 
 /** Who speaks when: [{who, start, end}], a pause shorter than a breath joined. Only the cast; a voice nobody has is off screen. */
@@ -79,7 +80,7 @@ export function planActing(plan, eyeAt) {
       const t = l.at + SEES, to = anglesTo(plan, c, lookPoint(plan, l.to, t, eyeAt(t)), t), was = anglesTo(plan, c, lookPoint(plan, looks[i - 1].to, l.at, eyeAt(l.at)), l.at);
       if (Math.hypot(to.yaw - was.yaw, to.pitch - was.pitch) >= GAZE.big) big.push(l.at);
       const most = GAZE.headYaw + GAZE.eyeYaw;
-      if (Math.abs(to.yaw) > most && !l.again) findings.push({ critic: 'look-behind', level: 'warn', on: c.name, at: l.at, message: `"${c.name}" looks ${Math.round(Math.abs(to.yaw))}° round to ${Array.isArray(l.to) ? 'a point' : `"${l.to}"`}, and a head and its eyes reach ${most}°`, fix: `turn the body too: {who: '${c.name}', at: ${l.at}, turn: ${Math.round(held(turnAt(plan.moves[c.name], t) + to.yaw))}}` });
+      if (Math.abs(to.yaw) > most && !l.again) findings.push({ critic: 'look-behind', level: 'warn', on: c.name, at: l.at, message: `"${c.name}" looks ${Math.round(Math.abs(to.yaw))}° round to ${Array.isArray(l.to) ? 'a point' : `"${l.to}"`}, and a head and its eyes reach ${most}°`, fix: `turn the body too: {who: '${c.name}', at: ${l.at}, turn: ${Math.round(held(turnAt(plan.moves[c.name], t) + to.yaw - (rideAt(plan.moves[c.name], t)?.turned ?? 0)))}}` });
     });
     const gestures = mine.filter((a) => a.do === 'gesture').map((a) => {
       const t = a.at + SEES, look = [...looks].reverse().find((l) => l.at <= t), aim = anglesTo(plan, c, lookPoint(plan, look.to, t, eyeAt(t)), t).yaw;

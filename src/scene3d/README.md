@@ -23,6 +23,35 @@ poseAt(plan, 2.5);       // { camera, eye, cast: { robo: { at, turn, head, eyes,
 **Space.** y is up and the floor is y = 0. The front is +z, where the viewer sits; +x is the viewer's right. `at` is the
 middle of a thing's foot. Angles are degrees, but the camera's, which are the shot door's radians. A `turn` of 0 faces the viewer.
 
+**A place may be words.** Wherever a place goes, in `at` and in an act's `to`, say what it is on or beside, and the planner works the numbers out on the
+other's own shapes, as they are drawn:
+
+```js
+props: [
+  { name: 'table', model: 'table' },
+  { name: 'books', model: 'books', at: { on: 'table' } },                                          // on top, in the middle
+  { name: 'phone', model: 'phone', at: { on: 'books', off: [0.03, 0] }, turn: 12 },                // so far to their right, askew
+  { name: 'mug', model: 'mug', at: { beside: 'books', side: 'left', gap: 0.04 } },                 // next to them, on what they stand on
+  { name: 'tear', model: 'tear', at: { on: 'mina', part: 'cheek left', side: 'front' } },          // on a part of a face
+],
+acts: [{ who: 'phone', at: 3, to: { beside: 'mug', side: 'left' }, by: 'leap' }, { who: 'table', at: 5, to: [1, 0, 0] }],
+```
+
+- **What stands on a thing goes along with it**, from when it gets there until it is told to go elsewhere: the table is moved and the books, the phone and the mug
+  go too; a hat goes with the nod of the head it is on, a cup with the drawer that opens, or with its own place on a cushion that swells. Its own turns and hops are told as on a floor that stands still.
+- **`on`** lets it down from above until it touches: `part` is one of the other's named parts, `off` how far from the middle, to its right and to its front. On a
+  `side` (`'front'`, `'back'`, `'left'`, `'right'`) it lies against the surface there and leans and faces as that does, so it takes no `turn`; `off` is then to the right and up.
+- **`beside`** stands next to it, on the right unless `side` says, a quarter of its own width off unless `gap` does. Of what is on its way, that is where it comes to rest.
+  It is not carried by what it is beside, only by what they both stand on.
+- **Sides are the thing's own**, as its model was written: its front is where it faces, its right the viewer's when it faces the viewer. So "right of the table"
+  is the same place on it however the table is turned, and `turn` is told from it too.
+- **How long it takes** to be put somewhere, when nobody says: as its longest side is long, and never more than three seconds.
+- `plan.placed` says what each came to: `{who, at, on, part, side, place, told}`, `place` as it is once what it is on stands still and upright.
+- **On a part of a skin** it touches the skin as it is drawn there, melted into the rest. Where the rest covers that part, as a neck does the middle of the shoulders, it is refused: say how far `off`.
+- **What it does not do.** It goes straight there, through what stands between: say `by: 'leap'`, or go round in two acts. Two things put in the middle of one table are in one
+  place: `checkScene3d` says so. What stands on a table that comes or goes is drawn going up or down with it, but the camera looks where it stands when the table is all there.
+  What only grazes an edge, by less than two thousandths of its size, goes past it, so a lid written as wide as its jar goes over it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
+
 **The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
 and `<name>.face` is a thing a shot can be on.
 
@@ -89,6 +118,12 @@ a renderer whose model is wider than its height says can still cross the edge of
 |---|---|
 | `read.js` | the intent read, every problem at once |
 | `moves.js` | travels, turns, what appears and lights up, planned |
+| `spot.js` | a place in words, read |
+| `rest.js` | where a thing is when it is on another or beside it: let down on its shapes until it touches |
+| `put.js` | those words at a moment, for the planner: what is told from what is planned first |
+| `go.js` | how a thing goes from one place to another, and how long that takes |
+| `ride.js` | what stands on a thing goes along with it |
+| `stand.js` | where every part of a thing's model is, given its pose: asked by the planner and by the drawing |
 | `tracks.js` | the same read at a moment: every file that asks where a thing is asks here |
 | `walk.js` | how many steps a distance takes on those legs, and how the body goes over them |
 | `feet.js` | where each foot is, step by step |

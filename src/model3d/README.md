@@ -37,7 +37,7 @@ drawScene3d(built, 1.5);                                      // { camera, eye, 
 | `bar: [from, to]`, `thick` | a round rod |
 | `pipe: [p, …]`, `thick` or `[across, up]` | a rod through points, or a flat strip |
 | `ring: r`, `thick` | a hoop lying flat |
-| `turned: [[radius, y], …]`, `sides?` | an outline spun about y: a cup, a lampshade, a wheel |
+| `turned: [[radius, y], …]`, `sides?` | an outline spun about y: a cup, a lampshade, a wheel; one that ends where it began is open down the middle, as a tube is |
 | `text`, `size`, `align?`, `font?` | letters facing +z; `font` is `'plain'` or `'mono'`, and which fonts those are is the renderer's |
 | `sheet: [w, h]`, `round?` | a flat sheet facing +z: a screen, a poster, a label |
 | `skin: [ … ]`, `melt?`, `fine?`, `comb?` | shapes melted into one surface that bends |

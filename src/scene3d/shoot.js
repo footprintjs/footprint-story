@@ -22,8 +22,12 @@ const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, 
 /** Everything a shot names, its focus too. */
 const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : [])];
 
-/** When what a shot is on has come to rest in it: the end of the last travel that starts before the next view. */
-export const restsAt = (moves, on, from, until) => on.reduce((t, name) => moves[bodyOf(name)].places.reduce((n, m) => (m.at < until ? Math.max(n, m.at + m.seconds) : n), t), from);
+/** When what a shot is on has come to rest in it: the end of the last travel that starts before the next view, its own or of what it is on then. */
+export const restsAt = (moves, on, from, until) => on.reduce((t, name) => lastRest(moves, bodyOf(name), t, from, until), from);
+function lastRest(moves, name, t, from, until) {
+  const { places, rides = [] } = moves[name], own = places.reduce((n, m) => (m.at < until ? Math.max(n, m.at + m.seconds) : n), t);
+  return rides.reduce((n, r) => (r.from < until && (r.until === null || r.until > from) ? lastRest(moves, r.on, n, Math.max(from, r.from), Math.min(until, r.until ?? until)) : n), own);
+}
 
 /** The views tried for a shot that names none: for what lies flat, those from above first, for from the front it is a line. */
 const viewsFor = (plan, on) => (flatOf(plan, on) ? [...SHOOTING.views].sort((a, b) => b.endsWith('high') - a.endsWith('high')) : SHOOTING.views);

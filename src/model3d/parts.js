@@ -86,6 +86,9 @@ const pointsOf = (f, v, at, wide, words) => {
   return out.includes(null) ? null : out;
 };
 
+/** An outline that ends where it began has a hole down its middle, and any other is closed there (skin/round.js). WHY it is made to end there exactly: worked out by an author with sines, it ends a rounding beside it, and a hoop was a plate. */
+const endedOn = (line) => { const first = line?.[0], last = line?.at(-1), near = line && Math.max(...line.flat().map(Math.abs)) * 1e-9; return line && first.every((v, k) => Math.abs(v - last[k]) <= near) ? [...line.slice(0, -1), [...first]] : line; };
+
 /** The shape's own numbers, read. */
 function shapeOf(f, kind, own, at) {
   const v = own[kind], here = `${at}.${kind}`;
@@ -94,7 +97,7 @@ function shapeOf(f, kind, own, at) {
   if (kind === 'ball') { const r = typeof v === 'number' ? [v, v, v] : v, size = f.numbers(r, here, 3, above, 'a radius, or three'); return size && { size }; }
   if (kind === 'sheet') { const size = f.numbers(v, here, 2, above, 'two sizes [width, height], above 0'); return size && { size, round: optional(own.round, 0, (r) => f.number(r, `${at}.round`, { least: 0 })) }; }
   if (kind === 'ring') return { r: f.number(v, here, above), thick: f.number(own.thick, `${at}.thick`, above) };
-  if (kind === 'turned') return { outline: pointsOf(f, v, here, 2, 'points [radius, y]'), sides: optional(own.sides, 48, (n) => f.number(n, `${at}.sides`, { least: 3, most: 128 })) };
+  if (kind === 'turned') return { outline: endedOn(pointsOf(f, v, here, 2, 'points [radius, y]')), sides: optional(own.sides, 48, (n) => f.number(n, `${at}.sides`, { least: 3, most: 128 })) };
   if (kind === 'text') return { text: typeof v === 'string' && v.length <= MODEL_LIMITS.text ? v : f.say(here, `must be text, at most ${MODEL_LIMITS.text} characters`), size: f.number(own.size, `${at}.size`, above), align: optional(own.align, 'middle', (a) => (ALIGN.includes(a) ? a : f.say(`${at}.align`, `must be ${ALIGN.join(', ')}`))), font: optional(own.font, 'plain', (n) => (FONTS.includes(n) ? n : f.say(`${at}.font`, `must be ${FONTS.join(' or ')}`))) };
   const flat = Array.isArray(own.thick), thick = flat ? f.numbers(own.thick, `${at}.thick`, 2, above, 'a number, or two [across, up]') : f.number(own.thick, `${at}.thick`, above);
   if (flat && kind === 'bar') return f.say(`${at}.thick`, 'must be one number: a flat strip is a pipe');

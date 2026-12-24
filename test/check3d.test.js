@@ -6,8 +6,8 @@ import { runCheckScene3dFlow } from '../scene3dflow.js';
 import { distanceTo, ownBlock } from '../src/model3d/skin/field.js';
 import { boxOf, standing } from '../src/model3d/skin/skin.js';
 import { placed } from '../src/model3d/matrix.js';
-import { fallOf, gapOf, nearest, overlapOf } from '../src/check3d/meet.js';
-import { pastBy, wayOut } from '../src/check3d/out.js';
+import { fallOf, gapOf, nearest, overlapOf } from '../src/shapes3d/meet.js';
+import { pastBy, wayOut } from '../src/shapes3d/out.js';
 import { momentsOf } from '../src/check3d/moments.js';
 import { gathered } from '../src/check3d/look.js';
 import { sightOf } from '../src/check3d/sight.js';
@@ -215,7 +215,7 @@ test('two on one ground that are beside each other are moved along it, all of wh
   }
 });
 
-test('two people too close are moved apart, and neither is lifted out of the other', () => {
+test('two people too close, in four poses, are moved apart and neither is lifted out of the other', () => {
   for (const [x, z, turn] of [[0.38, 0.12, 180], [0.22, 0.18, 90], [0.3, 0, 0], [0.26, 0.24, 225]]) {
     const { findings } = check(scene([prop('floor')], { on: ['one', 'two'], cast: [{ ...someone(), name: 'one' }, { ...someone({ at: [x, 0, z], turn }), name: 'two' }] }), { times: [0], metres: 1 });
     assert.ok(findings.length, `${x} ${z} ${turn}`);
@@ -300,4 +300,10 @@ test('the chart gives the same report, and its record says what each look found'
   await assert.rejects(runCheckScene3dFlow(b, { most: 0 }), /most must be/);
   await assert.rejects(runCheckScene3dFlow({}), /buildScene3d/);
   await assert.rejects(runCheckScene3dFlow(b, null, { sinks: 1 }), /runCheckScene3dFlow's options/);
+});
+
+test('a hoop is open in the middle: one in the air round a post is held by nothing', () => {
+  const paints = { p: { colour: '#888888' } }, models = { floor: { paints, parts: [{ box: [2, 0.02, 2], at: [0, -0.01, 0], paint: 'p' }] }, post: { paints, parts: [{ box: [0.03, 0.3, 0.03], at: [0, 0.15, 0], paint: 'p' }] }, hoop: { paints, parts: [{ ring: 0.1, thick: 0.012, at: [0, 0.006, 0], paint: 'p' }] } };
+  const said = (y) => words(check({ seconds: 1, models, props: [{ name: 'floor', model: 'floor' }, { name: 'post', model: 'post' }, { name: 'hoop', model: 'hoop', at: [0, y, 0] }], shots: [{ at: 0, on: 'post' }] }));
+  assert.deepEqual(said(0), []); assert.match(said(0.1).join(), /"hoop" is in the air, 10 cm above "floor", and nothing holds it/);
 });

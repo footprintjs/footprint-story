@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.53.0 — places in words
+
+- **A place may be words** (`footprint-story/scene3d`): `at: {on: 'table'}`, `{on: 'books', off: [0.03, 0]}`, `{beside: 'books', side: 'left', gap: 0.04}`,
+  `{on: 'mina', part: 'cheek left', side: 'front'}`, in a prop's or a body's `at` and in an act's `to`. The planner works the numbers out on the other's own
+  shapes: a book lies on its table, a lid on the thin rim of its glass, a tear on the cheek.
+- **What stands on a thing goes along with it**, from when it gets there until it is told to go elsewhere: moved, turned, tipped, on a head that nods, in a drawer
+  that opens. `plan.placed` says what each place came to.
+- **What cannot be is said in words**: past the edge (and where the edge is), a part it does not have (and those it has), a ring of things told from each other.
+- A scene written in numbers is planned and drawn as before.
+- **Fixed: a ring is open in the middle** for `checkScene3d` too. It was taken as a plate, so a hoop in the air round a post was said to be held by it.
+- The check's guide says more of what it gets wrong: two desks with thin tops pushed into each other are told to go down, or not told at all.
+
 ## 0.52.0 — is everything where it should be
 
 - **`checkScene3d(built, {metres})`** (`footprint-story/scene3d`) looks at a scene at many moments before anything is drawn, and says in words what a

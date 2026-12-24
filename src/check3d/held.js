@@ -2,8 +2,9 @@
  * What holds each thing up. Things that touch hold each other, and a floor holds whatever reaches down to it; a group of them that
  * nothing holds is in the air. WHY groups: a mug on a book that floats is where it should be, and the book is not.
  */
-import { boxRound, isAiry, middleSize } from './shapes.js';
-import { boxesApart, fallOf, nearest } from './meet.js';
+import { boxRound, isAiry, middleSize } from '../shapes3d/shapes.js';
+import { boxesApart, fallOf, nearest } from '../shapes3d/meet.js';
+import { rideAt } from '../scene3d/ride.js';
 
 /** How near is touching, as a share of how big a thing is; and how low a fall is a slip and not a thing meant to be in the air, as a share of its height; and how near something
  *  has to be to have been meant to hold it, as a share of how big it is. Ours. */
@@ -47,4 +48,7 @@ export function inTheAir(all, touching) {
     return { things: group, ...best, high: hi[1] - lo[1], foot: lo[1], next: next.by === null ? null : next };
   });
 }
+/** The things that a scene's words put on each other, where one of them has a skin: they touch. WHY not looked at: a skin is taken here as the shapes it is melted from, and what lies on a
+ *  cheek is a hair off them all. */
+export const laidOn = (moves, things, t) => [...things.keys()].flatMap((name) => { const on = rideAt(moves[name], t)?.on; return on && things.has(on) && [name, on].some((n) => things.get(n).some((s) => s.skin !== null)) ? [pairOf(name, on)] : []; });
 export const pairOf = (a, b) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);

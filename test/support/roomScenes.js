@@ -25,6 +25,8 @@ export const MODELS = {
   bird: { paints: { blue }, parts: [{ ball: [0.06, 0.05, 0.1], at: [0, 0.05, 0], paint: 'blue' }] },
   box: { paints: { wood }, parts: [[0, 0.01, 0, 0.5, 0.02, 0.4], [-0.24, 0.16, 0, 0.02, 0.3, 0.4], [0.24, 0.16, 0, 0.02, 0.3, 0.4], [0, 0.16, -0.19, 0.46, 0.3, 0.02], [0, 0.16, 0.19, 0.46, 0.3, 0.02]].map(([x, y, z, w, h, d]) => ({ box: [w, h, d], at: [x, y, z], paint: 'wood' })) },
   well: { paints: { wood }, parts: [[0, 0.01, 0, 0.3, 0.02, 0.3], [-0.14, 0.27, 0, 0.02, 0.5, 0.3], [0.14, 0.27, 0, 0.02, 0.5, 0.3], [0, 0.27, -0.14, 0.26, 0.5, 0.02], [0, 0.27, 0.14, 0.26, 0.5, 0.02]].map(([x, y, z, w, h, d]) => ({ box: [w, h, d], at: [x, y, z], paint: 'wood' })) },
+  desk: { paints: { wood }, parts: [{ box: [1.2, 0.03, 0.6], at: [0, 0.735, 0], paint: 'wood', name: 'top' }, ...legs(1.1, 0.72, 0.5, 0.04)] },
+  board: { paints: { wood }, parts: [{ box: [1.2, 0.02, 0.6], at: [0, 0.73, 0], paint: 'wood', name: 'top' }, ...legs(1.1, 0.72, 0.5, 0.04)] },
   booth: { paints: { wood }, parts: [{ box: [0.45, 0.04, 0.45], at: [0, 0.45, 0], paint: 'wood', name: 'seat' }, ...legs(0.45, 0.43, 0.45, 0.04), { box: [2, 0.02, 1.8], at: [0, 1.13, 0], paint: 'wood', name: 'board' }] },
   rack: { paints: { wood }, parts: [{ box: [0.3, 0.1, 0.3], at: [0, 0.05, 0], paint: 'wood', name: 'base' }, { box: [0.6, 0.02, 0.6], at: [0, 0.61, 0], paint: 'wood', name: 'board' }] },
   drawers: { paints: { wood, dark }, dials: { open: 0 }, parts: [{ box: [0.6, 0.8, 0.02], at: [0, 0.4, -0.24], paint: 'wood' }, { box: [0.02, 0.8, 0.5], at: [-0.3, 0.4, 0], paint: 'wood' }, { box: [0.02, 0.8, 0.5], at: [0.3, 0.4, 0], paint: 'wood' }, { box: [0.62, 0.02, 0.5], at: [0, 0.81, 0], paint: 'wood' }, { box: [0.62, 0.02, 0.5], at: [0, 0.01, 0], paint: 'wood' },
@@ -227,6 +229,8 @@ export const TOLD = {
 const withMore = (intent, more, rest = {}) => ({ ...intent, ...rest, models: { ...intent.models, ...scene(more).models }, props: [...intent.props, ...more] });
 /** What the guide owns up to: two on one ground, in each other as it is said, and not the way an eye would have it. Here so that the guide is found out when that changes. */
 export const MISLED = {
+  'two desks pushed into each other': [inRoom(prop('desk1'), prop('desk2', [0.9, 0, 0])), ['the "top" of "desk1" goes 3 cm into the "top" of "desk2"']],
+  'two desks with thin tops pushed into each other': [inRoom(prop('board1'), prop('board2', [0.9, 0, 0])), []],
   'an apple in the bottom of its bowl': [inRoom(table, prop('bowl', [0.3, TOP, 0]), prop('apple', [0.3, TOP + 0.003, 0])), ['"apple" goes 15 cm into "bowl"']],
   'a pencil in the bottom of its mug': [inRoom(table, prop('mug', [0.3, TOP, 0]), prop('pencil', [0.3, TOP + 0.005, 0])), ['"pencil" goes 4.4 cm into "mug"']],
   'one who sits a little into a chair, feet on the floor': [inRoom(prop('chair'), prop('sitter')), ['the "seat" of "chair" goes 38 cm into the "hips" of "sitter"']],

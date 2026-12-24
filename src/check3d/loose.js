@@ -2,8 +2,8 @@
  * Parts of a drawing that touch none of the rest of it, though they are near: a brow in front of its face, a lid above its jar.
  * What is far from the rest is meant to be, as a moon is.
  */
-import { boxRound, middleSize, nearPairs } from './shapes.js';
-import { boxesApart, gapOf } from './meet.js';
+import { boxRound, middleSize, nearPairs } from '../shapes3d/shapes.js';
+import { boxesApart, gapOf } from '../shapes3d/meet.js';
 
 /** How near is touching, and how far is meant, as shares of how big the whole and the part are. Ours. */
 export const APART = Object.freeze({ touches: 0.004, meant: 0.25 });

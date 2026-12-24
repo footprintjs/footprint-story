@@ -595,3 +595,15 @@ const placed3d: Scene3dReport = checkScene3d(softBuilt, { metres: 1, most: 8 }),
 export const whereThingsAre: unknown[] = [placed3d.findings.map((f: Place3dFinding) => (f.on === null ? 'the floor' : f.on)), asChart, checkScene3dFlow(() => softBuilt)];
 // @ts-expect-error a look is a moment in seconds
 export const atWords = checkScene3d(softBuilt, { times: ['1 s'] });
+
+// places in words
+import type { Place3d, PlaceBeside, PlaceOn } from 'footprint-story/scene3d';
+const onIt: PlaceOn = { on: 'chest', part: 'lid', side: 'front', off: [0.1, 0] }, nextToIt: PlaceBeside = { beside: 'chest', side: 'left', gap: 0.1 }, spots: readonly Place3d[] = [onIt, nextToIt, [1, 0, 0]];
+const inWords: Scene3dPlan = planScene3d({ seconds: 2, models: { chest: chestModel }, props: [{ name: 'chest', model: 'chest' }, { name: 'cup', at: { on: 'chest' } }], cast: [{ name: 'ana', at: nextToIt }], acts: [{ who: 'cup', at: 1, to: { beside: 'chest' }, by: 'leap' }], shots: [{ at: 0, on: 'chest' }] });
+export const wordsForPlaces: unknown[] = [spots.length, inWords.placed.map((p) => `${p.who} ${p.on ?? 'the floor'} ${p.part ?? ''} ${p.side ?? ''} ${p.place[1]} ${p.told}`), inWords.props[0]?.at[0]];
+// @ts-expect-error one place is on a thing or beside one, not both
+export const twoPlaces: Place3d = { on: 'chest', beside: 'ana' };
+// @ts-expect-error nothing is beside a thing on its top: that is on it
+export const besideTheTop: PlaceBeside = { beside: 'chest', side: 'top' };
+// @ts-expect-error on a side it lies against the surface: how far off is for what is beside
+export const onWithGap: PlaceOn = { on: 'chest', gap: 0.1 };
