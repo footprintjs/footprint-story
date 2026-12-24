@@ -10,6 +10,7 @@ another, and how far it has to go to be out. Two folders ask: [../check3d](../ch
 | `meet.js` | how far apart two shapes are, how thick what they share is, how far one falls |
 | `out.js` | how far one has to go, a given way, to be out of the other: searched for, as a check may |
 | `facets.js` | a shape as flat faces, with their edges and corners |
+| `inset.js` | an outline a hair smaller all the way round, its holes a hair wider: what comes down may graze what it goes past |
 | `land.js` | where one comes down on another: worked out by those, so that a thin rim holds as a thick one does |
 
 It knows nothing of what is right or wrong. A skin is taken as the shapes it is melted from, and a cloth not at all; what lies on a skin is let down onto the melted one by

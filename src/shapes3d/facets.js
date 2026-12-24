@@ -1,13 +1,19 @@
 /**
- * A shape as flat faces: {points, edges: [a, b …], faces: [a, b, c …]}, in the scene, numbers in rows of three, two and three.
+ * A shape as flat faces: {points, less, edges: [a, b …], faces: [a, b, c …]}, in the scene, numbers in rows of three, two and three. `less` is the points of the shape a hair smaller all the way
+ * round, its holes a hair wider (inset.js): what comes down may graze what it goes past.
  *
- * What has flat sides is exactly so; what is round has its corners on the round, so all of it is in the shape. WHY it is wanted beside shapes that know how far a point is from them: a glass's rim
+ * What has flat sides is exactly so; what is round has its corners on the round, and round a hole just outside it, so all of it is in the shape and none of it in the hole. WHY it is wanted beside shapes that know how far a point is from them: a glass's rim
  * is a millimetre of a hand's width, and a search from place to place goes past it, while an edge is there to be read.
  */
 import { pointIn } from '../model3d/matrix.js';
+import { insetOf, ringOf } from './inset.js';
 
 /** How many flat sides a round is cut into, all the way about; and how many steps a rounded edge has, on a block and on a ball. */
 const AROUND = 64, EDGE = 2, BALL = 4, IS_BALL = 0.98;
+/** What only grazes holds nothing: tea as wide as its cup goes down into it, and a lid that fits goes over its jar. So this much of its size, all the way round, is left out of what comes down. Ours; a turned face is short of its round by less. */
+export const GRAZE = 0.002;
+/** How much further out the corners round a hole are, for the flat sides between them to touch it. */
+const HOLE = 1 / Math.cos(Math.PI / AROUND) - 1;
 
 /** A net of rows by columns as edges and faces, its last column joined to its first when it goes `about`. */
 function netted(rows, columns, about, base, { edges, faces }) {
@@ -33,14 +39,18 @@ function ofBlock({ size, round }) {
     }
     netted(steps.length, steps.length, false, base, out);
   }
-  return out;
+  return { ...out, less: out.points.map((v) => v * (1 - GRAZE)) };
 }
 /** An outline, turned. */
 function ofTurned({ outline }) {
-  const out = { points: [], edges: [], faces: [] };
-  for (const [r, y] of outline) for (let k = 0; k < AROUND; k++) { const a = Math.PI * 2 * k / AROUND; out.points.push(r * Math.sin(a), y, r * Math.cos(a)); }
-  netted(outline.length, AROUND, true, 0, out);
-  return out;
+  const ring = ringOf(outline), ys = ring.map((p) => p[1]), middle = (Math.min(...ys) + Math.max(...ys)) / 2, out = { edges: [], faces: [] };
+  const spun = (share) => {
+    const rows = insetOf(ring, ([r, y], k, away) => (k ? share * Math.abs(y - middle) : Math.abs(r) * (share + (away * r < 0 ? HOLE : 0)))), points = [];
+    for (const [r, y] of [...rows, rows[0]]) for (let k = 0; k < AROUND; k++) { const a = Math.PI * 2 * k / AROUND; points.push(r * Math.sin(a), y, r * Math.cos(a)); }
+    return points;
+  };
+  netted(ring.length + 1, AROUND, true, 0, out);
+  return { ...out, points: spun(0), less: spun(GRAZE) };
 }
 
 const OWN = new WeakMap();
@@ -48,10 +58,10 @@ const ownFacets = (solid) => { if (!OWN.has(solid)) OWN.set(solid, solid.kind ==
 
 /** The faces of a shape where it is; of a skin, those of the shapes it is melted from, which are all in it. */
 export function facetsOf(shape) {
-  const out = { points: [], edges: [], faces: [] };
+  const out = { points: [], less: [], edges: [], faces: [] };
   for (const { solid, m } of shape.own ?? [shape]) {
     const own = ownFacets(solid), base = out.points.length / 3;
-    for (let i = 0; i < own.points.length; i += 3) out.points.push(...pointIn(m, [own.points[i], own.points[i + 1], own.points[i + 2]]));
+    for (const k of ['points', 'less']) for (let i = 0; i < own[k].length; i += 3) out[k].push(...pointIn(m, [own[k][i], own[k][i + 1], own[k][i + 2]]));
     for (const i of own.edges) out.edges.push(base + i);
     for (const i of own.faces) out.faces.push(base + i);
   }

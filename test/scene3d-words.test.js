@@ -19,6 +19,8 @@ const models = {
   chest: { ...one(box([0.6, 0.02, 0.5], [0, 0.61, 0], { name: 'lid' }), box([0.5, 0.02, 0.4], [0, 0.3, 0.02], { name: 'drawer', moves: [{ by: 'open', at: [0, 0.3, 0.42] }] })), dials: { open: 0 } },
   roof: one(box([1, 0.1, 1], [0, 0.5, 0], { name: 'slope', turn: [30, 0, 0] })),
   ball: one({ ball: 0.1, at: [0, 0.1, 0], paint: 'p' }), mist: MODELS.mist, board,
+  jar: one({ turned: [[0, 0], [0.04, 0], [0.04, 0.1], [0, 0.1]], paint: 'p' }), lid: one({ turned: [[0, 0.03], [0.04, 0.03], [0.04, 0], [0.042, 0], [0.042, 0.032], [0, 0.032]], paint: 'p' }),
+  hoop: one({ ring: 0.2, thick: 0.012, at: [0, 0.006, 0], paint: 'p' }), peg: one(box([0.3, 0.02, 0.3], [0, 0.01, 0]), box([0.03, 0.4, 0.03], [0, 0.2, 0])), quoit: one({ ring: 0.07, thick: 0.012, at: [0, 0.006, 0], paint: 'p' }),
   cushion: { ...one(box([1, 0.1, 1], [0, 0.05, 0], { moves: [{ by: 'puff', grow: [1.5, 1, 1.5] }] })), dials: { puff: 0 } }, candle: one(box([0.04, 0.3, 0.04], [0, 0.15, 0])),
 };
 const prop = (name, at, more = {}) => ({ name, model: name.replace(/\d+$/, ''), ...(at ? { at } : {}), ...more });
@@ -38,6 +40,8 @@ const PLACED = {
   'what is over the middle of it holds it, and not the box round it': [[prop('chair'), prop('phone', { on: 'chair' })], [0, 0.47, 0]],
   'a thing as big as another': [[prop('table', [0, 0, 0], { size: [0.7, 0.37, 0.4] }), prop('book', { on: 'table' }, { size: [0.4, 0.06, 0.56] })], [0, 0.37, 0]],
   'in the bottom of a cup': [[prop('cup'), prop('phone', { on: 'cup' }, { size: [0.02, 0.005, 0.02] })], [0, 0.01, 0]],
+  'a lid that fits goes over its jar': [[prop('table'), prop('jar', { on: 'table' }, { turn: 13 }), prop('lid', { on: 'jar' })], [0, 0.81, 0]],
+  'a quoit goes down round its peg': [[prop('peg'), prop('quoit', { on: 'peg' })], [0, 0.02, 0]],
   'on the front': [[prop('chest'), prop('phone', { on: 'chest', part: 'lid', side: 'front' })], [0, 0.606, 0.325]],
   'on the right': [[prop('chest'), prop('phone', { on: 'chest', part: 'lid', side: 'right' })], [0.375, 0.606, 0]],
   'on the left': [[prop('chest'), prop('phone', { on: 'chest', part: 'lid', side: 'left' })], [-0.375, 0.606, 0]],
@@ -206,6 +210,8 @@ const REFUSED = {
   'a word it does not know': [[prop('table'), prop('book', { on: 'table', gap: 1 })], /gap/],
   'off that is no two numbers': [[prop('table'), prop('book', { on: 'table', off: [1] })], /props\[1\]\.at\.off must be two numbers: how far to its right, and to its front or up its side/],
   'a gap below 0': [[prop('table'), prop('book', { beside: 'table', gap: -1 })], /props\[1\]\.at\.gap/],
+  'a gap no scene has': [[prop('table'), prop('book', { beside: 'table', gap: 2e6 })], /props\[1\]\.at\.gap is 2000000: it must be at least 0 and at most 1000000/],
+  'the middle of a hoop': [[prop('hoop'), prop('ball', { on: 'hoop' }, { size: [0.04, 0.04, 0.04] })], /props\[1\]\.at has nothing of "hoop" under it there/],
   'a turn, on a side': [[prop('chest'), prop('phone', { on: 'chest', side: 'front' }, { turn: 20 })], /props\[1\]\.turn/],
   'beside what hangs on a side': [[prop('chest'), prop('phone', { on: 'chest', part: 'lid', side: 'front' }), prop('book', { beside: 'phone' })], /props\[2\]\.at\.beside is "phone", which is on the front of "chest": there is nothing beside it to stand on\. Say \{on: "chest", side: 'front', off: \[…\]\}/],
   'mist': [[prop('mist'), prop('book', { on: 'mist' })], /props\[1\]\.at "mist" is light or mist, and holds nothing/],

@@ -9,6 +9,7 @@
   that opens. `plan.placed` says what each place came to.
 - **What cannot be is said in words**: past the edge (and where the edge is), a part it does not have (and those it has), a ring of things told from each other.
 - A scene written in numbers is planned and drawn as before.
+- **Fixed: a ring is open in the middle** for `checkScene3d` too. It was taken as a plate, so a hoop in the air round a post was said to be held by it.
 - The check's guide says more of what it gets wrong: two desks with thin tops pushed into each other are told to go down, or not told at all.
 
 ## 0.52.0 — is everything where it should be

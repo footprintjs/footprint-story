@@ -301,3 +301,9 @@ test('the chart gives the same report, and its record says what each look found'
   await assert.rejects(runCheckScene3dFlow({}), /buildScene3d/);
   await assert.rejects(runCheckScene3dFlow(b, null, { sinks: 1 }), /runCheckScene3dFlow's options/);
 });
+
+test('a hoop is open in the middle: one in the air round a post is held by nothing', () => {
+  const paints = { p: { colour: '#888888' } }, models = { floor: { paints, parts: [{ box: [2, 0.02, 2], at: [0, -0.01, 0], paint: 'p' }] }, post: { paints, parts: [{ box: [0.03, 0.3, 0.03], at: [0, 0.15, 0], paint: 'p' }] }, hoop: { paints, parts: [{ ring: 0.1, thick: 0.012, at: [0, 0.006, 0], paint: 'p' }] } };
+  const said = (y) => words(check({ seconds: 1, models, props: [{ name: 'floor', model: 'floor' }, { name: 'post', model: 'post' }, { name: 'hoop', model: 'hoop', at: [0, y, 0] }], shots: [{ at: 0, on: 'post' }] }));
+  assert.deepEqual(said(0), []); assert.match(said(0.1).join(), /"hoop" is in the air, 10 cm above "floor", and nothing holds it/);
+});

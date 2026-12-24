@@ -37,9 +37,22 @@ function outOfSkin({ sure, reach }, p, way, close) {
   return null;
 }
 
+/** Which ways a line is moved a hair to see whether what it met holds. */
+const ASIDE = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
+/**
+ * Whether two shapes meet on a line, and do not just graze: `by(line)` is `d` there. A lid that fits its jar has its edge on the jar's, and a line that runs down that one edge says it stands on it.
+ * A hair aside, some way and the way next to it, what holds is as good as there: one way alone could run along the edge. On a slope it is less, and half as much less at half a hair; where there
+ * was only an edge all of it is gone at either.
+ */
+function holds(by, [s, t], d, hair) {
+  const lost = (share) => { const all = ASIDE.map(([x, y]) => d - by([s + x * hair * share, t + y * hair * share])); return Math.min(...all.map((v, i) => Math.max(v, all[(i + 1) % all.length]))); }, half = lost(0.5), whole = lost(1);
+  return half <= hair * 1e-3 || (whole < Infinity && half <= whole * 0.75);
+}
+
 /** A search for the line on which one shape has furthest to go along `way` to be out of another: {tried, from(lines)}, `tried` lines all over what they share, and `from` the furthest that a
- *  climb from the best of some lines comes to, -Infinity when it is on none of them. Null when they are on no line together. A line is [aside, across]. */
-export function climbOf(a, b, way, shave = 0) {
+ *  climb from the best of some lines comes to, -Infinity when it is on none of them. Null when they are on no line together. A line is [aside, across]. What they share that is less than a `hair`
+ *  across is not counted, when one is given. */
+export function climbOf(a, b, way, shave = 0, hair = 0) {
   const ways = linesOf(way), back = way.map((v) => -v), [from, end] = spanOf(a.box, way), [start, to] = spanOf(b.box, way);
   if (to <= from) return null;
   const sides = ways.map((w) => { const [p, q] = [spanOf(a.box, w), spanOf(b.box, w)]; return [Math.max(p[0], q[0]), Math.min(p[1], q[1])]; });
@@ -55,7 +68,7 @@ export function climbOf(a, b, way, shave = 0) {
     tried: Array.from({ length: LINES * LINES }, (_, i) => [Math.floor(i / LINES), i % LINES].map((n, r) => sides[r][0] + (sides[r][1] - sides[r][0]) * (n + 0.5) / LINES)),
     from(lines) {
       let best = -Infinity, line = null, step = sides.map(([lo, hi]) => (hi - lo) / LINES / 2);
-      const look = (l) => { const d = by(l); if (d <= best) return false; best = d; line = l; return true; };
+      const look = (l) => { const d = by(l); if (d <= best || (hair && !holds(by, l, d, hair))) return false; best = d; line = l; return true; };
       lines.forEach(look);
       for (let i = 0, halved = 0; line && halved < HALVINGS && i < MOST_LOOKS; i++) {
         const [s, t] = line;

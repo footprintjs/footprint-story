@@ -24,7 +24,7 @@ function solidsOf(part, m) {
   if (kind === 'box') return [{ kind: 'block', m, size: part.size, round: Math.min(part.round, Math.min(...part.size) / 2) }];
   if (kind === 'sheet') return [{ kind: 'sheet', m, size: part.size, round: Math.min(part.round, Math.min(...part.size) / 2) }];
   if (kind === 'ball') return [{ kind: 'block', m: inside(m, placed([0, 0, 0], [0, 0, 0], part.size)), size: [2, 2, 2], round: 1 }];
-  if (kind === 'ring') return [{ kind: 'turned', m, sides: 96, outline: Array.from({ length: HOOP + 1 }, (_, i) => [part.r + part.thick / 2 * Math.cos(Math.PI * 2 * i / HOOP), part.thick / 2 * Math.sin(Math.PI * 2 * i / HOOP)]) }];
+  if (kind === 'ring') return [{ kind: 'turned', m, sides: 96, outline: Array.from({ length: HOOP + 1 }, (_, i) => { const a = Math.PI * 2 * (i % HOOP) / HOOP; return [part.r + part.thick / 2 * Math.cos(a), part.thick / 2 * Math.sin(a)]; }) }];
   if (kind === 'turned') return [{ kind: 'turned', m, sides: part.sides, outline: part.outline }];
   if (kind === 'cloth') { const [across, down] = cutOf(part); return [{ kind: 'cloth', m, size: part.size, across, down, held: part.held, limp: part.limp, airy: part.airy, thick: part.thick }]; }
   if (kind === 'text') return [{ kind: 'letters', m, text: part.text, size: part.size, align: part.align, font: part.font }];
