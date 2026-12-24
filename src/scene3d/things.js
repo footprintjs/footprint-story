@@ -51,6 +51,14 @@ function headIn({ height, head: { at, on } }, track, t) {
   return pointIn(placeOf(on.way, on.way.length - 1, state), on.at).map((v) => v * on.unit * height);
 }
 
+/** How far a body's own dials have taken its head from one moment to another, as the body stands at the later; nowhere for a thing, and for a body whose model does not say what its face goes with. */
+export function bowOf({ cast, moves }, name, from, t) {
+  const c = cast.find((x) => x.name === name);
+  if (!c?.head.on) return [0, 0, 0];
+  const stands = standsAt(c, moves, t), was = pointOn(c, stands, headIn(c, moves[name], from));
+  return pointOn(c, stands, headIn(c, moves[name], t)).map((v, i) => v - was[i]);
+}
+
 /** Where what a camera follows is, its hops left out so that the picture does not hop: a thing on the ground, or a face, which goes where its body tips it. */
 export function wayOf({ cast, moves }, name, t) {
   const body = bodyOf(name), { way } = placeAt(moves[body], t), carry = carryIn(moves, body, t);
@@ -78,9 +86,9 @@ function holds(p, middle, turn, point) {
 export function sceneAt({ cast, props }, moves, t, named, on = named ?? []) {
   const things = [], flat = flatOf({ props }, on);
   for (const c of cast) {
-    const stands = standsAt(c, moves, t), face = faceName(c.name), r = c.height * c.head.r, near = r * EYES, all = named === null, faced = all || named.includes(face);
-    if (all || !faced || named.includes(c.name)) things.push({ name: c.name, at: middleOf(c, stands), r: c.height / 2, near: Math.min(near, c.height / 2) });
-    if (faced) things.push({ name: face, at: headOf(c, stands, moves, t), r, near });
+    const stands = standsAt(c, moves, t), face = faceName(c.name), r = c.height * c.head.r, near = r * EYES, eyes = headOf(c, stands, moves, t), all = named === null, faced = all || named.includes(face);
+    if (all || !faced || named.includes(c.name)) things.push({ name: c.name, at: middleOf(c, stands), r: c.height / 2, look: eyes, near: Math.min(near, c.height / 2) });
+    if (faced) things.push({ name: face, at: eyes, r, near });
   }
   for (const p of props) {
     const stands = standsAt(p, moves, t), { turn } = stands, middle = middleOf(p, stands);

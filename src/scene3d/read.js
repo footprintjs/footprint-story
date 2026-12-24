@@ -12,7 +12,7 @@ import { MOODS } from '../face/moods.js';
 import { GESTURES } from '../face/gestures.js';
 import { modelFrom, stretchOf } from '../model3d/model.js';
 import { colourOf } from '../model3d/parts.js';
-import { LEAST_SECONDS, moodsOf, turnsIn } from './feel.js';
+import { moodsOf, turnsIn } from './feel.js';
 import { checkKnown, isInWords, placeFrom } from './spot.js';
 import { bodyOf, isFace, sceneAt } from './things.js';
 
@@ -32,6 +32,8 @@ const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
 const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high', 'much'], WORD = ['word', 'start', 'end', 'speaker'];
 const PLAIN = ['robot', 'box', 'ball'];
 const KEPT = new Set(['camera', 'ahead', 'all', '__proto__']), HEX = /^#[0-9a-f]{6}$/i, MOST_COLOURS = 24;
+/** The shortest a change or a flight may take, in seconds: less is no time at all to the maths. */
+const LEAST_SECONDS = 1e-3;
 
 const oneOf = (f, v, words, at) => (typeof v === 'string' && words.includes(v) ? v : f.say(at, `must be ${words.map((w) => `'${w}'`).join(' or ')}`));
 const flag = (f, v, otherwise, at) => (v === undefined ? otherwise : typeof v === 'boolean' ? v : f.say(at, 'must be true or false'));

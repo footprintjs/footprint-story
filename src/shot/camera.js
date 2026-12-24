@@ -4,7 +4,7 @@
  * unless it says otherwise; `shift` slides the picture by a share of the frame, right and up. `frameOf` turns a shot into one.
  */
 import { FAR, deepFreeze, orRefuse, pointOf, readAll } from './fields.js';
-import { add, dot, lookedAt, mul, sub } from './lens.js';
+import { add, dot, lookedAt, mul, refocused, sub } from './lens.js';
 import { sceneFrom } from './scene.js';
 import { shotFrom } from './readShot.js';
 import { LENSES, shareOf, shiftTo, viewFrom } from './views.js';
@@ -67,14 +67,15 @@ export function shotCamera(rawShot, scene, f, at = '') {
   if (distance > FAR) return f.say(here('on'), `would need the camera ${distance} away: make the subject smaller or the size wider`);
   const camera = { target: centre, azimuth: view.azimuth, elevation: view.elevation, distance, focal, aperture: shot.focus === 'all' ? 0 : apertureFor(distance) * (shot.blur ?? 1), ...(shot.place === undefined ? {} : { shift: shiftTo(shot.place) }) };
   if (shot.focus === 'all') return camera;
+  const ce = Math.cos(view.elevation), back = [ce * Math.sin(view.azimuth), Math.sin(view.elevation), ce * Math.cos(view.azimuth)], into = mul(back, -1);
   if (!shot.focus || shot.on.includes(shot.focus) && shot.on.length === 1) {
     // several things share the plane between them
-    const near = shot.on.reduce((sum, n) => sum + (scene.things.find((t) => t.name === n).near ?? 0), 0) / shot.on.length;
-    return near ? { ...camera, focus: lookedAt(distance, near) } : camera;
+    const things = shot.on.map((n) => scene.things.find((t) => t.name === n)), mean = (of) => things.reduce((sum, t) => sum + of(t), 0) / things.length;
+    const near = mean((t) => t.near ?? 0), deeper = mean((t) => (t.look ? dot(sub(t.look, t.at), into) : 0));
+    return near || deeper ? { ...camera, focus: refocused(lookedAt(distance, near), deeper) } : camera;
   }
-  const { at: place, near } = scene.things.find((t) => t.name === shot.focus);
-  const ce = Math.cos(view.elevation), back = [ce * Math.sin(view.azimuth), Math.sin(view.elevation), ce * Math.cos(view.azimuth)], eye = add(centre, mul(back, distance));
-  const focus = lookedAt(dot(sub(place, eye), mul(back, -1)), near);
+  const { at: middle, look = middle, near } = scene.things.find((t) => t.name === shot.focus), eye = add(centre, mul(back, distance));
+  const focus = lookedAt(dot(sub(look, eye), into), near);
   return focus > 0 ? { ...camera, focus } : f.say(here('focus'), `"${shot.focus}" is behind the camera from ${view.name}: focus on what it can see`);
 }
 

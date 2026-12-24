@@ -25,6 +25,7 @@ test('a back that bows takes both shoulders with it, and a shrug lifts each on i
   near(at(readModel(body('trunk')), { bow: 1 }).left, [2, 5, 5]); near(at(readModel(body('trunk')), { bow: 1 }).right, [-2, 5, 5]);
   const two = readModel(body('shoulder', { two: true }));
   near(at(two, { up: 1 }).left, [2, 11, 0]); near(at(two, { up: 1 }).right, [-2, 11, 0]); near(at(two, { up: 1, bow: 1 }).left, [2, 5, 6]);
+  const yoke = readModel(body('shoulder', { two: true, more: [{ name: 'shoulder', at: [0, 10, 0], parts: [{ ball: 1, paint: 'skin' }] }] })); near(at(yoke, { up: 1 }).left, [2, 11, 0]); near(at(yoke, { up: 1 }).right, [-2, 11, 0]);   // a side of its own before one they share
 });
 
 test('the arms still hang: only where they start is taken along', () => {

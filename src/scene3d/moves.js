@@ -149,8 +149,7 @@ export function planMoves({ cast, props, acts, models: known = {} }, models = {}
     if (done.has(name)) return true;
     if (doing.has(name)) return false;
     doing.add(name);
-    const thing = things.find((x) => x.name === name), own = acts.filter((a) => a.who === name), moods = cast.includes(thing) ? moodsOf(known, thing) : null;
-    // what is felt first, so that what is set by hand at that moment stays
+    const thing = things.find((x) => x.name === name), own = acts.filter((a) => a.who === name), moods = moodsOf(known, thing);
     trackOf(thing, moods ? [...setsOf(own, moods, thing.dials), ...own].sort((a, b) => a.at - b.at) : own, tracks, words, placed);
     done.add(name);
     return true;

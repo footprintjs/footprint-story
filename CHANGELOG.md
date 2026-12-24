@@ -4,13 +4,17 @@
 
 - **A model can have moods of its own** (`footprint-story/model3d`): `moods: {order, of: {hopeful: {set: {brow: 0.6, nod: -0.2}, pace, beats}}}`. A scene's
   `mood` act then turns its dials, the eyes first and the back last, `much` of the way, and goes on with a sob or a breath let go. Until now a mood was four
-  numbers of a face, and nothing below the neck knew of it. A model without moods is planned as before.
+  numbers of a face, and nothing below the neck knew of it. A dial is whose turned it last: what a scene's own `set` turns stays until a mood that names it begins.
 - **Arms start from a part** (`body.arms.on`): shoulders that rise, or a back that sinks, take them along.
 - **A face goes with a part** (`body.face: {at, r, on}`): the camera knows where it is when a dial takes the head down, `follow: true` goes with it, and a shot it
   leaves is told.
-- **Fixed: a shot of someone is sharp at the eyes.** It was sharp in the middle of the head, which close up left the face soft. On several people it is the plane
-  between them. In the shot door a ball may say `near` for this. The numbers a plan has for `focus` are others than before for every shot of one of the cast.
-  Someone who looks down at a thing has their eyes elsewhere again, which no plan knows: `drawScene3d` puts the lens on the eyes it draws.
+- **Fixed: a shot of someone is sharp at the eyes.** It was sharp at the middle of the body or of the head, which close up left the face soft, from above most of
+  all. On several people it is the plane between their eyes. A held lens goes with a head that bows by its model's own dials, and not with one that walks away.
+  Where a look has turned the head no plan knows: `drawScene3d` puts the lens on the eyes it draws. In the shot door a thing may say `look`, and a ball `near`, for this.
+- **What this changes in a scene you have**, with the cast in it: `camera.focus` is another number in every shot of one of them; whether they are in focus is judged at the eyes
+  too, so a shot of someone and something else, at different depths, may be told it is soft where it was not, or no longer; and one that names no `from` may then be taken
+  from another side, with what follows from that (a flight's path, who has to turn to look at the camera). Name a `from` to keep a view. Beyond this and the fixes below, a scene is planned as before.
+- **Fixed: a view that was lifted off the floor** kept the focus of the view from below.
 - **Fixed: what is sharp stays sharp as a held camera creeps in or out.** The focus was scaled with the distance and not moved with the camera.
 - **Fixed: every point of a skin is carried whole.** Its few largest shares were rounded and could come to a little less or more than 1, so far from the model's
   zero a skin that stood still was drawn a hair off.

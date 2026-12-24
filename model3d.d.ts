@@ -61,7 +61,7 @@ export interface Body3d {
 }
 /** How a model shows a mood: the dials it turns and where to, how slowly (`pace`, 1), and what goes on once it has come, each `after` so many seconds. */
 export interface Mood3d { readonly set: Readonly<Record<string, number>>; readonly pace?: number; readonly beats?: readonly { readonly after: number; readonly seconds: number; readonly set: Readonly<Record<string, number>> }[] }
-/** A model's moods on its own dials: `of` by name, and the `order` a change goes through its dials in, eyes first and the back last. `calm` is every dial at rest unless it says. */
+/** A model's moods on its own dials: `of` by name, and the `order` a change goes through its dials in, eyes first and the back last. A mood takes back what the one before it turned and it does not name, and leaves what a scene's own `set` turned; `calm`, there without being written, names no dial. */
 export interface Moods3d { readonly order?: readonly { readonly dials: readonly string[]; readonly after?: number; readonly seconds?: number }[]; readonly of: Readonly<Record<string, Mood3d>> }
 /** A model as written. */
 export interface Model3d {
