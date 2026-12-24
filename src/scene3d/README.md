@@ -58,7 +58,7 @@ and whoever looks at them then know where the face is when they bow. `follow: tr
 
 **What is sharp.** On someone, or on their face, it is their eyes, as far before the middle of the head as most eyes are; on several, the plane between theirs; on a thing, its middle.
 `focus` names something else, `'all'` has all of it sharp, and `blur` is how soft the rest is. A held camera that creeps in keeps it sharp, and goes with a head as its own dials take it, a nod or a
-back that bows; who walks out of it goes soft, and is told. Where the head is, is what the model's `body.face` or the scene's `head` says: with neither it is taken to be where most have it.
+back that bows. Who walks is soft while they are away from where the shot is framed, and do not wait to be told: a shot is judged where they come to rest, and someone who is only the `focus` is not judged. Where the head is, is what the model's `body.face` or the scene's `head` says: with neither it is taken to be where most have it.
 The plan does not know where a look has turned the head. The drawing does, so `drawScene3d(…).camera.focus` is at the eyes that are drawn, for a model with a
 `body.face` on a part or on a neck; `poseAt(…).camera.focus` is the plan's. A shot that names no `from` is from the first side on which what it is on is clear and sharp, or else from the one with least wrong.
 
