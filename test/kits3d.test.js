@@ -175,13 +175,26 @@ test('a hat put on in words sits on the hair, up on a bun, and goes down with th
   }
 });
 
-test('what is put on the head in words stays there as a feeling takes the head down', () => {
-  const pin = { paints: { blue: '#3355cc' }, parts: [{ ball: 0.01, paint: 'blue' }] }, models = { p: person({ hair: 'none' }), pin };
+test('what is put on the head in words, on any side of it, stays there as a feeling takes the head down', () => {
+  const pin = { paints: { blue: '#3355cc' }, parts: [{ ball: 0.01, paint: 'blue' }] }, models = { p: person(), pin }, sides = ['top', 'front', 'back', 'left', 'right'];
   models.p.paints.gold = { colour: '#d8b04a' }; models.p.parts.push({ name: 'head', parts: [{ ball: 1, at: [0, 28, 6], paint: 'gold' }] });
-  const plan = planScene3d({ seconds: 6, models, cast: [{ name: 'ana', model: 'p', idle: 0 }], props: [{ name: 'pin', model: 'pin', at: { on: 'ana', part: 'head', side: 'front', off: [0.05, -0.03] } }], acts: [{ who: 'ana', at: 1, mood: 'sad' }], shots: [{ at: 0, on: 'ana' }] }), built = buildScene3d(plan, models);
-  const from = (t) => { const drawn = drawScene3d(built, t), at = (paint) => drawn.at[built.objects.find((o) => o.paint.endsWith(`/${paint}`)).name].slice(9), eye = at('white'), gap = (paint) => Math.hypot(...at(paint).map((v, i) => v - eye[i])); return { gap: gap('blue'), own: gap('gold'), eye }; };
-  assert.ok(from(5.5).eye[1] < from(0.5).eye[1] - 0.03, 'the head goes down'); near(from(5.5).gap, from(0.5).gap, 1e-3, 'and what is on it with it');
-  assert.ok(Math.abs(from(5.5).own - from(0.5).own) > 0.03, 'a part of one\'s own named head does not, as the guide says: put it there in words');
+  const plan = planScene3d({ seconds: 6, models, cast: [{ name: 'ana', model: 'p', idle: 0 }], props: sides.map((side) => ({ name: `pin ${side}`, model: 'pin', at: { on: 'ana', part: 'head', side } })), acts: [{ who: 'ana', at: 1, mood: 'sad' }], shots: [{ at: 0, on: 'ana' }] }), built = buildScene3d(plan, models);
+  const from = (t) => { const drawn = drawScene3d(built, t), all = (paint) => built.objects.filter((o) => o.paint.endsWith(`/${paint}`)).map((o) => drawn.at[o.name].slice(9)), eye = all('white')[0], gaps = (paint) => all(paint).map((at) => Math.hypot(...at.map((v, i) => v - eye[i]))); return { pins: gaps('blue'), own: gaps('gold')[0], eye }; };
+  const [was, is] = [from(0.5), from(5.5)]; assert.ok(is.eye[1] < was.eye[1] - 0.03, 'the head goes down'); assert.equal(is.pins.length, 5); is.pins.forEach((gap, i) => near(gap, was.pins[i], 1e-3, `on the ${sides[i]} of it, and with it`));
+  assert.ok(Math.abs(is.own - was.own) > 0.03, 'a part of one\'s own named head does not, as the guide says: put it there in words');
+});
+
+test('what the guide says in passing is so: a feeling of one\'s own, one brow, tears by hand, a part on an arm and at the wrist, a camera that stays', () => {
+  const ana = person({ hair: 'none' }), models = { p: ana }; ana.moods.of.shy = { set: { droop: 0.5, grin: 0.3, tip: 0.5, nod: 0.3 } }; ana.paints.gold = { colour: '#d8b04a' }; ana.paints.red = { colour: '#c03030' };
+  ana.parts.push({ name: 'arm left lower', parts: [{ ball: 1, at: [0, 10, 5], paint: 'gold' }] }, { name: 'hand left', parts: [{ ball: 1, at: [0, 0, 4], paint: 'red' }] });
+  const shoot = (acts, shot = {}) => planScene3d({ seconds: 8, models, cast: [{ name: 'ana', model: 'p', idle: 0 }], acts: [{ at: 0, look: 'ahead' }, ...acts].map((a) => ({ who: 'ana', ...a })), shots: [{ at: 0, on: 'ana', ...shot }] });
+  const { tears: _, ...shy } = poseAt(shoot([{ at: 1, mood: 'shy' }]), 5).cast.ana.dials; for (const [dial, v] of Object.entries(shy)) assert.equal(v, ana.moods.of.shy.set[dial] ?? 0, dial);
+  const brows = (set) => { const all = row('brow', set).map((p) => p.at); return [all[5][1], all[16][1]]; }, [left, right] = brows({ quirk: 1 }).map((y, i) => y - brows({})[i]); assert.ok(left > 1 && right <= 0, `one up ${left}, the other not ${right}`);
+  const plan = shoot([{ at: 1, set: { tears: 1, fall: 1 } }, { at: 4, set: { tears: 0 } }]), built = buildScene3d(plan, models), seen = (t) => tearsIn(built, drawScene3d(built, t)).length; assert.deepEqual([0.5, 3, 6].map(seen), [0, 30, 0]);
+  const wave = buildScene3d(shoot([{ at: 1, gesture: 'wave', hand: 'left' }]), models), at = (t) => { const drawn = drawScene3d(wave, t), of = (paint) => wave.objects.filter((o) => o.paint.endsWith(`/${paint}`)).map((o) => drawn.at[o.name].slice(9)), [gold] = of('gold'), [red] = of('red'), far = (a) => (b) => Math.hypot(...a.map((v, i) => v - b[i])); return { gold, red, arm: of('rib').map(far(gold)), wrist: Math.min(...of('rib').map(far(red))) }; };
+  const [down, up] = [at(0.5), at(2)], cuff = down.arm.indexOf(Math.min(...down.arm)); assert.ok(up.gold[1] > down.gold[1] + 0.1 && up.red[1] > down.red[1] + 0.2, 'the arm goes up'); near(up.arm[cuff], down.arm[cuff], 1e-3, 'as far from its cuff as before'); near(up.wrist, down.wrist, 0.012, 'and at the wrist');
+  const face = { on: 'ana.face', size: 'close', from: 'front' }, cut = (mood, more) => shoot([{ at: 1, mood }], { ...face, ...more }).findings.filter((f) => ['cut-off', 'off-frame'].includes(f.critic)).length;
+  for (const mood of ['sad', 'tired']) { assert.ok(cut(mood) > 0, `${mood}: a camera that stays`); assert.equal(cut(mood, { follow: true }), 0, `${mood}: one that follows`); }
 });
 
 test('the guide\'s own scene is planned with nothing to say, and what it says of a person is so', () => {
