@@ -13,7 +13,7 @@ import { dialAt, placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
 /** What is lower than this share of its width and of its depth lies flat: a rug, a closed book. Ours. */
 const LIES = 0.25;
 /** How far before the middle of a head its eyes are, as a share of its radius: what a lens on a face, or on the body it is on, is sharp at. Ours. */
-const EYES = 0.7;
+export const EYES = 0.7;
 const DEG = Math.PI / 180, FACE = '.face', HIDDEN = 0.02;
 /** A cast member's face, by name; whose face a name is; and a thing's own name, a face's being its body's. */
 export const faceName = (name) => `${name}${FACE}`;

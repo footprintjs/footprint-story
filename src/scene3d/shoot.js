@@ -25,6 +25,9 @@ const wordsOfShot = (s, from) => ({ on: s.on, from, size: s.size, lens: s.lens, 
 /** Everything a shot names, its focus too. */
 const namedBy = (s) => [...s.on, ...(s.focus && s.focus !== 'all' ? [s.focus] : [])];
 
+/** The one thing a shot's lens is on: what it says, or what it is on when that is one thing; null for the plane between several, and when all of it is sharp. */
+const lensOn = (s) => (s.focus ? (s.focus === 'all' ? null : s.focus) : s.on.length === 1 ? s.on[0] : null);
+
 /** When what a shot is on has come to rest in it: the end of the last travel that starts before the next view, its own or of what it is on then. */
 export const restsAt = (moves, on, from, until) => on.reduce((t, name) => lastRest(moves, bodyOf(name), t, from, until), from);
 function lastRest(moves, name, t, from, until) {
@@ -76,13 +79,22 @@ function driftedAt(segment, t) {
 const goneBy = (scene, name, from, t) => { const a = wayOf(scene, name, from), b = wayOf(scene, name, t); return b.map((v, i) => v - a[i]); };
 const shifted = (camera, by, share = 1) => ({ ...camera, target: camera.target.map((v, i) => v + share * by[i]) });
 
+/** Which shot it is at t. */
+const nowAt = (segments, t) => { let now = 0; while (now + 1 < segments.length && segments[now + 1].at <= t) now++; return now; };
+/** How much of the picture at t is each shot's, [{shot, share}]: one's own while it holds, and in a flight that of the one it leaves too, which held until then: a flight lands before the next begins. */
+export function sharesAt(segments, t) {
+  const i = nowAt(segments, t), { move, at, landed } = segments[i];
+  if (!move || t >= landed) return [{ shot: i, share: 1 }];
+  const { progress } = sampleCameraMove(move, t - at);
+  return [{ shot: i - 1, share: 1 - progress }, { shot: i, share: progress }];
+}
+
 /** The camera at t: flying, or held with its creep, and carried along with what it follows. `scene` is the plan as far as it is
  *  made: its cast and its moves. WHY a flight is carried at both
  *  ends: one that leaves a moving thing lets go of it as it goes, and one that lands on a moving thing is taken up by it, so
  *  the camera has no sudden start and its subject stays in sight. */
 export function cameraAt(segments, scene, t) {
-  let now = segments[0];
-  for (const s of segments) { if (s.at > t) break; now = s; }
+  const now = segments[nowAt(segments, t)];
   if (now.move && t < now.landed) {
     const { camera, progress } = sampleCameraMove(now.move, t - now.at);
     const left = now.leaves ? shifted(camera, goneBy(scene, now.leaves, now.at, t), 1 - progress) : camera;
@@ -107,7 +119,7 @@ export function pathOf(segments, scene, s, rate = 12) {
 /** Shot `i` as a segment, reached from the segments before it, with the fixes it was given. */
 function segmentOf(plan, segments, i, fixes) {
   const s = plan.shots[i], until = plan.shots[i + 1]?.at ?? plan.seconds, mine = (what) => fixes.find((x) => x.shot === i && x.do === what), raise = Boolean(mine('raise')), cut = mine('cut');
-  const base = { at: s.at, until, on: s.on, drift: s.drift, follow: s.follow ? s.on[0] : null, leaves: segments.at(-1)?.follow ?? null };
+  const base = { at: s.at, until, on: s.on, focus: lensOn(s), drift: s.drift, follow: s.follow ? s.on[0] : null, leaves: segments.at(-1)?.follow ?? null };
   let reason = cut ? cut.why : i ? 'do: \'cut\', as asked' : 'the first view';
   if (s.do === 'fly' && !cut) {
     const from = cameraAt(segments, plan, s.at), seconds = mine('seconds')?.to ?? s.seconds;
@@ -122,7 +134,7 @@ function segmentOf(plan, segments, i, fixes) {
   return { ...base, do: 'cut', from, landed: s.at, camera, move: null, reason };
 }
 
-/** The shots as segments, end to end: [{at, landed, until, do, on, from, camera, move, drift, follow, leaves, reason}], as far
+/** The shots as segments, end to end: [{at, landed, until, do, on, focus, from, camera, move, drift, follow, leaves, reason}], as far
  *  as the first that needs putting right with a fix it was not given. `soFar` is what an earlier call gave, whose last shot the
  *  newest fix is for: the shots before it are settled and stay as they are. */
 export function planShooting(plan, fixes = [], soFar = []) {
