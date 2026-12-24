@@ -1,5 +1,5 @@
 /** One shot's check as one line of text, for a model to read: what the camera sees, then what to do about what is wrong. */
-import { cleanName, cutName } from './fields.js';
+import { saidName } from './fields.js';
 
 const MOST_LABEL = 64, MOST_LISTED = 3;
 const quoted = (name) => `"${name}"`;
@@ -52,7 +52,7 @@ const isReport = (r) => r !== null && typeof r === 'object' && Array.isArray(r.o
  */
 export function shotLine(report, { label } = {}) {
   if (!isReport(report)) throw new TypeError('shotLine(report) takes what checkShot returned');
-  const group = report.on.length > 1, lead = typeof label === 'string' ? cutName(cleanName(label.slice(0, 1024)), MOST_LABEL) : '';
+  const group = report.on.length > 1, lead = typeof label === 'string' ? saidName(label, MOST_LABEL) : '';
   const place = report.depth === null ? '' : `${figure(report.depth)}${report.unit ? ` ${report.unit}` : ''}, `;
   const head = `${lead ? `${quoted(lead)} ` : ''}shot ${subjectText(report.on)} from ${report.exactView ? '' : 'about '}${report.from} (${place}lens ${report.lens})`;
   const lost = report.rows.filter((r) => r.state !== 'seen').map((r) => `${group ? `${quoted(r.name)} ` : ''}${STATES[r.state]}`);

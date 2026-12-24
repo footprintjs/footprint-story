@@ -5,7 +5,7 @@
  * Space: y is up and the floor is y = 0; the front is +z, where the viewer sits, and +x is the viewer's right. `at` is where
  * a thing stands: the middle of its foot. Angles are degrees; `turn` 0 faces the viewer, and a positive one turns to +x.
  */
-import { pointOf } from '../shot/fields.js';
+import { pointOf, saidName } from '../shot/fields.js';
 import { sceneFrom } from '../shot/scene.js';
 import { shotFrom } from '../shot/readShot.js';
 import { MOODS } from '../face/moods.js';
@@ -102,14 +102,14 @@ const faceOf = ({ body, unit, size, nodes }) => body?.face && { at: body.face.at
 const namedIn = (list, most, otherwise) => (Array.isArray(list) ? list.slice(0, most).map((x) => (x?.model === undefined ? otherwise : x.model)) : []);
 
 /** What a planner needs to know of each model its things name (`named`): how big it is, its dials, how its arms hang and its legs. The drawing itself stays out of the plan. `known` are the
- *  names of all it was given. WHY only those named: a film has one lot of models for all its scenes, and what one scene does not use is not its to read, to count or to be changed by. */
+ *  names of all it was given, but for `__proto__`, which is no name: what is kept under it is lost. WHY only those named: a film has one lot of models for all its scenes, and what one scene does not use is not its to read, to count or to be changed by. */
 function modelsFrom(f, raw, named) {
   if (raw === undefined) return { models: {}, known: [] };
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) { f.say('models', 'must be models by name'); return { models: {}, known: [] }; }
-  const known = Object.keys(raw), used = known.filter((key) => named.has(key)), models = {};
+  const known = Object.keys(raw).filter((key) => key !== '__proto__'), used = known.filter((key) => named.has(key)), models = {};
   if (used.length > SCENE3D_LIMITS.models) f.say('models', `has ${used.length} that its cast and props name, and ${SCENE3D_LIMITS.models} is the most`);
   for (const key of used.slice(0, SCENE3D_LIMITS.models)) {
-    const at = `models.${key.slice(0, 40)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(raw[key], f, at);
+    const at = `models.${saidName(key)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(raw[key], f, at);
     if (model) models[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: legsOf(model), moods: model.moods, face: faceOf(model) };
   }
   return { models, known };
@@ -118,7 +118,7 @@ function modelsFrom(f, raw, named) {
 /** The model a thing names. WHY refused when the scene brings its models and this is not one: a slip in a name would be drawn as a plain block. */
 function modelNamed(f, v, otherwise, at, known) {
   const name = v === undefined ? otherwise : f.name(v, at, { most: 40 });
-  if (name && known.length && !known.includes(name) && !PLAIN.includes(name)) f.say(at, `"${name}" is not one of the scene's models (${known.map((k) => `"${k}"`).slice(0, 8).join(', ')})`);
+  if (name && known.length && !known.includes(name) && !PLAIN.includes(name)) f.say(at, `"${name}" is not one of the scene's models (${known.slice(0, 8).map((k) => `"${saidName(k)}"`).join(', ')})`);
   return name;
 }
 

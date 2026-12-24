@@ -68,8 +68,8 @@ the cast grows whole to its `height`. With no models, `model` is a name for the 
 that body does when nothing is asked of it, its arms hanging and its eyes open, which is how a crowd or a statue goes in beside the twelve of the cast.
 `look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down, `look.wind` the air, `[x, y, z]` in units a
 second or `{way, gusts}`, for what hangs loose; `look.light` and
-`colours` are the renderer's own words. A light with `shadow: false` throws none: quicker to draw, and it shines through walls, so keep it for a small
-lamp in a room that others light.
+`colours` are the renderer's own words. A light with `shadow: false` throws none, if what draws the plan can do that. It shines through walls
+then, so keep it for a small lamp in a room that others light.
 
 **To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
 blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
