@@ -613,3 +613,14 @@ export const twoPlaces: Place3d = { on: 'chest', beside: 'ana' };
 export const besideTheTop: PlaceBeside = { beside: 'chest', side: 'top' };
 // @ts-expect-error on a side it lies against the surface: how far off is for what is beside
 export const onWithGap: PlaceOn = { on: 'chest', gap: 0.1 };
+
+// a person who can act
+import { person, PERSON_HAIR, PERSON_MOODS } from 'footprint-story/kits3d';
+import type { PersonColours, PersonHair, PersonModel, PersonMood } from 'footprint-story/kits3d';
+const hairs: readonly PersonHair[] = PERSON_HAIR, shades: PersonColours = { skin: '#8d5a3b' }, someone: PersonModel = person({ hair: 'bob', colours: shades }), feels: PersonMood = 'hopeful';
+someone.moods.of.shy = { set: { droop: 0.5 } }; someone.paints.hat = { colour: '#445566' }; someone.parts.push({ name: 'arm left lower', parts: [{ ball: 4, at: [0, 18, 0], paint: 'hat' }] });
+export const actsLikeAModel: unknown[] = [hairs, PERSON_MOODS.length, planScene3d({ seconds: 2, models: { someone }, cast: [{ name: 'ana', model: 'someone' }], acts: [{ who: 'ana', at: 0, mood: feels, much: 0.5 }], shots: [{ at: 0, on: 'ana' }] }).findings, someone.moods.of.sad.set];
+// @ts-expect-error there is no such hair
+export const longHair = person({ hair: 'long' });
+// @ts-expect-error a hat is a part, not a colour of the person's
+export const hatted = person({ colours: { hat: '#000000' } });

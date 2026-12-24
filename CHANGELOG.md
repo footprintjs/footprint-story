@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.55.0 — a person, by name
+
+- **`person({hair, colours})`** (`footprint-story/kits3d`, a new door) gives a person as a model: a face, hands and clothes, plain on purpose. They walk, wave,
+  talk and blink as any of a scene's cast does, and feel one of 18 things with the whole body: `{who: 'ana', at: 3, mood: 'hopeful'}`. The eyes go first, then the
+  brows, the mouth, the head, the shoulders and the back.
+- What comes back is plain data, yours to change: a feeling of your own is a few dials and how far each goes.
+- `src/kits3d/README.md` says what a person is not: one build, one set of clothes, and a face as in a drawn film.
+
 ## 0.54.0 — a body that feels
 
 - **A model can have moods of its own** (`footprint-story/model3d`): `moods: {order, of: {hopeful: {set: {brow: 0.6, nod: -0.2}, pace, beats}}}`. A scene's
