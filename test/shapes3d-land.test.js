@@ -81,21 +81,23 @@ test('what fits goes over: a cap as wide as its jar, or a hair wider, however ei
   near(landsBy(shapeOf(cap(0.0397, 0.03, 0.002), [0, -1, 0]), shapeOf(jar(0.04, 0.1)), UP), 1.1, 1e-6, 'one too small stands on it');
 });
 test('what is next to nothing thick stands where it is, and holds what comes down on it: a sheet, a word, a wire and a card, a ball and a rod', () => {
-  const from = { sheet: { sheet: [0.2, 0.1], at: [0, 0.05, 0] }, word: { text: 'HI', size: 0.1, at: [0, 0.05, 0] }, wire: { box: [0.0002, 0.4, 0.0002], at: [0, 0.2, 0] }, card: { box: [0.2, 0.1, 0.0004], at: [0, 0.05, 0] } };
-  const foot = { sheet: [0.1, 0], word: [0.06, 0], wire: [0.0001, 0.0001], card: [0.1, 0.0002] }, tall = { sheet: 0.1, word: 0.1, wire: 0.4, card: 0.1 }, within = (v, w) => Math.max(-w, Math.min(w, v));
+  const from = { sheet: { sheet: [0.2, 0.1], at: [0, 0.05, 0] }, word: { text: 'HI', size: 0.1, at: [0, 0.05, 0] }, wire: { box: [0.0002, 0.4, 0.0002], at: [0, 0.2, 0] }, card: { box: [0.2, 0.1, 0.0004], at: [0, 0.05, 0] },
+    // the same wire: drawn a hundred times as thick and shrunk, and turned on a lathe
+    shrunk: { box: [0.02, 0.4, 0.02], at: [0, 0.2, 0], grow: [0.01, 1, 0.01] }, rolled: { turned: [[0, 0], [0.0001, 0], [0.0001, 0.4], [0, 0.4]] } };
+  const foot = { sheet: [0.1, 0], word: [0.06, 0], wire: [0.0001, 0.0001], card: [0.1, 0.0002], shrunk: [0.0001, 0.0001], rolled: [0.0001, 0.0001] }, tall = { sheet: 0.1, word: 0.1, wire: 0.4, card: 0.1, shrunk: 0.4, rolled: 0.4 }, wires = ['wire', 'shrunk', 'rolled'], within = (v, w) => Math.max(-w, Math.min(w, v));
   const rod = (r) => ({ bar: [[-1, r, 0], [1, r, 0]], thick: 2 * r }), ball = (r) => ({ ball: r, at: [0, r, 0] });
   fc.assert(fc.property(fc.constantFrom(...Object.keys(from)), num(0.03, 0.5), num(-0.4, 0.4), num(-0.4, 0.4), num(-180, 180), (kind, r, x, z, turn) => {
     // it touches the round thing at the point of its own edge that is nearest to the middle, and is as high there as the round thing is
     const a = turn * Math.PI / 180, [along, out] = [[Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)]], [u, v] = [along, out].map((w, i) => within(-(x * w[0] + z * w[1]) * r, foot[kind][i]));
     const off = [0, 1].map((i) => [x, z][i] * r + u * along[i] + v * out[i]), high = Math.sqrt(r * r - off[0] ** 2 - off[1] ** 2);
     // where a line cannot find a sheet the ball's faces say it, and they are short of its round by up to a hundredth
-    const by = r * (kind === 'wire' ? 2e-3 : 1e-2);
+    const by = r * (wires.includes(kind) ? 2e-3 : 1e-2);
     near(landsBy(shapeOf(from[kind], [x * r, -2, z * r], [0, turn, 0]), shapeOf(ball(r)), UP), 2 + r + high, by, `${kind} on a ball`);
     near(landsBy(shapeOf(ball(r), [0, -2, 0]), shapeOf(from[kind], [x * r, 0, z * r], [0, turn, 0]), UP), 2 + tall[kind] - r + high, by, `a ball on ${kind}`);
     if (kind !== 'wire') return;
     const wide = Math.sqrt(r * r - (Math.max(0, Math.abs(z * r) - 1e-4 * (Math.abs(along[1]) + Math.abs(out[1])))) ** 2);
     near(landsBy(shapeOf(from.wire, [x * r, -2, z * r], [0, turn, 0]), shapeOf(rod(r)), UP), 2 + r + wide, by, 'a wire on a rod'); near(landsBy(shapeOf(rod(r), [0, -2, 0]), shapeOf(from.wire, [x * r, 0, z * r], [0, turn, 0]), UP), 2.4 - r + wide, by, 'a rod on a wire');
-  }), RUNS);
+  }), { ...RUNS, numRuns: RUNS.numRuns * 2 });
   // in the middle there is no guessing: to the last digit
   for (const kind of Object.keys(from)) for (const turn of [0, 13, 90]) {
     near(landsBy(shapeOf(from[kind], [0, -2, 0], [0, turn, 0]), shapeOf(ball(0.1)), UP), 2.2, 2e-5, `${kind} on top of a ball`);
