@@ -5,7 +5,7 @@
  * Space: y is up and the floor is y = 0; the front is +z, where the viewer sits, and +x is the viewer's right. `at` is where
  * a thing stands: the middle of its foot. Angles are degrees; `turn` 0 faces the viewer, and a positive one turns to +x.
  */
-import { pointOf } from '../shot/fields.js';
+import { pointOf, saidName } from '../shot/fields.js';
 import { sceneFrom } from '../shot/scene.js';
 import { shotFrom } from '../shot/readShot.js';
 import { MOODS } from '../face/moods.js';
@@ -28,7 +28,7 @@ export const LIGHTS_3D = Object.freeze(['panel', 'bulb', 'spot', 'sun']);
 const INTENT = ['seconds', 'fps', 'frame', 'words', 'models', 'cast', 'props', 'look', 'shots', 'acts'];
 const CAST = ['name', 'model', 'at', 'height', 'turn', 'speaks', 'tilt', 'head', 'idle', 'set', 'colours'], HEAD = ['at', 'r'];
 const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 'set', 'colours', 'text'], LOOK = ['light', 'colours', 'lights', 'sky', 'bright', 'wind'], WIND = ['way', 'gusts'];
-const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
+const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone', 'shadow'];
 const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high', 'much'], WORD = ['word', 'start', 'end', 'speaker'];
 const PLAIN = ['robot', 'box', 'ball'];
 const KEPT = new Set(['camera', 'ahead', 'all', '__proto__']), HEX = /^#[0-9a-f]{6}$/i, MOST_COLOURS = 24;
@@ -98,23 +98,27 @@ function wayTo(nodes, node) {
 /** Where a body's face is, as shares of its height, when its model says; the camera frames it. `on` is what its model's dials move it with: {way, at, unit}, `unit` a height's share of the model's own unit. */
 const faceOf = ({ body, unit, size, nodes }) => body?.face && { at: body.face.at * unit / size[1], r: body.face.r * unit / size[1], on: body.face.on && { way: wayTo(nodes, body.face.on.node), at: body.face.on.at, unit: unit / size[1] } };
 
-/** What a planner needs to know of each model: how big it is, its dials, how its arms hang and its legs. The drawing itself stays out of the plan. */
-function modelsFrom(f, raw) {
-  if (raw === undefined) return {};
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return f.say('models', 'must be models by name') ?? {};
-  const entries = Object.entries(raw), out = {};
-  if (entries.length > SCENE3D_LIMITS.models) f.say('models', `has ${entries.length}, and ${SCENE3D_LIMITS.models} is the most`);
-  for (const [key, spec] of entries.slice(0, SCENE3D_LIMITS.models)) {
-    const at = `models.${key.slice(0, 40)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(spec, f, at);
-    if (model) out[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: legsOf(model), moods: model.moods, face: faceOf(model) };
+/** The models a list of things names, as written; `otherwise` is the one a thing that names none takes. */
+const namedIn = (list, most, otherwise) => (Array.isArray(list) ? list.slice(0, most).map((x) => (x?.model === undefined ? otherwise : x.model)) : []);
+
+/** What a planner needs to know of each model its things name (`named`): how big it is, its dials, how its arms hang and its legs. The drawing itself stays out of the plan. `known` are the
+ *  names of all it was given, but for `__proto__`, which is no name: what is kept under it is lost. WHY only those named: a film has one lot of models for all its scenes, and what one scene does not use is not its to read, to count or to be changed by. */
+function modelsFrom(f, raw, named) {
+  if (raw === undefined) return { models: {}, known: [] };
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) { f.say('models', 'must be models by name'); return { models: {}, known: [] }; }
+  const known = Object.keys(raw).filter((key) => key !== '__proto__'), used = known.filter((key) => named.has(key)), models = {};
+  if (used.length > SCENE3D_LIMITS.models) f.say('models', `has ${used.length} that its cast and props name, and ${SCENE3D_LIMITS.models} is the most`);
+  for (const key of used.slice(0, SCENE3D_LIMITS.models)) {
+    const at = `models.${saidName(key)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(raw[key], f, at);
+    if (model) models[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: legsOf(model), moods: model.moods, face: faceOf(model) };
   }
-  return out;
+  return { models, known };
 }
 
 /** The model a thing names. WHY refused when the scene brings its models and this is not one: a slip in a name would be drawn as a plain block. */
-function modelNamed(f, v, otherwise, at, models) {
-  const name = v === undefined ? otherwise : f.name(v, at, { most: 40 }), known = Object.keys(models);
-  if (name && known.length && !Object.hasOwn(models, name) && !PLAIN.includes(name)) f.say(at, `"${name}" is not one of the scene's models (${known.map((k) => `"${k}"`).slice(0, 8).join(', ')})`);
+function modelNamed(f, v, otherwise, at, known) {
+  const name = v === undefined ? otherwise : f.name(v, at, { most: 40 });
+  if (name && known.length && !known.includes(name) && !PLAIN.includes(name)) f.say(at, `"${name}" is not one of the scene's models (${known.slice(0, 8).map((k) => `"${saidName(k)}"`).join(', ')})`);
   return name;
 }
 
@@ -126,13 +130,13 @@ function beginsFrom(f, v, at, own) {
   return { at: [0, 0, 0], spot: place };
 }
 
-function castFrom(f, raw, at, seen, models) {
+function castFrom(f, raw, at, seen, { models, known }) {
   const own = f.object(raw, at, CAST);
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const head = own.head === undefined ? {} : f.object(own.head, `${at}.head`, HEAD) ?? {}, part = { least: 0, most: 1, above: true };
   const height = own.height === undefined ? model?.size[1] ?? 1.6 : f.length(own.height, `${at}.height`, { least: 0, above: true });
-  return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'robot', `${at}.model`, models),
+  return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'robot', `${at}.model`, known),
     ...beginsFrom(f, own.at, `${at}.at`, own), height, pivot: model ? model.pivot.map((v) => v * height / model.size[1]) : [0, height / 2, 0],
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), speaks: flag(f, own.speaks, false, `${at}.speaks`),
     // where the head's middle is, and its radius, as shares of the height: a model draws its head there, and the camera frames it
@@ -148,13 +152,13 @@ function boxFrom(size, model) {
   return { size: size.map((v, i) => (grow[i] === 1 ? model.size[i] : v)), middle: model.middle.map((v, i) => v * grow[i]), pivot: model.pivot.map((v, i) => v * grow[i]) };
 }
 
-function propFrom(f, raw, at, seen, models) {
+function propFrom(f, raw, at, seen, { models, known }) {
   const own = f.object(raw, at, PROP);
   if (!own) return null;
   const model = typeof own.model === 'string' && Object.hasOwn(models, own.model) ? models[own.model] : null;
   const text = own.text === undefined ? null : typeof own.text === 'string' && own.text.length <= SCENE3D_LIMITS.text ? own.text : f.say(`${at}.text`, `must be text, at most ${SCENE3D_LIMITS.text} characters`);
   const asked = own.size === undefined && model ? model.size : f.numbers(own.size, `${at}.size`, 3, { least: 0, above: true }, 'three numbers [width, height, depth], above 0');
-  return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'box', `${at}.model`, models),
+  return { name: nameOf(f, own.name, `${at}.name`, seen), model: modelNamed(f, own.model, 'box', `${at}.model`, known),
     ...beginsFrom(f, own.at, `${at}.at`, own), ...boxFrom(asked, model),
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), round: flag(f, own.round, own.model === 'ball', `${at}.round`),
     glow: own.glow === undefined ? 0 : f.number(own.glow, `${at}.glow`, { least: 0, most: 1 }), dials: dialsOf(f, own.set, model, `${at}.set`), colours: coloursFrom(f, own.colours, `${at}.colours`), text };
@@ -225,12 +229,13 @@ function shotFrom3d(f, raw, at, { seconds, scene }) {
   return shot;
 }
 
-/** One light: {kind, at, to, size, power, colour, cone}. Power is watts where one unit is a metre, so it grows with the square of the scene. */
+/** One light: {kind, at, to, size, power, colour, cone, shadow}. Power is watts where one unit is a metre, so it grows with the square of the scene. WHY a light may throw no shadow:
+ *  shadows are most of what a picture costs, and nobody misses those of a small lamp in a room that others light. */
 function lightFrom(f, raw, at) {
   const own = f.object(raw, at, LIGHT);
   if (!own) return null;
   return { kind: own.kind === undefined ? 'panel' : oneOf(f, own.kind, LIGHTS_3D, `${at}.kind`), at: pointOf(f, own.at, `${at}.at`), to: own.to === undefined ? [0, 0, 0] : pointOf(f, own.to, `${at}.to`),
-    size: own.size === undefined ? 1 : f.number(own.size, `${at}.size`, { least: 0, above: true }), power: f.number(own.power, `${at}.power`, { least: 0 }), colour: own.colour === undefined ? '#ffffff' : colourOf(f, own.colour, `${at}.colour`), cone: own.cone === undefined ? 45 : f.number(own.cone, `${at}.cone`, { least: 1, most: 180 }) };
+    size: own.size === undefined ? 1 : f.number(own.size, `${at}.size`, { least: 0, above: true }), power: f.number(own.power, `${at}.power`, { least: 0 }), colour: own.colour === undefined ? '#ffffff' : colourOf(f, own.colour, `${at}.colour`), cone: own.cone === undefined ? 45 : f.number(own.cone, `${at}.cone`, { least: 1, most: 180 }), shadow: flag(f, own.shadow, true, `${at}.shadow`) };
 }
 
 /** The air: which way it goes and how fast, in the scene's units a second, and how much it comes and goes. Still when nobody says. */
@@ -245,7 +250,8 @@ export function scene3dFrom(raw, f) {
   if (!own) return null;
   const L = SCENE3D_LIMITS, seen = new Set(), seconds = f.number(own.seconds, 'seconds', { least: 0, most: L.seconds, above: true });
   const fps = own.fps === undefined ? 30 : f.number(own.fps, 'fps', { least: 1, most: 120 }), frame = own.frame === undefined ? [1600, 900] : f.numbers(own.frame, 'frame', 2, { least: 1, most: 65536 }, 'two numbers [width, height], in pixels');
-  const models = modelsFrom(f, own.models), cast = listOf(f, own.cast, L.cast, 'cast', (c, at) => castFrom(f, c, at, seen, models)), props = listOf(f, own.props, L.props, 'props', (p, at) => propFrom(f, p, at, seen, models));
+  const drawings = modelsFrom(f, own.models, new Set([...namedIn(own.cast, L.cast, 'robot'), ...namedIn(own.props, L.props, 'box')])), { models } = drawings;
+  const cast = listOf(f, own.cast, L.cast, 'cast', (c, at) => castFrom(f, c, at, seen, drawings)), props = listOf(f, own.props, L.props, 'props', (p, at) => propFrom(f, p, at, seen, drawings));
   const words = listOf(f, own.words, L.words, 'words', (w, at) => wordFrom3d(f, w, at)), look = own.look === undefined ? {} : f.object(own.look, 'look', LOOK) ?? {};
   if (!cast.length && !props.length) f.say('cast', 'and props are both empty: a scene needs something in it');
   if (cast.filter((c) => c.speaks === true).length > 1) f.say('cast', 'has more than one that speaks: give each word its speaker instead');

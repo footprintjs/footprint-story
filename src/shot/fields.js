@@ -16,7 +16,10 @@ export const MOST_THINGS = 256;
 export const cleanName = (text) => text.replace(/\s+/gu, ' ').replace(HIDDEN, '').normalize('NFC').replace(QUOTES, "'").replace(/ +/g, ' ').trim();
 
 /** The first `most` characters whole: an emoji is never cut in two. */
-export const cutName = (text, most) => [...text].slice(0, most).join('');
+const cutName = (text, most) => [...text].slice(0, most).join('');
+
+/** A name as somebody wrote it, fit to be told back in a message: cleaned, and no longer than `most`, however long it was. */
+export const saidName = (text, most = MOST_KEY) => cutName(cleanName(text.slice(0, MOST_RAW)), most);
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const join = (at, key) => (at ? `${at}.${key}` : key);
@@ -40,7 +43,7 @@ export function fieldReader() {
       const own = Object.create(null);
       for (const key of Object.keys(value)) {
         if (keys.includes(key)) own[key] = value[key];
-        else say(join(at, cutName(cleanName(key.slice(0, MOST_RAW)), MOST_KEY)), `is not a field here (the fields are ${keys.join(', ')})`);
+        else say(join(at, saidName(key)), `is not a field here (the fields are ${keys.join(', ')})`);
       }
       return own;
     },

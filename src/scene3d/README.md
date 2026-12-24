@@ -62,12 +62,14 @@ back that bows. Who walks is soft while they are away from where the shot is fra
 The plan does not know where a look has turned the head. The drawing does, so `drawScene3d(…).camera.focus` is at the eyes that are drawn, for a model with a
 `body.face` on a part or on a neck; `poseAt(…).camera.focus` is the plan's. A shot that names no `from` is from the first side on which what it is on is clear and sharp, or else from the one with least wrong.
 
-**Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
-`model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
-the cast grows whole to its `height`. With no models, `model` is a name for the renderer.
+**Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`), as many as you have: a scene reads the ones its
+things name, 32 at the most. A thing takes one with `model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
+the cast grows whole to its `height`. With no models, `model` is a name for the renderer. A model with a body may be a prop as well: it stands as
+that body does when nothing is asked of it, its arms hanging and its eyes open, which is how a crowd or a statue goes in beside the twelve of the cast.
 `look.lights` are the scene's lights, `look.sky` the colour round it, `look.bright` stops up or down, `look.wind` the air, `[x, y, z]` in units a
 second or `{way, gusts}`, for what hangs loose; `look.light` and
-`colours` are the renderer's own words.
+`colours` are the renderer's own words. A light with `shadow: false` throws none, if what draws the plan can do that. It shines through walls
+then, so keep it for a small lamp in a room that others light.
 
 **To draw it**, `buildScene3d(plan, models)` gives the shapes once and `drawScene3d(built, t)` where each is at a moment. Knees,
 blinks, drawers and the camera are all worked out here, so a renderer only places what it is told to, and two of them agree.
