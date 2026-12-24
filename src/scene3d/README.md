@@ -50,7 +50,7 @@ acts: [{ who: 'phone', at: 3, to: { beside: 'mug', side: 'left' }, by: 'leap' },
 - **On a part of a skin** it touches the skin as it is drawn there, melted into the rest. Where the rest covers that part, as a neck does the middle of the shoulders, it is refused: say how far `off`.
 - **What it does not do.** It goes straight there, through what stands between: say `by: 'leap'`, or go round in two acts. Two things put in the middle of one table are in one
   place: `checkScene3d` says so. What stands on a table that comes or goes is drawn going up or down with it, but the camera looks where it stands when the table is all there.
-  What only grazes an edge, by less than two thousandths of its size, goes past it, so a lid written as wide as its jar goes over it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
+  What only grazes an edge, by less than two thousandths of its size, goes past it, so a lid written as wide as its jar goes over it; a cap whose own wall is thinner than that may stand on top. A sheet with no thickness at all goes up to a hundredth of a ball's radius into it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
 
 **The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
 and `<name>.face` is a thing a shot can be on. A model can say it (`body.face`, src/model3d/README.md), and `on` which part it goes with: the camera
