@@ -79,15 +79,23 @@ function facesMeet(a, b, way, least) {
   return line && { by, line };
 }
 
+/** How thick a shape is where it is thinnest, from outside to outside: a sheet next to nothing. */
+const thinOf = ({ solid, m }) => Math.min(...solidSize(solid).map((v, k) => v * Math.hypot(m[3 * k], m[3 * k + 1], m[3 * k + 2])));
+const solidSize = ({ kind, size, outline }) => { if (kind === 'block') return size; const [rs, ys] = [0, 1].map((k) => outline.map((p) => p[k])), wide = 2 * Math.max(...rs.map(Math.abs)); return [wide, Math.max(...ys) - Math.min(...ys), wide]; };
+/**
+ * How far aside a line is moved to see whether two shapes hold there (out.js); 0 when it is not asked. WHY never as far as the thinner of them is thick: a sheet, a word or a wire stands on its edge,
+ * and a hair aside of that there is nothing of it. A skin, whose sides run into each other, is taken at its word; so is a part with more skin over it, which comes to the same in half the time.
+ */
+const asideOf = (a, b, hair) => (a.own || b.own || b.over ? 0 : Math.min(hair, thinOf(a) / 4, thinOf(b) / 4));
+
 /** How far `a` has to go along `way`, a unit vector straight up or level, to have all of `b` behind it, if that is more than `least`; else no more than that. */
 export function landsBy(a, b, way, least = 0) {
-  // a part with more skin over it is not touched at its own faces, so there only the search can say
-  const hair = GRAZE * Math.max(...a.box[0].map((v, r) => a.box[1][r] - v)), climb = climbOf(a, b, way, 0, b.over ? 0 : hair);
+  const hair = GRAZE * Math.max(...a.box[0].map((v, r) => a.box[1][r] - v)), climb = climbOf(a, b, way, 0, asideOf(a, b, hair));
   if (!climb) return 0;
   // the search is quick and often right: what it finds says how much is left to look at
   const found = Math.max(0, climb.from(climb.tried)), met = facesMeet(a, b, way, b.over ? least : Math.max(least, found));
   if (!met) return found;
-  // from there the shapes themselves say it to the last digit, unless their line there goes past a rim
+  // from there the shapes themselves say it to the last digit, unless their line there goes past a rim; a part with more skin over it is not touched at its own faces
   const round = climb.from([met.line]);
   return Math.max(found, b.over || round > met.by - hair ? round : met.by);
 }

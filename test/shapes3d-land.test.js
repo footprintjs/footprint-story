@@ -11,12 +11,14 @@ import { shapesIn } from '../src/shapes3d/shapes.js';
 import { RUNS } from './scene3d-scenes.js';
 
 const UP = [0, 1, 0], shapeOf = (part, at = [0, 0, 0], turn = [0, 0, 0]) => { const model = readModel({ paints: { p: { colour: '#888888' } }, parts: [{ ...part, paint: 'p' }] }); return shapesIn(model, nodesAt(model.nodes, placed(at, turn), {}), 'it')[0]; };
+/** Evenly between the two. WHY not fc.double: it takes numbers as they are stored, so of those from -0.4 to 0.4 nearly all are next to 0, and a test of places tries only the middle. */
+const num = (min, max) => fc.integer({ min: 0, max: 1e6 }).map((n) => min + (max - min) * n / 1e6);
 /** The lid comes from below all of what it is put on, as rest.js has it. */
 const near = (a, b, by, why) => assert.ok(Math.abs(a - b) <= by, `${why}: ${a} is not ${b}`);
 const cup = (r, h, wall) => ({ turned: [[0, 0], [r, 0], [r, h], [r - wall, h], [r - wall, wall], [0, wall]] }), lid = (r) => ({ box: [r, 0.01, r] });
 
 test('on the rim of a cup, however thin its wall is and wherever the lid is over it', () => {
-  fc.assert(fc.property(fc.double({ min: 0.002, max: 0.3, noNaN: true }), fc.double({ min: 0.01, max: 0.4, noNaN: true }), fc.double({ min: 0, max: 360, noNaN: true }), fc.tuple(...[0, 1].map(() => fc.double({ min: -0.04, max: 0.04, noNaN: true }))), (thin, h, turn, [x, z]) => {
+  fc.assert(fc.property(num(0.002, 0.3), num(0.01, 0.4), num(0, 360), fc.tuple(...[0, 1].map(() => num(-0.04, 0.04))), (thin, h, turn, [x, z]) => {
     near(landsBy(shapeOf(lid(0.3), [x, -1, z], [0, turn, 0]), shapeOf(cup(0.1, h, Math.min(h / 2, 0.1 * thin))), UP), h + 1.005, 1e-6, `a wall of ${thin}`);
   }), RUNS);
 });
@@ -42,14 +44,15 @@ function parted(a, b) {
   return Math.max(...axes.map((v) => { const l = Math.hypot(...v), wide = (h) => h.reduce((n, u) => n + Math.abs(dot(u, v)), 0) / l; return Math.abs(dot(apart, v)) / l - wide(p) - wide(q); }));
 }
 test('two boxes, tipped and turned as may be, touch when one has come down on the other and share nothing, but for a corner that only grazes', () => {
-  const size = fc.tuple(...[0, 1, 2].map(() => fc.double({ min: 0.02, max: 1, noNaN: true }))), turn = fc.tuple(...[0, 1, 2].map(() => fc.double({ min: -180, max: 180, noNaN: true })));
-  fc.assert(fc.property(size, size, turn, turn, fc.tuple(...[0, 1].map(() => fc.double({ min: -0.4, max: 0.4, noNaN: true }))), (s, z, a, b, off) => {
+  const size = fc.tuple(...[0, 1, 2].map(() => num(0.02, 1))), turn = fc.tuple(...[0, 1, 2].map(() => num(-180, 180)));
+  fc.assert(fc.property(size, size, turn, turn, fc.tuple(...[0, 1].map(() => num(-0.4, 0.4))), (s, z, a, b, off) => {
     const [x, y] = off.map((v) => v * Math.min(...s, ...z)), under = shapeOf({ box: z }, [0, 0, 0], b), by = landsBy(shapeOf({ box: s }, [x, -4, y], a), under, UP), apart = (share) => parted(shapeOf({ box: s.map((v) => v * share) }, [x, by - 4, y], a), under);
-    assert.ok(apart(1) < 1e-4 * Math.max(...s, ...z), `it hangs over it: ${apart(1)}`); assert.ok(apart(0.99) > -0.03 * Math.min(...s, ...z), `it is in it: ${apart(0.99)}`);
+    // what comes down is taken a hair smaller, a 500th: seldom is any of that seen, and never more than half
+    assert.ok(apart(1) < 1e-3 * Math.max(...s, ...z), `it hangs over it: ${apart(1)}`); assert.ok(apart(0.99) > -0.03 * Math.min(...s, ...z), `it is in it: ${apart(0.99)}`);
   }), RUNS);
 });
 test('what is round touches where it is round, and not where a corner of its faces would be', () => {
-  fc.assert(fc.property(fc.double({ min: 0.02, max: 0.5, noNaN: true }), fc.double({ min: 0.1, max: 0.5, noNaN: true }), fc.double({ min: -0.9, max: 0.9, noNaN: true }), fc.double({ min: 0, max: Math.PI * 2, noNaN: true }), (r, big, share, way) => {
+  fc.assert(fc.property(num(0.02, 0.5), num(0.1, 0.5), num(-0.9, 0.9), num(0, Math.PI * 2), (r, big, share, way) => {
     const off = (r + big) * share, up = landsBy(shapeOf({ ball: r }, [off * Math.cos(way), -4, off * Math.sin(way)]), shapeOf({ ball: big }), UP) - 4;
     near(Math.hypot(off, up), r + big, 2e-4 * (r + big), 'from middle to middle');
   }), RUNS);
@@ -59,7 +62,6 @@ test('it is told along the way it is asked for, and from where a shape is', () =
   near(by, 2 + 1 + 0.01, 1e-6, 'on to the rim of a cup that lies on its back'); assert.deepEqual(pointIn(placed([0, 0, 0], [90, 0, 0]), [0, 1, 0]).map((v) => Math.round(v)), [0, 0, 1]);
 });
 
-const num = (min, max) => fc.double({ min, max, noNaN: true });
 /** A cap with its open side down, `deep` inside, `r` its hole, `wall` thick. */
 const cap = (r, deep, wall) => ({ turned: [[0, deep], [r, deep], [r, 0], [r + wall, 0], [r + wall, deep + wall], [0, deep + wall]] }), jar = (r, h) => ({ turned: [[0, 0], [r, 0], [r, h], [0, h]] });
 test('what fits goes over: a cap as wide as its jar, or a hair wider, however either is turned, and a tube down a post', () => {
@@ -77,6 +79,34 @@ test('what fits goes over: a cap as wide as its jar, or a hair wider, however ei
   const tube = { turned: [[0.04, 0], [0.045, 0], [0.045, 0.1], [0.04, 0.1], [0.04, 0]] };
   assert.equal(landsBy(shapeOf(tube, [0, -1, 0], [0, 13, 0]), shapeOf(jar(0.04, 0.3)), UP), 0, 'nothing of the post is in its way');
   near(landsBy(shapeOf(cap(0.0397, 0.03, 0.002), [0, -1, 0]), shapeOf(jar(0.04, 0.1)), UP), 1.1, 1e-6, 'one too small stands on it');
+});
+test('what is next to nothing thick stands where it is, and holds what comes down on it: a sheet, a word, a wire and a card, a ball and a rod', () => {
+  const from = { sheet: { sheet: [0.2, 0.1], at: [0, 0.05, 0] }, word: { text: 'HI', size: 0.1, at: [0, 0.05, 0] }, wire: { box: [0.0002, 0.4, 0.0002], at: [0, 0.2, 0] }, card: { box: [0.2, 0.1, 0.0004], at: [0, 0.05, 0] } };
+  const foot = { sheet: [0.1, 0], word: [0.06, 0], wire: [0.0001, 0.0001], card: [0.1, 0.0002] }, tall = { sheet: 0.1, word: 0.1, wire: 0.4, card: 0.1 }, within = (v, w) => Math.max(-w, Math.min(w, v));
+  const rod = (r) => ({ bar: [[-1, r, 0], [1, r, 0]], thick: 2 * r }), ball = (r) => ({ ball: r, at: [0, r, 0] });
+  fc.assert(fc.property(fc.constantFrom(...Object.keys(from)), num(0.03, 0.5), num(-0.4, 0.4), num(-0.4, 0.4), num(-180, 180), (kind, r, x, z, turn) => {
+    // it touches the round thing at the point of its own edge that is nearest to the middle, and is as high there as the round thing is
+    const a = turn * Math.PI / 180, [along, out] = [[Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)]], [u, v] = [along, out].map((w, i) => within(-(x * w[0] + z * w[1]) * r, foot[kind][i]));
+    const off = [0, 1].map((i) => [x, z][i] * r + u * along[i] + v * out[i]), high = Math.sqrt(r * r - off[0] ** 2 - off[1] ** 2);
+    // where a line cannot find a sheet the ball's faces say it, and they are short of its round by up to a hundredth
+    const by = r * (kind === 'wire' ? 2e-3 : 1e-2);
+    near(landsBy(shapeOf(from[kind], [x * r, -2, z * r], [0, turn, 0]), shapeOf(ball(r)), UP), 2 + r + high, by, `${kind} on a ball`);
+    near(landsBy(shapeOf(ball(r), [0, -2, 0]), shapeOf(from[kind], [x * r, 0, z * r], [0, turn, 0]), UP), 2 + tall[kind] - r + high, by, `a ball on ${kind}`);
+    if (kind !== 'wire') return;
+    const wide = Math.sqrt(r * r - (Math.max(0, Math.abs(z * r) - 1e-4 * (Math.abs(along[1]) + Math.abs(out[1])))) ** 2);
+    near(landsBy(shapeOf(from.wire, [x * r, -2, z * r], [0, turn, 0]), shapeOf(rod(r)), UP), 2 + r + wide, by, 'a wire on a rod'); near(landsBy(shapeOf(rod(r), [0, -2, 0]), shapeOf(from.wire, [x * r, 0, z * r], [0, turn, 0]), UP), 2.4 - r + wide, by, 'a rod on a wire');
+  }), RUNS);
+  // in the middle there is no guessing: to the last digit
+  for (const kind of Object.keys(from)) for (const turn of [0, 13, 90]) {
+    near(landsBy(shapeOf(from[kind], [0, -2, 0], [0, turn, 0]), shapeOf(ball(0.1)), UP), 2.2, 2e-5, `${kind} on top of a ball`);
+    near(landsBy(shapeOf(ball(0.1), [0, -2, 0]), shapeOf(from[kind], [0, 0, 0], [0, turn, 0]), UP), 2 + tall[kind], 2e-5, `a ball on ${kind}`);
+  }
+});
+test('a lid of any wall goes over its box, down to foil', () => {
+  for (const wall of [4e-3, 2e-3, 5e-4, 3e-4, 1e-4]) for (const turn of [0, 13, 90]) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const side = shapeOf({ box: x ? [wall, 0.03, 0.1 + 2 * wall] : [0.1, 0.03, wall], at: [x * (0.1 + wall) / 2, 0.015, z * (0.1 + wall) / 2] }, [0, -1, 0], [0, turn, 0]);
+    assert.equal(landsBy(side, shapeOf({ box: [0.1, 0.08, 0.1], at: [0, 0.04, 0] }, [0, 0, 0], [0, turn, 0]), UP), 0, `a wall ${wall} thick, turned by ${turn}`);
+  }
 });
 test('the same from every side: a crate turned half round holds a bell as high as before, on whichever edge it comes to rest', () => {
   fc.assert(fc.property(num(0.05, 0.4), num(0.05, 0.3), num(0.05, 0.4), num(0.05, 0.3), num(0.4, 1.2), num(0.05, 0.4), num(-0.5, 0.5), num(-0.5, 0.5), num(0, 90), (w, h, d, r, narrow, tall, x, z, turn) => {

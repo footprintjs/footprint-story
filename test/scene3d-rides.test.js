@@ -38,6 +38,16 @@ test('on a part of a skin it touches the skin that is drawn, and not the shape t
     const far = offSkin(p, own, [foot[0], foot[1] + 0.004, foot[2]]); assert.ok(far > 0.0037 && far < 0.0052, `${JSON.stringify(at)}, melting ${melt}: its middle is ${far} from the skin, and it is 0.004 big`);
   }
 });
+test('what is next to nothing thick stands on a melted skin as it is drawn, and the skin on its edge', () => {
+  const hill = one({ skin: [{ ball: 0.1, at: [-0.09, 0.1, 0], paint: 'p' }, { ball: 0.1, at: [0.09, 0.1, 0], paint: 'p' }], melt: 0.06, fine: 160 });
+  const own = { hill, word: one({ text: 'HI', size: 0.05, at: [0, 0.025, 0], paint: 'p' }), sheet: one({ sheet: [0.06, 0.05], at: [0, 0.025, 0], paint: 'p' }), stick: one(box([2e-4, 0.5, 2e-4], [0, 0.25, 0])), card: one(box([0.06, 0.05, 4e-4], [0, 0.025, 0])) };
+  const put = (under, over, turn) => { const p = planScene3d({ seconds: 2, models: own, props: [prop(under), prop(over, { on: under }, { turn })], shots: [{ at: 0, on: under }] }); return { p, high: poseAt(p, 0).props[over].at[1] }; };
+  // across the waist between the two hills: as high as the skin is anywhere along it
+  const waist = (() => { const b = buildScene3d(put('hill', 'card', 90).p, own), skin = b.objects.find((o) => o.thing === 'hill'), points = bentBy(skin.solids[0], drawScene3d(b, 0).at[skin.name]); let most = 0; for (let i = 0; i < points.length; i += 3) if (Math.abs(points[i]) < 2e-3) most = Math.max(most, points[i + 1]); return most; })();
+  for (const kind of ['word', 'sheet', 'stick', 'card']) near([put('hill', kind, 90).high], [waist], 5e-4, `${kind} on the hill`);
+  // the skin is as deep under its waist as it is high over it, for its middle is 0.1 up
+  for (const [kind, top] of [['word', 0.05], ['sheet', 0.05], ['stick', 0.5], ['card', 0.05]]) near([put(kind, 'hill', 90).high], [top + waist - 0.2], 5e-4, `the hill on ${kind}`);
+});
 test('a part of a skin that the rest of it covers has no top there, and it says so', () => {
   assert.throws(() => planScene3d({ seconds: 2, models: { face: face(0.02), dot: models.dot }, props: [prop('face'), prop('dot', { on: 'face', part: 'shoulder' })], shots: [{ at: 0, on: 'face' }] }), /props\[1\]\.at has nothing of "shoulder" under it there that the rest of its skin does not cover: say how far `off` its middle/);
 });
