@@ -21,6 +21,7 @@ import { SOFT_LIMITS } from '../model3d/softParts.js';
 import { boxOf, goneOf, isFirm, madeAt, skinOf, standing } from '../model3d/skin/skin.js';
 import { eyeOf, poseAt } from './pose.js';
 import { carryOf } from './ride.js';
+import { focusedAt } from './sharp.js';
 import { softOf } from './softly.js';
 import { drawnOf, nodesOf, sizeOf, stillOf } from './stand.js';
 
@@ -162,5 +163,5 @@ export function drawScene3d(built, t, camera = undefined) {
     if (paint.picture) pictured[o.name] = pictureAt(paint.picture, state);
     if (node.hole) holes[o.name] = { at: node.hole.at.map(digits), r: digits(node.hole.r), wide: digits(node.hole.wide), glow: o.hole.edge === null ? 0 : digits(litBy(built.paints[o.hole.edge], state)) };
   }
-  return { t: pose.t, camera: other ?? pose.camera, eye: other ? eyeOf(other).map(digits) : pose.eye, at, lit, shown, holes, pictured };
+  return { t: pose.t, camera: other ?? focusedAt(built, pose, t, (name) => things.get(name).nodes), eye: other ? eyeOf(other).map(digits) : pose.eye, at, lit, shown, holes, pictured };
 }

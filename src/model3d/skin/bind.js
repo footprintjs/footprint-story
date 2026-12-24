@@ -18,6 +18,8 @@ function besideOf(faces, count) {
 const LEAST = 0.004;
 export const REACHES = Math.sqrt(-Math.log(LEAST) / 2);
 
+/** How finely a share is told. */
+const PARTS = 1e4;
 /**
  * Shares by group: `nears[p]` are the shapes that matter at point p, `groupOf(shape)` a shape's group of `groups`, `wide` how
  * far a share reaches past the nearest one. Gives the `most` largest of each point, {of: [group …], share: [0 … 1 …]}, `most` a
@@ -46,7 +48,10 @@ export function sharesOf(points, faces, nears, groupOf, { groups, wide, most, ev
     const top = [];
     for (let k = 0; k < Math.min(most, groups); k++) { let best = -1; for (let g = 0; g < groups; g++) if ((best < 0 || shares[p * groups + g] > shares[p * groups + best]) && !top.includes(g)) best = g; top.push(best); }
     const sum = top.reduce((n, g) => n + shares[p * groups + g], 0);
-    for (let k = 0; k < most; k++) { of.push(top[k] ?? 0); share.push(k < top.length ? Math.round(shares[p * groups + top[k]] / sum * 1e4) / 1e4 : 0); }
+    // in whole parts, the largest taking what rounding left: shares that add up to a little more than 1 put a point that much too far from the scene's middle, and a body far out went rough
+    const parts = top.map((g) => Math.round(shares[p * groups + g] / sum * PARTS));
+    parts[0] += PARTS - parts.reduce((n, v) => n + v, 0);
+    for (let k = 0; k < most; k++) { of.push(top[k] ?? 0); share.push((parts[k] ?? 0) / PARTS); }
   }
   return { of, share };
 }

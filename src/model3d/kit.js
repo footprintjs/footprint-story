@@ -95,7 +95,7 @@ function limbsOf({ arms = null, legs = null, paints }, make) {
     if (arms) parts.push(make.segment(`arm ${side} upper`, arms.long[0], arms.thick[0], paints), make.segment(`arm ${side} lower`, arms.long[1], arms.thick[1], paints), make.hand(side, arms.hand ?? arms.thick[1] * 0.95, paints));
     if (legs) parts.push(make.segment(`leg ${side} upper`, legs.long[0], legs.thick[0], paints), make.segment(`leg ${side} lower`, legs.long[1], legs.thick[1], paints), make.foot(side, legs.size, paints));
   }
-  if (arms) body.arms = { at: arms.at, long: arms.long, ...(arms.rest ? { rest: arms.rest } : {}) };
+  if (arms) body.arms = { at: arms.at, long: arms.long, ...(arms.rest ? { rest: arms.rest } : {}), ...(arms.on ? { on: arms.on } : {}) };
   if (legs) body.legs = { at: legs.at, long: legs.long, foot: legs.foot, ...(legs.toes === undefined ? {} : { toes: legs.toes }) };
   return { parts, body };
 }

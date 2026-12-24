@@ -31,6 +31,13 @@ export function nodeAt(node, state) {
   return { m: placed(at, turn, big), grow: big, show: Math.max(0, Math.min(1, show)), r: Math.max(0, r) };
 }
 
+/** Where one node is in its model's own space, what it is in taken along with it. A part that hangs loose is where it was written. */
+export function placeOf(nodes, i, state) {
+  let m = nodeAt(nodes[i], state).m;
+  for (let k = nodes[i].parent; k >= 0; k = nodes[k].parent) m = inside(nodeAt(nodes[k], state).m, m);
+  return m;
+}
+
 /** What rests at less than this share of the size its dials take it to is brought out by them: it is next to nothing until then. */
 export const BROUGHT_OUT = 0.25;
 /** The nodes with what their dials bring out at its full size, each way, and everything else as it stands with `dials`: what is under

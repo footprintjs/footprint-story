@@ -149,7 +149,7 @@ things, 6 or more of each (fur on one body), sizes in metres and depths from the
 **Loose.** `loose: true` on a part makes it come after its joint, late, and swing past: a tail, an ear, a plait. It swings about its `at`,
 so draw it from there: a ball or a box, which is all round its `at`, goes in a group. Put one in another for a chain. Or say how: `{swings, calm, sags}`, times a second, how soon it is calm (0 … 1), and how far its weight pulls it down (a share of its length).
 
-**A body.** `body: {arms, legs, folds?, neck?}` says where limbs start and how long they are; the pieces are parts named for what
+**A body.** `body: {arms, legs, folds?, neck?, face?}` says where limbs start and how long they are; the pieces are parts named for what
 they are (`arm left upper`, `foot right`). The feet stay where they stand and the knees take up the rest; off the ground they
 tuck. A scene walks the body on its legs (src/scene3d/README.md): give each foot a sole that is flat, for it rolls on the edge
 of the one that is drawn. `robotLimbs` makes the pieces of a plain robot, `softLimbs` an animal's for a skin, and `faceScreen` a screen with two eyes: take them, change them, or
@@ -157,6 +157,27 @@ write others. With a `neck`, the part named `head` turns there as the scene's lo
 too. The neck is a point of the model, whatever the head is in; if that is a group that rests at less than a quarter of the size
 its dials take it to, the head comes to the neck as the group grows. A head with no `at` is drawn from the neck's own zero; one that says its
 `at` is there, as any part is, and one with a `repeat` has to say it.
+
+**What goes with what.** `arms: {…, on: 'chest'}` start from that part and go with it: a back that sinks takes the shoulders along, and the arms still hang down.
+`on: 'shoulder'` is one part for both, or a `shoulder left` and a `shoulder right`, so that each can rise on its own. `face: {at, r, on: 'head'}` says how high the
+middle of the head is and how big it is, in the model's units; the camera then frames `<name>.face` there, and goes on knowing where it is when a dial of the model
+takes the head down. What a look turns by itself is not counted: a few centimetres on a person.
+
+**What it feels.** A model with moods shows them its own way, by its own dials:
+
+```js
+dials: { droop: 0, brow: 0, nod: 0, back: 0 },
+moods: {
+  order: [{ dials: ['droop', 'brow'], after: 0, seconds: 0.2 }, { dials: ['nod'], after: 0.3, seconds: 0.6 }, { dials: ['back'], after: 0.5, seconds: 0.9 }],
+  of: { sad: { set: { droop: 0.5, brow: 0.8, nod: 0.6, back: 0.7 }, pace: 1.8 },
+        shaken: { set: { brow: 1 }, beats: [{ after: 1, seconds: 0.2, set: { nod: 0.4 } }, { after: 1.3, seconds: 0.4, set: { nod: 0 } }] } },
+}
+```
+
+`order` is the order any change goes through the body in, seconds after the mood begins: a face that changes all at once is a mask being swapped, so the eyes go first
+and the back last. A dial no group has takes 0.35 s from the start. `pace` 2 takes twice as long. `beats` are what goes on once it is there, a sob, a breath let go.
+`calm` is there without being written: a mood that names no dial. A mood takes back what the one before it turned and it does not name, but not what a scene's own `set`
+turned: a lid that was opened by hand stays open. What a dial does is the model's: this only says which, how far and when. A scene plays them (src/scene3d/README.md).
 
 **Counted before it is built.** Repeats inside repeats multiply, so a model says how many shapes it makes before one is
 made, and more than `MODEL_LIMITS.parts` is refused. What is slow to make or to move has limits of its own, `SOFT_LIMITS`: 12 skins, 200 shapes
@@ -170,6 +191,7 @@ and 2,000 points of turned outlines in them all, 4,000 points of cloth, 200 loos
 | `skin/` | a skin's shapes as one surface, and what carries each point of it |
 | `nodes.js` | where each node is and how big its hole, its dials turned |
 | `body.js` | arms and legs from the acting's angles and the ground |
+| `moods.js` | how it shows what it feels, read: which dials, how far, in what order |
 | `kit.js` | a face on a screen, a robot's limbs, an animal's |
 | `model.js` | a model read, built and measured |
 | `matrix.js` | placing things: twelve numbers |

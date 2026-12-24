@@ -37,8 +37,8 @@ export function readView(from: ViewName | ViewDegrees): { readonly name: string;
 // ── scene and shot ────────────────────────────────────────────────────────────────────────────────────────
 
 export type Vector = readonly [number, number, number];
-/** A ball (`r`), a point (neither `r` nor `size`) or a card (`size`; `normal` is the way it faces, front by default; `back: true` when seeing its back is fine). */
-export interface Thing { readonly name: string; readonly at: Vector; readonly r?: number; readonly size?: readonly [number, number]; readonly normal?: Vector; readonly back?: boolean }
+/** A ball (`r`), a point (neither `r` nor `size`) or a card (`size`; `normal` is the way it faces, front by default; `back: true` when seeing its back is fine). A lens on it is sharp at its middle, or where `look` says, a body's head; on a ball `near` before that place, from wherever it is seen, a head's eyes. */
+export interface Thing { readonly name: string; readonly at: Vector; readonly r?: number; readonly look?: Vector; readonly near?: number; readonly size?: readonly [number, number]; readonly normal?: Vector; readonly back?: boolean }
 /** What a tool knows about the picture in 3D. Names are read with hidden characters gone, and must then differ. */
 export interface Scene { readonly unit?: string; readonly up?: 'y'; readonly things: readonly Thing[] }
 export interface ReadScene { readonly unit: string; readonly up: 'y'; readonly things: readonly Thing[] }

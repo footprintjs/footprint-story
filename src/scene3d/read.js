@@ -12,11 +12,12 @@ import { MOODS } from '../face/moods.js';
 import { GESTURES } from '../face/gestures.js';
 import { modelFrom, stretchOf } from '../model3d/model.js';
 import { colourOf } from '../model3d/parts.js';
+import { moodsOf, turnsIn } from './feel.js';
 import { checkKnown, isInWords, placeFrom } from './spot.js';
 import { bodyOf, isFace, sceneAt } from './things.js';
 
 /** The most a scene may hold: bounds, so no input can make a plan that never ends. */
-export const SCENE3D_LIMITS = Object.freeze({ seconds: 600, cast: 12, props: 64, shots: 64, acts: 1000, words: 5000, text: 400, models: 32, lights: 32 });
+export const SCENE3D_LIMITS = Object.freeze({ seconds: 600, cast: 12, props: 64, shots: 64, acts: 1000, words: 5000, text: 400, models: 32, lights: 32, turns: 20000 });
 /** What an act may do: exactly one of these. */
 export const ACT_VERBS = Object.freeze(['look', 'mood', 'gesture', 'to', 'turn', 'tilt', 'set', 'show', 'glow']);
 /** How a shot is reached, how a held one creeps, and how a thing travels. */
@@ -28,7 +29,7 @@ const INTENT = ['seconds', 'fps', 'frame', 'words', 'models', 'cast', 'props', '
 const CAST = ['name', 'model', 'at', 'height', 'turn', 'speaks', 'tilt', 'head', 'idle', 'set', 'colours'], HEAD = ['at', 'r'];
 const PROP = ['name', 'model', 'at', 'size', 'turn', 'tilt', 'round', 'glow', 'set', 'colours', 'text'], LOOK = ['light', 'colours', 'lights', 'sky', 'bright', 'wind'], WIND = ['way', 'gusts'];
 const LIGHT = ['kind', 'at', 'to', 'size', 'power', 'colour', 'cone'];
-const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high'], WORD = ['word', 'start', 'end', 'speaker'];
+const SHOT = ['at', 'on', 'from', 'size', 'place', 'lens', 'focus', 'blur', 'do', 'seconds', 'drift', 'follow'], ACT = ['who', 'at', ...ACT_VERBS, 'seconds', 'hand', 'by', 'high', 'much'], WORD = ['word', 'start', 'end', 'speaker'];
 const PLAIN = ['robot', 'box', 'ball'];
 const KEPT = new Set(['camera', 'ahead', 'all', '__proto__']), HEX = /^#[0-9a-f]{6}$/i, MOST_COLOURS = 24;
 /** The shortest a change or a flight may take, in seconds: less is no time at all to the maths. */
@@ -88,6 +89,15 @@ function legsOf({ body, unit }) {
 const USUAL_LEGS = Object.freeze({ hip: 0.5, ankle: 0.05, long: 0.46, apart: 0, folds: null });
 const grown = (legs, k) => ({ hip: legs.hip * k, ankle: legs.ankle * k, long: legs.long * k, apart: legs.apart * k, folds: legs.folds });
 
+/** The parts from the model down to one of them, each in the one before it, and no more of each than where it goes. */
+function wayTo(nodes, node) {
+  const way = [];
+  for (let i = node; i >= 0; i = nodes[i].parent) { const { m, at, turn, grow, moves } = nodes[i]; way.unshift(m ? { m } : { at, turn, grow, show: 1, moves: moves.map((v) => ({ ...v, show: null, hole: null })) }); }
+  return way.map((n, i) => ({ ...n, parent: i - 1 }));
+}
+/** Where a body's face is, as shares of its height, when its model says; the camera frames it. `on` is what its model's dials move it with: {way, at, unit}, `unit` a height's share of the model's own unit. */
+const faceOf = ({ body, unit, size, nodes }) => body?.face && { at: body.face.at * unit / size[1], r: body.face.r * unit / size[1], on: body.face.on && { way: wayTo(nodes, body.face.on.node), at: body.face.on.at, unit: unit / size[1] } };
+
 /** What a planner needs to know of each model: how big it is, its dials, how its arms hang and its legs. The drawing itself stays out of the plan. */
 function modelsFrom(f, raw) {
   if (raw === undefined) return {};
@@ -96,7 +106,7 @@ function modelsFrom(f, raw) {
   if (entries.length > SCENE3D_LIMITS.models) f.say('models', `has ${entries.length}, and ${SCENE3D_LIMITS.models} is the most`);
   for (const [key, spec] of entries.slice(0, SCENE3D_LIMITS.models)) {
     const at = `models.${key.slice(0, 40)}`, name = f.name(key, at, { most: 40 }), model = name && modelFrom(spec, f, at);
-    if (model) out[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: legsOf(model) };
+    if (model) out[name] = { size: model.size, middle: model.middle, pivot: model.pivot.map((v) => v * model.unit), dials: model.dials, rest: model.body?.arms?.rest ?? null, legs: legsOf(model), moods: model.moods, face: faceOf(model) };
   }
   return out;
 }
@@ -126,7 +136,7 @@ function castFrom(f, raw, at, seen, models) {
     ...beginsFrom(f, own.at, `${at}.at`, own), height, pivot: model ? model.pivot.map((v) => v * height / model.size[1]) : [0, height / 2, 0],
     turn: own.turn === undefined ? 0 : f.number(own.turn, `${at}.turn`, { least: -360, most: 360 }), tilt: own.tilt === undefined ? 0 : f.number(own.tilt, `${at}.tilt`, { least: -360, most: 360 }), speaks: flag(f, own.speaks, false, `${at}.speaks`),
     // where the head's middle is, and its radius, as shares of the height: a model draws its head there, and the camera frames it
-    head: { at: head.at === undefined ? 0.72 : f.number(head.at, `${at}.head.at`, part), r: head.r === undefined ? 0.24 : f.number(head.r, `${at}.head.r`, part) },
+    head: { at: head.at === undefined ? model?.face?.at ?? 0.72 : f.number(head.at, `${at}.head.at`, part), r: head.r === undefined ? model?.face?.r ?? 0.24 : f.number(head.r, `${at}.head.r`, part), ...(head.at === undefined && model?.face?.on ? { on: model.face.on } : {}) },
     idle: own.idle === undefined ? 1 : f.number(own.idle, `${at}.idle`, { least: 0, most: 3 }), dials: dialsOf(f, own.set, model, `${at}.set`), rest: model?.rest ?? null, legs: model ? model.legs && grown(model.legs, height / model.size[1]) : grown(USUAL_LEGS, height), colours: coloursFrom(f, own.colours, `${at}.colours`) };
 }
 
@@ -162,7 +172,7 @@ function wordFrom3d(f, raw, at) {
 }
 
 /** One act, its verb and what the verb takes: {who, at, do, …}. */
-function actFrom(f, raw, at, { seconds, cast, props }) {
+function actFrom(f, raw, at, { seconds, cast, props, models }) {
   const own = f.object(raw, at, ACT);
   if (!own) return null;
   const verbs = ACT_VERBS.filter((v) => own[v] !== undefined), who = f.name(own.who, `${at}.who`), actor = cast.find((c) => c.name === who), prop = props.find((p) => p.name === who);
@@ -179,6 +189,7 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
   if (act.by === 'walk' && actor && !actor.legs) f.say(`${at}.by`, `"${who}" has no legs to walk on: give its model \`body: {legs}\`, or say how else it goes (${TRAVELS.filter((x) => x !== 'walk').map((x) => `'${x}'`).join(', ')})`);
   else if (act.by === 'walk' && actor && !(actor.legs.hip > actor.legs.ankle * 1.01 && actor.legs.hip > 0)) f.say(`${at}.by`, `"${who}" cannot walk: its legs start no higher than its ankles. Put its model's body.legs.at above its body.legs.foot`);
   if (own.high !== undefined) { act.high = f.number(own.high, `${at}.high`, { least: 0, above: true }); if (own.by !== 'leap') f.say(`${at}.high`, 'is how high a leap goes: it belongs to `by: \'leap\'`'); }
+  if (own.much !== undefined) { act.much = f.number(own.much, `${at}.much`, { least: 0, most: 1 }); if (verb !== 'mood') f.say(`${at}.much`, 'is how much of a mood is shown: it belongs to a `mood`'); else if (actor && !moodsOf(models, actor)) f.say(`${at}.much`, `is for a model with moods of its own, and "${who}"'s has none`); }
   if (['look', 'mood', 'gesture'].includes(verb) && !actor) return f.say(`${at}.who`, `"${who}" is a prop: only the cast can ${verb === 'look' ? 'look' : `have a ${verb}`}`);
   if (['show', 'glow'].includes(verb) && !prop) return f.say(`${at}.who`, `"${who}" is in the cast: only a prop can ${verb}`);
   if (verb === 'to') act.to = placeFrom(f, v, `${at}.to`);
@@ -186,7 +197,7 @@ function actFrom(f, raw, at, { seconds, cast, props }) {
   else if (verb === 'set') { const has = (actor ?? prop).dials, to = dialsOf(f, v, Object.keys(has).length ? { dials: has } : null, `${at}.set`); act.to = Object.fromEntries(Object.keys(v ?? {}).filter((k) => Object.hasOwn(has, k)).map((k) => [k, to[k]])); if (!Object.keys(act.to).length) f.say(`${at}.set`, 'turns no dial: name one, such as {open: 1}'); }
   else if (verb === 'show') act.to = flag(f, v, true, `${at}.show`);
   else if (verb === 'glow') act.to = f.number(v, `${at}.glow`, { least: 0, most: 1 });
-  else if (verb === 'mood') act.to = oneOf(f, v, Object.keys(MOODS), `${at}.mood`);
+  else if (verb === 'mood') act.to = oneOf(f, v, Object.keys(moodsOf(models, actor)?.of ?? MOODS), `${at}.mood`);
   else if (verb === 'gesture') act.to = oneOf(f, v, Object.keys(GESTURES), `${at}.gesture`);
   else if (Array.isArray(v)) act.to = pointOf(f, v, `${at}.look`);
   else {
@@ -238,7 +249,9 @@ export function scene3dFrom(raw, f) {
   const words = listOf(f, own.words, L.words, 'words', (w, at) => wordFrom3d(f, w, at)), look = own.look === undefined ? {} : f.object(own.look, 'look', LOOK) ?? {};
   if (!cast.length && !props.length) f.say('cast', 'and props are both empty: a scene needs something in it');
   if (cast.filter((c) => c.speaks === true).length > 1) f.say('cast', 'has more than one that speaks: give each word its speaker instead');
-  const acts = listOf(f, own.acts, L.acts, 'acts', (a, at) => actFrom(f, a, at, { seconds, cast, props }));
+  const acts = listOf(f, own.acts, L.acts, 'acts', (a, at) => actFrom(f, a, at, { seconds, cast, props, models }));
+  const turns = cast.reduce((n, c) => n + (moodsOf(models, c) ? turnsIn(acts.filter((a) => a.who === c.name), moodsOf(models, c)) : 0), 0);
+  if (turns > L.turns) f.say('acts', `have moods that turn ${turns} dials in all, and ${L.turns} is the most`);
   const names = [...cast, ...props].map((x) => x.name);
   for (const { name, spot } of [...cast, ...props]) if (spot) checkKnown(f, spot, name, names);
   for (const a of acts) if (a.do === 'to' && isInWords(a.to)) checkKnown(f, a.to, a.who, names);

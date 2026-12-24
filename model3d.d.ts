@@ -50,13 +50,19 @@ export type SkinPart3d =
 
 /** Where a body's limbs start (its left side; the right is the same the other way) and how long their pieces are. */
 export interface Body3d {
-  readonly arms?: { readonly at: Vector; readonly long: readonly [number, number]; readonly rest?: Partial<Omit<ArmNumbers, 'open'>> };
+  readonly arms?: { readonly at: Vector; readonly long: readonly [number, number]; readonly rest?: Partial<Omit<ArmNumbers, 'open'>>; /** The part they start from, and go with: 'chest', or 'shoulder' for a 'shoulder left' and a 'shoulder right'. */ readonly on?: string };
   readonly legs?: { readonly at: Vector; readonly long: readonly [number, number]; /** Where the left ankle stands. */ readonly foot: Vector; readonly toes?: number };
   /** The dial that folds the limbs away at 0 and has them out at 1. */
   readonly folds?: string;
   /** Where the head turns: the part named 'head' looks about by itself. It is drawn from here when it has no `at` of its own, and is where its `at` says when it has one. */
   readonly neck?: Vector;
+  /** Where the middle of the head is, how high and how big, in the model's units: what the camera frames as `<name>.face`. `on` is the part it goes with. */
+  readonly face?: { readonly at: number; readonly r: number; readonly on?: string };
 }
+/** How a model shows a mood: the dials it turns and where to, how slowly (`pace`, 1), and what goes on once it has come, each `after` so many seconds. */
+export interface Mood3d { readonly set: Readonly<Record<string, number>>; readonly pace?: number; readonly beats?: readonly { readonly after: number; readonly seconds: number; readonly set: Readonly<Record<string, number>> }[] }
+/** A model's moods on its own dials: `of` by name, and the `order` a change goes through its dials in, eyes first and the back last. A mood takes back what the one before it turned and it does not name, and leaves what a scene's own `set` turned; `calm`, there without being written, names no dial. */
+export interface Moods3d { readonly order?: readonly { readonly dials: readonly string[]; readonly after?: number; readonly seconds?: number }[]; readonly of: Readonly<Record<string, Mood3d>> }
 /** A model as written. */
 export interface Model3d {
   readonly parts: readonly Part3d[];
@@ -70,6 +76,8 @@ export interface Model3d {
   readonly pivot?: Vector;
   /** How much of a look the whole body turns with, 0 … 1: a body that is its own head has some. */
   readonly looks?: number;
+  /** What a scene's `mood` acts turn: with none, its face's own four numbers are turned. */
+  readonly moods?: Moods3d;
 }
 
 /** Each point's few largest shares, as many a point: which one of a list (`of`) and how much of it (`share`, adding up to 1). */
@@ -88,8 +96,10 @@ export type Solid3d =
   | { readonly kind: 'letters'; readonly m: readonly number[]; readonly text: string; readonly size: number; readonly align: 'left' | 'middle' | 'right'; readonly font: 'plain' | 'mono' }
   /** Flat, facing +z, its middle at zero. A picture fills it, its top at +y. */
   | { readonly kind: 'sheet'; readonly m: readonly number[]; readonly size: readonly [number, number]; readonly round: number };
+/** A place on one of a model's nodes, in that node's own space. */
+export interface OnNode3d { readonly node: number; readonly at: Vector }
 /** A body as read. Its legs have the sole a foot rolls on, from the left foot as it is drawn: how far it goes under the ankle, before it and behind it, in the model's units. */
-export interface ReadBody3d { readonly arms: NonNullable<Body3d['arms']> | null; readonly legs: (NonNullable<Body3d['legs']> & { readonly sole: { readonly down: number; readonly toe: number; readonly heel: number } }) | null; readonly folds: string | null; readonly neck: Vector | null }
+export interface ReadBody3d { /** `on` is where each arm starts on the part it goes with. */ readonly arms: (Omit<NonNullable<Body3d['arms']>, 'on'> & { readonly on: { readonly left: OnNode3d; readonly right: OnNode3d } | null }) | null; readonly face: { readonly at: number; readonly r: number; readonly on: OnNode3d | null; /** The middle of the head and the point as far before it as it is big, in the own space of the part it goes with, or of the head on the neck; null when it goes with neither. */ readonly ahead: { readonly node: number; readonly at: Vector; readonly to: Vector } | null } | null; readonly legs: (NonNullable<Body3d['legs']> & { readonly sole: { readonly down: number; readonly toe: number; readonly heel: number } }) | null; readonly folds: string | null; readonly neck: Vector | null }
 export interface ReadModel3d {
   /** The box it fills, and where that box's middle is from the model's zero, in the scene's units. */
   readonly size: Vector; readonly middle: Vector;
@@ -97,6 +107,7 @@ export interface ReadModel3d {
   readonly nodes: readonly { readonly name: string | null; readonly parent: number }[];
   readonly solids: readonly ((Solid3d | { readonly kind: 'skin' | 'cloth' }) & { readonly node: number; readonly paint: string })[];
   readonly body: ReadBody3d | null; readonly pivot: Vector; readonly looks: number;
+  readonly moods: { readonly order: readonly { readonly dials: readonly string[]; readonly after: number; readonly seconds: number }[]; readonly of: Readonly<Record<string, Required<Mood3d>>> } | null;
 }
 
 /** Every problem in a model; [] when it can be read. Never throws on what it is given. */
@@ -117,7 +128,7 @@ export const SIGNALS: readonly string[];
 export function faceScreen(settings: { readonly at?: Vector; readonly size: readonly [number, number]; readonly eye: readonly [number, number]; readonly gap?: number; readonly cut?: 'round' | 'square' | 'shield'; readonly deep?: number; readonly rim?: string; readonly screen?: string; readonly paint?: string; readonly glint?: string | null; readonly by?: string | null }): Part3d;
 /** How a body's limbs are drawn, its left side: where they start, how long and how thick their two pieces are, how big a hand and a foot. */
 export interface LimbSettings {
-  readonly arms?: { readonly at: Vector; readonly long: readonly [number, number]; readonly thick: readonly [number, number]; readonly hand?: number; readonly rest?: Partial<Omit<ArmNumbers, 'open'>> } | null;
+  readonly arms?: { readonly at: Vector; readonly long: readonly [number, number]; readonly thick: readonly [number, number]; readonly hand?: number; readonly rest?: Partial<Omit<ArmNumbers, 'open'>>; readonly on?: string } | null;
   readonly legs?: { readonly at: Vector; readonly long: readonly [number, number]; readonly thick: readonly [number, number]; readonly foot: Vector; readonly size: Vector; readonly toes?: number } | null;
 }
 /** A robot's arms and legs, both sides: `parts` go in the model's list and `body` is its `body`. Paints by name. */

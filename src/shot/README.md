@@ -7,7 +7,7 @@ camera really sees without reading a picture. Everything here is numbers in, num
 |---|---|
 | `views.js` | the words: eight views round the subject, three heights, sizes, places in the frame, lenses |
 | `fields.js` | reading untrusted data: every problem at once, hidden characters stripped from names |
-| `scene.js` | a scene: balls, points and cards, at most 256 |
+| `scene.js` | a scene: balls, points and cards, at most 256; `look` is where on a thing to look when that is not its middle, a body's head, and a ball's `near` how far before that the eye meets it, a head's eyes |
 | `readShot.js` | a shot: `on`, `from`, `size`, `place`, `lens`, `focus`, `blur` |
 | `camera.js` | a camera's numbers; `frameOf` turns a shot into one |
 | `lens.js` | the camera's axes and where a point lands |

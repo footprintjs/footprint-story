@@ -50,10 +50,17 @@ acts: [{ who: 'phone', at: 3, to: { beside: 'mug', side: 'left' }, by: 'leap' },
 - **On a part of a skin** it touches the skin as it is drawn there, melted into the rest. Where the rest covers that part, as a neck does the middle of the shoulders, it is refused: say how far `off`.
 - **What it does not do.** It goes straight there, through what stands between: say `by: 'leap'`, or go round in two acts. Two things put in the middle of one table are in one
   place: `checkScene3d` says so. What stands on a table that comes or goes is drawn going up or down with it, but the camera looks where it stands when the table is all there.
-  What only grazes an edge, by less than two thousandths of its size, goes past it, so a lid written as wide as its jar goes over it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
+  What only grazes an edge, by less than two thousandths of its size, goes past it, so a lid written as wide as its jar goes over it; a cap whose own wall is thinner than that may stand on top. A sheet with no thickness at all goes up to a hundredth of a ball's radius into it. What is told to turn on a slope, or to turn while it lies against a side, turns into it. Things that are each told from the other are refused.
 
 **The cast.** `head` says where the middle of the head is and its radius, as shares of the height; a model draws it there,
-and `<name>.face` is a thing a shot can be on.
+and `<name>.face` is a thing a shot can be on. A model can say it (`body.face`, src/model3d/README.md), and `on` which part it goes with: the camera
+and whoever looks at them then know where the face is when they bow. `follow: true` keeps it in the picture as they do; a shot that does not is told if it is cut off.
+
+**What is sharp.** On someone, or on their face, it is their eyes, as far before the middle of the head as most eyes are; on several, the plane between theirs; on a thing, its middle.
+`focus` names something else, `'all'` has all of it sharp, and `blur` is how soft the rest is. A held camera that creeps in keeps it sharp, and goes with a head as its own dials take it, a nod or a
+back that bows. Who walks is soft while they are away from where the shot is framed, and do not wait to be told: a shot is judged where they come to rest, and someone who is only the `focus` is not judged. Where the head is, is what the model's `body.face` or the scene's `head` says: with neither it is taken to be where most have it.
+The plan does not know where a look has turned the head. The drawing does, so `drawScene3d(…).camera.focus` is at the eyes that are drawn, for a model with a
+`body.face` on a part or on a neck; `poseAt(…).camera.focus` is the plan's. A shot that names no `from` is from the first side on which what it is on is clear and sharp, or else from the one with least wrong.
 
 **Models.** `models: {name: {parts, paints, …}}` are drawings as data (`footprint-story/model3d`); a thing takes one with
 `model: name`, its size with it, and its dials start where `set` says. A prop given a `size` too is stretched to it, and one of
@@ -79,6 +86,12 @@ what, and which fronts will show as stripes ([../check3d](../check3d/README.md))
 `'leap'` with how `high`, or `'walk'`), `turn`, `tilt`, `set` (a model's dials), and for a prop `show` and `glow`. A prop whose first `show` is true is not there before it. What nobody wrote is
 worked out: the mouth from the words, blinks and nods, breathing; someone with no looks of their own looks at whoever is
 speaking, and at the viewer when it is their turn; a `point` goes to what they look at, with the arm on that side.
+
+**A mood** is one of nine for every face (`calm`, `happy`, `sad` …), four numbers a renderer draws. One of the cast whose model has `moods` of its own has those
+instead: `{who: 'ana', at: 3, mood: 'hopeful', much: 0.6, seconds: 2}` turns its dials, eyes first and the back last, `much` of the way (all of it when left out), in
+as long as it takes unless `seconds` says: that is for the whole body, so a mood of the eyes alone is over sooner. The next mood takes back what it does not turn itself, and what one had not come to yet when the next began it never does.
+**A dial is whose turned it last.** `set` one at the moment a mood begins, or while it is still coming, and it is yours: neither the rest of that mood nor its beats touch it.
+The next mood that names that dial takes it again; one that does not, `calm` too, leaves it as you set it, so `set` it back yourself. All the moods of a scene come to at most `SCENE3D_LIMITS.turns` turns of a dial.
 
 **A walk** is for one of the cast with legs: its model's (`body: {legs}`), or the usual ones when it has no model.
 
@@ -134,8 +147,10 @@ a renderer whose model is wider than its height says can still cross the edge of
 | `check.js` | what is wrong with them, for the author |
 | `checkWalks.js` | what is wrong with the walks |
 | `act.js` | each of the cast's mouth, looks, blinks, nods, moods and gestures |
+| `feel.js` | a mood on a model's own dials: what turns, when, and what the next mood takes back |
 | `pose.js` | one moment of the plan, as numbers |
 | `draw.js` | what a renderer draws: the shapes once, and where they are at a moment |
+| `sharp.js` | the lens on the eyes that are drawn, wherever a look has turned them |
 | `softly.js` | what hangs and swings in each thing, at a moment: who wears which cloth, and what it stays out of |
 | `carried.js` | a cloth, and all round it, taken along when what wears it is stretched: a curtain that opens stays on its rail, and under its roof |
 | `steps.js` | the steps in order: run here, or as a chart by `footprint-story/scene3dflow` |

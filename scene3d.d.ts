@@ -1,5 +1,5 @@
 import type { Camera, CameraMove, Frame, ReadCamera, ReadScene, ShotLens, ShotPlace, ShotSize, Vector, ViewDegrees, ViewName } from './shot.js';
-import type { Cloth3d, Model3d, PaintRead, Skin3d, Solid3d } from './model3d.js';
+import type { Cloth3d, Model3d, PaintRead, ReadModel3d, Skin3d, Solid3d } from './model3d.js';
 import type { ArmNumbers, Gaze, GestureName, HeadNumbers, MoodName, MouthKey, MouthNumbers, SaidWord } from './face.js';
 
 /** Colours by the part's name, each six hex digits ('#1f6feb'); which parts a model has is the renderer's to say. */
@@ -31,10 +31,10 @@ export interface Prop3d { readonly name: string; readonly model?: string; readon
 export interface Shot3d { readonly at: number; readonly on: string | readonly string[]; readonly from?: ViewName | ViewDegrees; readonly size?: ShotSize | number; readonly place?: ShotPlace | readonly [number, number]; readonly lens?: ShotLens; readonly focus?: string; readonly blur?: number; readonly do?: ShotDo; readonly seconds?: number; readonly drift?: ShotDrift; readonly follow?: boolean }
 interface ActCommon { readonly who: string; readonly at: number; readonly seconds?: number }
 type OnlyVerb<V extends ActVerb, T> = ActCommon & { readonly [K in V]: T } & { readonly [K in Exclude<ActVerb, V>]?: undefined };
-/** What someone or something does, one verb each: the cast looks (at a name, a point, 'camera' or 'ahead'), has a mood and
+/** What someone or something does, one verb each: the cast looks (at a name, a point, 'camera' or 'ahead'), has a mood (one of its model's own when that has moods, and then `much` of it) and
  *  gestures; anything goes `to` a place, turns, tilts, and sets its model's dials; a prop shows, hides and glows. */
 export type Act3d =
-  | OnlyVerb<'look', string | Vector> | OnlyVerb<'mood', MoodName> | (OnlyVerb<'gesture', GestureName> & { readonly hand?: 'left' | 'right' })
+  | OnlyVerb<'look', string | Vector> | (OnlyVerb<'mood', MoodName | (string & {})> & { /** How much of it is shown, 0 … 1: for a model with moods of its own. */ readonly much?: number }) | (OnlyVerb<'gesture', GestureName> & { readonly hand?: 'left' | 'right' })
   | (OnlyVerb<'to', Place3d> & { readonly by?: Travel; /** How high a leap goes. */ readonly high?: number }) | OnlyVerb<'turn', number> | OnlyVerb<'tilt', number> | OnlyVerb<'set', Dials> | OnlyVerb<'show', boolean> | OnlyVerb<'glow', number>;
 /** One light. `power` is in watts where the scene's unit is a metre, and grows with the square of the unit; `size` is how wide it is, so how soft; `cone` is a spot's, in degrees. */
 export interface Light3d { readonly kind?: LightKind; readonly at: Vector; readonly to?: Vector; readonly size?: number; readonly power: number; readonly colour?: string; readonly cone?: number }
@@ -56,7 +56,7 @@ export interface Scene3dIntent {
 }
 
 /** One held view and how it is reached. `reason` says why it is a flight or a cut. */
-export interface CameraSegment { readonly at: number; readonly landed: number; readonly until: number; readonly do: ShotDo; readonly on: readonly string[]; readonly from: string | Required<ViewDegrees>; readonly camera: ReadCamera; readonly move: CameraMove | null; readonly drift: ShotDrift | null; /** What it follows, a face too. */ readonly follow: string | null; /** What the camera was following before: a flight lets go of it as it leaves. */ readonly leaves: string | null; readonly reason: string }
+export interface CameraSegment { readonly at: number; readonly landed: number; readonly until: number; readonly do: ShotDo; readonly on: readonly string[]; /** What its lens is on: sharp at the plane between them when they are several; empty when all of the picture is sharp. */ readonly focus: readonly string[]; /** The moment it is framed for: when it lands, or when what it is on comes to rest. */ readonly framed: number; readonly from: string | Required<ViewDegrees>; readonly camera: ReadCamera; readonly move: CameraMove | null; readonly drift: ShotDrift | null; /** What it follows, a face too. */ readonly follow: string | null; /** What the camera was following before: a flight lets go of it as it leaves. */ readonly leaves: string | null; readonly reason: string }
 /** Something the planner saw through the camera or in the acting: what, when, and the fix. `note` is worth knowing and not a fault. */
 export interface Scene3dFinding { readonly critic: string; readonly level: 'error' | 'warn' | 'note'; readonly on: string; readonly at: number; readonly message: string; readonly fix: string; readonly shot?: number }
 interface Change<T> { readonly at: number; readonly seconds: number; readonly from: T; readonly to: T }
@@ -73,14 +73,16 @@ export type FootChange =
   | { readonly at: number; readonly stands: true; readonly from: FootPose };
 export interface MoveTrack { readonly start: { readonly at: Vector; readonly turn: number; readonly tilt: number; readonly shown: number; readonly glow: number; readonly dials: Dials }; readonly places: readonly (Change<Vector> & { readonly hops: number; readonly high: number; readonly leap: boolean; readonly walk?: WalkSteps; /** How far round what it stood on had gone, when this takes it off that: what is left of the travel before is turned by as much. */ readonly turned?: number })[]; readonly turns: readonly Change<number>[]; readonly tilts: readonly Change<number>[]; readonly dials: Readonly<Record<string, readonly Change<number>[]>>; readonly shows: readonly Change<number>[]; readonly glows: readonly Change<number>[]; /** Each foot's changes, for one of the cast with legs. */ readonly feet: { readonly left: readonly FootChange[]; readonly right: readonly FootChange[] } | null; /** What it stands on, from when until when (null: to the end). The rest of a track is told as though that stood still. */ readonly rides?: readonly { readonly on: string; readonly node: number; readonly at: number; readonly from: number; readonly until: number | null }[] }
 export interface FacePlan { readonly mouth: readonly MouthKey[]; readonly looks: readonly { readonly at: number; readonly to: string | Vector }[]; readonly blinks: readonly number[]; readonly nods: readonly { readonly at: number; readonly deg: number }[]; readonly moods: readonly { readonly at: number; readonly mood: MoodName }[]; readonly gestures: readonly { readonly at: number; readonly name: GestureName; readonly seconds: number; readonly hand: 'left' | 'right'; readonly aim: number }[] }
+/** Where the middle of a head is and its radius, as shares of the height; and when its model says what the face goes with, the way there: the parts down to that one, `at` in it, and a share of the height for each of the model's units. */
+export interface HeadPlace3d { readonly at: number; readonly r: number; readonly on?: { readonly way: readonly unknown[]; readonly at: Vector; readonly unit: number } | null }
 /** A planned scene: small tracks, frozen plain data. `poseAt` turns them into any moment. */
 export interface Scene3dPlan {
   readonly version: 1;
   readonly seconds: number; readonly fps: number; readonly frame: Frame;
   readonly look: { readonly light: string; readonly colours: PartColours; readonly lights: readonly Required<Light3d>[] | null; readonly sky: string | null; readonly bright: number; readonly wind: { readonly way: Vector; readonly gusts: number } };
   /** What the planner knows of each model: its box, where that box's middle is, what it tips about, its dials, how its arms hang, and its legs. */
-  readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly pivot: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; readonly legs: Legs3d | null }>>;
-  readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set' | 'at'>> & { readonly at: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; /** The usual ones for its height with no model; null for a model with none. */ readonly legs: Legs3d | null; readonly pivot: Vector } & { readonly head: { readonly at: number; readonly r: number } })[];
+  readonly models: Readonly<Record<string, { readonly size: Vector; readonly middle: Vector; readonly pivot: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; readonly legs: Legs3d | null; /** The moods it shows on its own dials. */ readonly moods: ReadModel3d['moods']; readonly face: HeadPlace3d | null }>>;
+  readonly cast: readonly (Required<Omit<CastMember, 'head' | 'set' | 'at'>> & { readonly at: Vector; readonly dials: Dials; readonly rest: Partial<ArmNumbers> | null; /** The usual ones for its height with no model; null for a model with none. */ readonly legs: Legs3d | null; readonly pivot: Vector } & { readonly head: HeadPlace3d })[];
   readonly props: readonly (Required<Omit<Prop3d, 'text' | 'set' | 'at'>> & { readonly at: Vector; readonly dials: Dials; readonly middle: Vector; readonly pivot: Vector; readonly text: string | null })[];
   readonly moves: Readonly<Record<string, MoveTrack>>;
   /** What each place in words came to, by when: `place` in the scene, and what it stands on there, null for the ground. `told` is where in the scene those words are. */
@@ -121,7 +123,7 @@ export function bentBy(skin: Pick<Skin3d, 'points' | 'carried'>, gone: readonly 
 /** The scene at t as the shot door reads one (balls and cards), for `boxOf`, `project` and `checkShot`: everything, or what `named` needs. */
 export function sceneAt(plan: Pick<Scene3dPlan, 'cast' | 'props'>, moves: Scene3dPlan['moves'] | null, t: number, named: readonly string[] | null): ReadScene;
 
-export const SCENE3D_LIMITS: { readonly seconds: number; readonly cast: number; readonly props: number; readonly shots: number; readonly acts: number; readonly words: number; readonly text: number; readonly models: number; readonly lights: number };
+export const SCENE3D_LIMITS: { readonly seconds: number; readonly cast: number; readonly props: number; readonly shots: number; readonly acts: number; readonly words: number; readonly text: number; readonly models: number; readonly lights: number; /** Turns of a dial that all the mood acts come to. */ readonly turns: number };
 export const ACT_VERBS: readonly ActVerb[];
 export const SHOT_DOS: readonly ShotDo[];
 export const DRIFTS: readonly ShotDrift[];

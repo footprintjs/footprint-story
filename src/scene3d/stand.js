@@ -4,7 +4,7 @@
  */
 import { inside, placed, pointIn } from '../model3d/matrix.js';
 import { gestureAt } from '../face/gestures.js';
-import { limbsAt, rigOf, sinkOf } from '../model3d/body.js';
+import { limbsAt, rigOf, shouldersAt, sinkOf } from '../model3d/body.js';
 import { readModel, stretchOf } from '../model3d/model.js';
 import { nodesAt } from '../model3d/nodes.js';
 import { undone } from '../model3d/skin/field.js';
@@ -35,7 +35,7 @@ function castNodes({ model, scale }, pose, swung = null) {
   const out = body?.folds ? pose.dials[body.folds] : 1, sink = (1 - pose.air) * Math.max(0, Math.min(1, out)) * sinkOf(body, { root: held, ground, feet: pose.feet, size: scale }), root = sink ? held.map((v, i) => (i === 10 ? v - sink : v)) : held;
   const state = { ...pose.dials, time: pose.t, shown: 1, talk: pose.mouth.open, lids: pose.lids, smile: Math.max(0, pose.smile), ...looking(pose), 'hand left': pose.arms.left.open, 'hand right': pose.arms.right.open };
   const turned = [-pose.head.pitch, pose.head.yaw, pose.head.roll].map((v) => v * (1 - looks));
-  const limbs = body ? limbsAt(body, { root, ground, arms: pose.arms, out, air: pose.air, size: scale, feet: pose.feet, head: turned }) : null;
+  const limbs = body ? limbsAt(body, { root, ground, arms: pose.arms, out, air: pose.air, size: scale, feet: pose.feet, head: turned, shoulders: shouldersAt(body, model.nodes, state) }) : null;
   return { nodes: nodesAt(model.nodes, root, state, limbs && rigOf(limbs), swung), state };
 }
 

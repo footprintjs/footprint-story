@@ -6,11 +6,14 @@
  * on it alone when it lies flat: framed by a front that is hardly there, the camera would stand inside it.
  */
 import { pointIn, placed } from '../model3d/matrix.js';
+import { placeOf } from '../model3d/nodes.js';
 import { carryIn, takenBy } from './ride.js';
-import { placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
+import { dialAt, placeAt, shownAt, tiltAt, turnAt } from './tracks.js';
 
 /** What is lower than this share of its width and of its depth lies flat: a rug, a closed book. Ours. */
 const LIES = 0.25;
+/** How far before the middle of a head its eyes are, as a share of its radius: what a lens on a face, or on the body it is on, is sharp at. Ours. */
+export const EYES = 0.7;
 const DEG = Math.PI / 180, FACE = '.face', HIDDEN = 0.02;
 /** A cast member's face, by name; whose face a name is; and a thing's own name, a face's being its body's. */
 export const faceName = (name) => `${name}${FACE}`;
@@ -39,14 +42,29 @@ function pointOn({ pivot }, stands, point) {
 }
 /** Where the middle of a thing is, however it stands; and the middle of a head. */
 export const middleOf = (thing, stands) => pointOn(thing, stands, thing.middle ?? [0, thing.height / 2, 0]);
-export const headOf = (c, stands) => pointOn(c, stands, [0, c.height * c.head.at, 0]);
+export const headOf = (c, stands, moves, t) => pointOn(c, stands, headIn(c, moves?.[c.name], t));
+
+/** The middle of a head in its body's own space. A model that says what its face is on takes it along as its dials do: a back that sinks, a head that drops. */
+function headIn({ height, head: { at, on } }, track, t) {
+  if (!on || !track) return [0, height * at, 0];
+  const state = { time: t }; for (const { moves } of on.way) for (const m of moves ?? []) if (Object.hasOwn(track.dials, m.by)) state[m.by] ??= dialAt(track, m.by, t);
+  return pointIn(placeOf(on.way, on.way.length - 1, state), on.at).map((v) => v * on.unit * height);
+}
+
+/** How far a body's own dials have taken its head from one moment to another, as the body stands at the later; nowhere for a thing, and for a body whose model does not say what its face goes with. */
+export function bowOf({ cast, moves }, name, from, t) {
+  const c = cast.find((x) => x.name === name);
+  if (!c?.head.on) return [0, 0, 0];
+  const stands = standsAt(c, moves, t), was = pointOn(c, stands, headIn(c, moves[name], from));
+  return pointOn(c, stands, headIn(c, moves[name], t)).map((v, i) => v - was[i]);
+}
 
 /** Where what a camera follows is, its hops left out so that the picture does not hop: a thing on the ground, or a face, which goes where its body tips it. */
 export function wayOf({ cast, moves }, name, t) {
   const body = bodyOf(name), { way } = placeAt(moves[body], t), carry = carryIn(moves, body, t);
   if (!isFace(name)) return carry ? pointIn(carry, way) : way;
   const c = cast.find((x) => x.name === body), stands = standsAt(c, moves, t);
-  return headOf(c, { ...stands, own: { ...(stands.own ?? stands), at: way } });
+  return headOf(c, { ...stands, own: { ...(stands.own ?? stands), at: way } }, moves, t);
 }
 
 /** The one prop a shot is on, when it is on nothing else and the prop lies flat; else null. */
@@ -68,9 +86,9 @@ function holds(p, middle, turn, point) {
 export function sceneAt({ cast, props }, moves, t, named, on = named ?? []) {
   const things = [], flat = flatOf({ props }, on);
   for (const c of cast) {
-    const stands = standsAt(c, moves, t), face = faceName(c.name), all = named === null, faced = all || named.includes(face);
-    if (all || !faced || named.includes(c.name)) things.push({ name: c.name, at: middleOf(c, stands), r: c.height / 2 });
-    if (faced) things.push({ name: face, at: headOf(c, stands), r: c.height * c.head.r });
+    const stands = standsAt(c, moves, t), face = faceName(c.name), r = c.height * c.head.r, near = r * EYES, eyes = headOf(c, stands, moves, t), all = named === null, faced = all || named.includes(face);
+    if (all || !faced || named.includes(c.name)) things.push({ name: c.name, at: middleOf(c, stands), r: c.height / 2, look: eyes, near: Math.min(near, c.height / 2) });
+    if (faced) things.push({ name: face, at: eyes, r, near });
   }
   for (const p of props) {
     const stands = standsAt(p, moves, t), { turn } = stands, middle = middleOf(p, stands);

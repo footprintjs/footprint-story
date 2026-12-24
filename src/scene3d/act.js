@@ -10,6 +10,7 @@ import { planBlinks } from '../face/blinks.js';
 import { planMouth } from '../face/mouth.js';
 import { planNods } from '../face/nods.js';
 import { GESTURES } from '../face/gestures.js';
+import { moodsOf } from './feel.js';
 import { rideAt } from './ride.js';
 import { turnAt } from './tracks.js';
 import { headOf, middleOf, standsAt } from './things.js';
@@ -26,13 +27,13 @@ export function lookPoint(plan, to, t, eye) {
   if (to === 'camera') return eye;
   if (Array.isArray(to)) return to;
   const c = plan.cast.find((x) => x.name === to), thing = c ?? plan.props.find((x) => x.name === to);
-  return (c ? headOf : middleOf)(thing, standsAt(thing, plan.moves, t));
+  return (c ? headOf : middleOf)(thing, standsAt(thing, plan.moves, t), plan.moves, t);
 }
 
 /** The angles from a face to a point, in degrees from the way its body faces: yaw to its own left, pitch up. */
 export function anglesTo(plan, c, point, t) {
   if (!point) return { yaw: 0, pitch: 0 };
-  const stands = standsAt(c, plan.moves, t), from = headOf(c, stands), [x, y, z] = point.map((v, i) => v - from[i]), flat = Math.hypot(x, z);
+  const stands = standsAt(c, plan.moves, t), from = headOf(c, stands, plan.moves, t), [x, y, z] = point.map((v, i) => v - from[i]), flat = Math.hypot(x, z);
   if (flat < 1e-6 && Math.abs(y) < 1e-6) return { yaw: 0, pitch: 0 };
   return { yaw: flat < 1e-6 ? 0 : held(Math.atan2(x, z) / DEG - stands.turn), pitch: Math.atan2(y, flat) / DEG };
 }
@@ -88,7 +89,8 @@ export function planActing(plan, eyeAt) {
       return { at: a.at, name: a.to, seconds: a.seconds ?? GESTURES[a.to].seconds, hand: a.hand ?? (a.to === 'point' && aim > 0 ? 'left' : 'right'), aim: a.to === 'point' ? +Math.max(-80, Math.min(80, aim)).toFixed(2) : 0 };
     });
     faces[c.name] = { mouth: planMouth(words), looks: looks.map(({ at, to }) => ({ at, to })), blinks: planBlinks({ seconds: plan.seconds, words, looks: big, seed: c.name }), nods: planNods(words, c.name),
-      moods: mine.filter((a) => a.do === 'mood').map((a) => ({ at: a.at, mood: a.to })), gestures };
+      // one with moods of its own shows them on its own dials (feel.js): its face's four numbers stay calm
+      moods: moodsOf(plan.models, c) ? [] : mine.filter((a) => a.do === 'mood').map((a) => ({ at: a.at, mood: a.to })), gestures };
   }
   return { faces, findings };
 }

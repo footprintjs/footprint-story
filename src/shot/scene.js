@@ -1,10 +1,12 @@
 /**
  * A scene: what a tool knows about the picture in 3D, in our own shape. A thing is a ball (`r`), a point (neither `r` nor
  * `size`) or a card (`size`, with an optional `normal` it faces, front by default, and `back: true` when seeing its back is fine).
+ * Where to look at it is its middle, unless `look` says a place: for a body, its head. A ball may say `near` too: how far before that place the eye meets it, from wherever it is seen.
+ * WHY: a lens is put where one looks. A head's eyes are what must be sharp, and close up neither the middle of a body nor that of a head is where they are.
  */
 import { FAR, MOST_THINGS, deepFreeze, orRefuse, pointOf, readAll } from './fields.js';
 
-const SCENE = ['unit', 'up', 'things'], THING = ['name', 'at', 'r', 'size', 'normal', 'back'], MOST_UNIT = 8, MOST_NAMED = 8;
+const SCENE = ['unit', 'up', 'things'], THING = ['name', 'at', 'r', 'look', 'near', 'size', 'normal', 'back'], MOST_UNIT = 8, MOST_NAMED = 8;
 
 const cardSize = (f, v, at) => {
   const size = f.numbers(v, at, 2, { least: 0, above: true }, 'two numbers [width, height], above 0');
@@ -18,6 +20,12 @@ export function thingFrom(raw, f, at) {
   const name = f.name(own.name, `${at}.name`), place = pointOf(f, own.at, `${at}.at`), thing = { name, at: place };
   if (own.r !== undefined && own.size !== undefined) f.say(at, 'must have an r (a ball) or a size (a card), not both');
   if (own.r !== undefined) thing.r = f.length(own.r, `${at}.r`, { least: 0 });
+  if (own.look !== undefined) thing.look = pointOf(f, own.look, `${at}.look`);
+  if (own.near !== undefined) {
+    if (own.r === undefined) f.say(`${at}.near`, 'is how far before its middle a ball is looked at, and this has no r');
+    else thing.near = f.length(own.near, `${at}.near`, { least: 0 });
+    if (thing.near > thing.r) f.say(`${at}.near`, `is ${thing.near}, and the ball ends at its r, ${thing.r}`);
+  }
   if (own.size !== undefined) thing.size = cardSize(f, own.size, `${at}.size`);
   if (own.normal !== undefined || own.back !== undefined) {
     if (own.size === undefined) f.say(at, 'has a normal or a back, and only a card (a size) has those');
