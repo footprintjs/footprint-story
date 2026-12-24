@@ -71,6 +71,8 @@ test('a dial is whose turned it last: a hand\'s from the moment it is set, a moo
   assert.equal(end({ at: 1, set: { nod: -0.4 } }, { at: 3, mood: 'glad' }, { at: 6, mood: 'calm' }).nod, 0, 'and that a mood names is the mood\'s, though it was there already');
   assert.equal(end({ at: 1, set: { nod: 0.4 } }, { at: 3, mood: 'shaken', seconds: 1 }, { at: 3.05, mood: 'calm' }).nod, 0.4, 'one the mood never came to is not');
   assert.equal(end({ at: 1, set: { nod: 0.4 } }, { at: 3, mood: 'sad', much: 0 }).nod, 0, 'none of a mood is still a mood');
+  const later = scene([{ at: 1, mood: 'sad' }, { at: 6, set: { nod: 0 } }]); assert.equal(dials(later, 5).nod, 0.8, 'a hand that comes later takes nothing from the mood before it is there'); assert.equal(dials(later, 11).nod, 0);
+  assert.equal(dials(scene([{ at: 1, mood: 'sad' }, { at: 4, mood: 'calm' }, { at: 7, set: { nod: 0.3 } }]), 6.5).nod, 0, 'nor from the one that takes it back');
   assert.deepEqual(setsOf([{ do: 'mood', at: 1, to: 'glad' }, { do: 'set', at: 1, to: { brow: 0 } }], readModel(face()).moods, { brow: 0, nod: 0, back: 0.1 }).map((a) => a.to), [{ nod: -0.4 }], 'and it is not turned for a moment first');
 });
 

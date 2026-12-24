@@ -171,6 +171,12 @@ test('a flight from one who has bowed to one who is bowing starts and lands with
   assert.ok(Math.abs(poseAt(plan, 9).camera.focus - poseAt(plan, 9 - 1e-3).camera.focus) > 0.5, 'and at the very moment of a cut it is the next one\'s');
 });
 
+test('who bows as a flight leaves them still has the lens with them, and less of it the further the flight has come', () => {
+  const model = someone(), who = (name, x) => ({ name, model: 'some', idle: 0, at: [x, 0, 0], height: 2 }), shoot = (acts) => planScene3d({ seconds: 9, models: { some: model }, cast: [who('ana', 0), who('bo', 0.8)], acts: [{ who: 'ana', at: 0, look: 'ahead' }, { who: 'bo', at: 0, look: 'ahead' }, ...acts], shots: [{ at: 0, on: 'ana', from: 'front', size: 'medium' }, { at: 3, on: 'bo', from: 'front', size: 'medium', do: 'fly', seconds: 2.5 }] });
+  const bows = shoot([{ who: 'ana', at: 3, set: { bow: 0.5 }, seconds: 0.4 }]), still = shoot([]), nearer = (t) => poseAt(still, t).camera.focus - poseAt(bows, t).camera.focus, head = eyesDrawn(still, model, 3.5).depths[0] - eyesDrawn(bows, model, 3.5).depths[0];
+  assert.ok(head > 0.3, `${head}`); assert.ok(nearer(3.5) > 0.8 * head && nearer(3.5) <= head + 0.02, `${nearer(3.5)} of ${head}`); assert.ok(nearer(4.25) < 0.7 * head && nearer(4.25) > 0.3 * head, `${nearer(4.25)}`); near(nearer(6), 0);
+});
+
 test('where the drawing cannot know better, the lens is where the plan has it', () => {
   const same = (plan, model) => { const built = buildScene3d(plan, { some: model }); assert.deepEqual(drawScene3d(built, 4).camera, poseAt(plan, 4).camera); }, acts = [{ at: 1, look: low }], shot = { at: 0, on: 'ana.face', from: 'front', size: 'close' };
   const plain = someone({ at: 3.4, r: 0.6 }), { neck: _, ...body } = plain.body;
@@ -200,6 +206,11 @@ test('the shot door: a ball looked at before its middle, one thing, several, and
   assert.ok(checkShot(scene, close, [1920, 1080], { on: 'a' }).blur < 1e-3); assert.ok(checkShot(scene, { ...close, focus: close.distance }, [1920, 1080], { on: 'a' }).blur > 0.5);
   assert.deepEqual(sceneProblems({ things: [{ name: 'a', at: [0, 0, 0], near: 1 }, ball('b', [0, 0, 0], { near: 2 }), ball('c', [0, 0, 0], { near: -1 }), ball('d', [0, 0, 0], { look: 'up' })] }).map((p) => p.at), ['things[0].near', 'things[1].near', 'things[2].near', 'things[3].look']);
   const inside = one([ball('a', [0, 0, 0], { near: 0.9 })], { on: 'a', size: 4 }); near(inside.focus, inside.distance / 2, 1e-9, 'a camera right at the thing');
+});
+
+test('the shot door: a shot of two that names one of them for its lens is sharp at that one, not between them', () => {
+  const things = [{ name: 'a', at: [-1, 0, 0], r: 0.5 }, { name: 'b', at: [1, 0, 1.5], r: 0.5 }], shot = { on: ['a', 'b'], from: { azimuth: 0, elevation: 0 }, size: 'medium' }, { distance } = frameOf(shot, { things });
+  near(frameOf({ ...shot, focus: 'b' }, { things }).focus, distance - 0.75); near(frameOf({ ...shot, focus: 'a' }, { things }).focus, distance + 0.75);
 });
 
 test('the shot door: a ball that is looked at above its middle is so from every height', () => {
