@@ -19,10 +19,11 @@ function read(options) {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new TypeError(`person takes an object with ${OPTIONS.join(' and ')}`);
   for (const k of Object.keys(options)) if (!OPTIONS.includes(k)) throw new TypeError(`person has no "${k.slice(0, 40)}": it takes ${OPTIONS.join(' and ')}`);
   const { hair = 'short', colours = {} } = options;
-  if (!Object.hasOwn(HAIR, hair)) throw new TypeError(`a person's hair must be one of ${Object.keys(HAIR).join(', ')}`);
+  if (typeof hair !== 'string' || !Object.hasOwn(HAIR, hair)) throw new TypeError(`a person's hair must be one of ${Object.keys(HAIR).join(', ')}`);
   if (colours === null || typeof colours !== 'object' || Array.isArray(colours)) throw new TypeError(`a person's colours are by name: ${Object.keys(COLOURS).join(', ')}`);
-  for (const [k, v] of Object.entries(colours)) if (!Object.hasOwn(COLOURS, k) || typeof v !== 'string' || !HEX.test(v)) throw new TypeError(`a person's colours are ${Object.keys(COLOURS).join(', ')}, each six hex digits such as '#5f86a6': "${k.slice(0, 40)}" is not`);
-  const all = { ...COLOURS, ...colours };
+  const given = { ...colours };
+  for (const [k, v] of Object.entries(given)) if (!Object.hasOwn(COLOURS, k) || typeof v !== 'string' || !HEX.test(v)) throw new TypeError(`a person's colours are ${Object.keys(COLOURS).join(', ')}, each six hex digits such as '#5f86a6': "${k.slice(0, 40)}" is not`);
+  const all = { ...COLOURS, ...given };
   return { hair, colours: { ...all, lips: all.lips ?? between(all.skin, '#8a2230', 0.5) } };
 }
 
@@ -34,7 +35,7 @@ const paintsOf = (c) => ({
   top: { colour: c.top, rough: 0.95, fuzz: 0.5 }, rib: { colour: between(c.top, '#000000', 0.12), rough: 0.95, fuzz: 0.5 }, bottom: { colour: c.bottom, rough: 0.9 }, shoes: { colour: c.shoes, rough: 0.6 }, sole: { colour: between(c.shoes, '#ffffff', 0.6), rough: 0.7 },
 });
 
-/** What lies on every face, the same for all but its paints. WHY it is kept: the face is made once for each dial to be felt for, which takes a quarter of a second. */
+/** What lies on every face, the same for all but its paints. WHY it is kept: the face is made once for each dial to be felt for, which takes nearly half a second. */
 let kept;
 const faceParts = (dials) => { if (!kept) { const on = layingOn(dials); kept = [...eyes(), brows(on), ...mouth(on), ...tears(on)]; } return kept; };
 

@@ -26,9 +26,9 @@ const hand = (side) => {
     { at: [-s * 2.6, 2.2, 0.6], turn: [16, 0, s * 30], moves: [{ by, turn: [-8, 0, s * 20] }], parts: [{ bar: [[0, 0, 0], [0, 4.6, 0]], thick: 2.1, paint: 'skin' }] },
   ] }] }] };
 };
-/** A shoe about its ankle, `down` above the ground: a sole that lies flat, for a foot rolls on its edge, and what is on it. */
+/** A shoe about its ankle, `down` above the ground: a sole that lies flat, for a foot rolls on its edge, and what is on it, all of it above the sole's own underside. */
 const shoe = (side, down) => ({ name: `foot ${side}`, parts: [
-  { ball: [4.1, 4.9, 5.6], at: [0, -2.6, -0.6], paint: 'shoes' }, { ball: [4.25, 4, 9], at: [0, -5, 4.6], paint: 'shoes' }, { turned: [[0, 0], [4, 0], [4.4, 0.5], [4.5, 1.6], [4.2, 2.1], [0, 2.1]], at: [0, -down, 3.9], grow: [1, 1, 2.35], paint: 'sole' },
+  { ball: [4.1, 4.9, 5.6], at: [0, -2.6, -0.6], paint: 'shoes' }, { ball: [4.25, 3.5, 9], at: [0, 3.55 - down, 4.6], paint: 'shoes' }, { turned: [[0, 0], [4, 0], [4.4, 0.5], [4.5, 1.6], [4.2, 2.1], [0, 2.1]], at: [0, -down, 3.9], grow: [1, 1, 2.35], paint: 'sole' },
 ] });
 export const hands = () => ['left', 'right'].map(hand);
 export const shoes = (down) => ['left', 'right'].map((side) => shoe(side, down));

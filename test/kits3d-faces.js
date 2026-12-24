@@ -1,5 +1,6 @@
 // A person's face as it is drawn: how far in front of its skin the brows, the lips and the tears are. For the tests.
 import { bentBy, buildScene3d, drawScene3d, planScene3d } from '../scene3d.js';
+import { placeOf } from '../src/model3d/nodes.js';
 
 /** Straight ahead and still, the dials where `set` has them. */
 export function drawnFace(model, set) {
@@ -31,4 +32,27 @@ export function standsOut(skin, front, columns = 14) {
   const best = Array(columns).fill(null);
   for (let i = 0; i < points.length; i += 3) { const z = front(points[i], points[i + 1]), k = Math.min(columns - 1, Math.floor((points[i] - lo) / (hi - lo) * columns)); if (z !== null) best[k] = Math.max(best[k] ?? -Infinity, points[i + 2] - z); }
   const all = best.filter((v) => v !== null); return { least: Math.min(...all), most: Math.max(...all) };
+}
+
+const middle = (m, own) => [0, 1, 2].map((r) => m[r] * own[9] + m[3 + r] * own[10] + m[6 + r] * own[11] + m[9 + r]), long = (v) => Math.hypot(...v);
+/**
+ * What is wet on the cheeks of a drawn frame and can be seen: [{drop, side, down, high, shown, at}], `down` how far under the eye it is as the head sees it, in metres, and `high` its own height.
+ */
+export function tearsIn(built, drawn) {
+  const own = (o) => o.paint.split('/').at(-1), eyes = built.objects.filter((o) => own(o) === 'white').map((o) => ({ at: middle(drawn.at[o.name], o.solids[0].m), up: drawn.at[o.name].slice(3, 6) }));
+  return built.objects.filter((o) => own(o) === 'streak' || (own(o) === 'wet' && Math.abs(o.solids[0].m[4] - 0.55) < 1e-9)).flatMap((o) => {
+    const m = drawn.at[o.name], shown = m ? drawn.shown[o.name] ?? 1 : 0, high = m ? 2 * o.solids[0].m[4] * long(m.slice(3, 6)) : 0;
+    if (!shown || high < 0.001) return [];
+    const at = middle(m, o.solids[0].m), eye = eyes.reduce((a, b) => (long(a.at.map((v, i) => v - at[i])) < long(b.at.map((v, i) => v - at[i])) ? a : b));
+    return [{ drop: own(o) === 'wet', side: eyes.indexOf(eye), down: eye.at.reduce((sum, v, i) => sum + (v - at[i]) * eye.up[i], 0) / long(eye.up), high, shown, at }];
+  });
+}
+
+/** A model's own parts with its dials and the body's signals set, nothing else moving: `spot(paint, set, k)` is the k-th such shape there, {at, turned, big}: its middle in centimetres, its own three ways, and how big each is. */
+export function spotsOf(model) {
+  const place = (i, set) => { const m = placeOf(model.nodes, i, { ...model.dials, lids: 1, ...set }), ways = [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], big = ways.map(long); return { at: m.slice(9), turned: ways.map((w, i2) => w.map((v) => v / (big[i2] || 1))), big }; };
+  const shapes = (paint) => model.solids.filter((s) => (s.paint ?? s.paints?.[0]) === paint);
+  return { place, spot: (paint, set = {}, k = 0) => place(shapes(paint)[k].node, set), named: (name, set = {}) => place(model.nodes.findIndex((n) => n.name === name), set),
+    /** The balls that are one skin, such as a lip: how many it has comes from the nodes under it. */
+    row: (paint, set = {}, k = 0) => { const top = shapes(paint)[k].node; return model.nodes.flatMap((n, i) => (n.parent === top ? [place(i, set)] : [])); } };
 }

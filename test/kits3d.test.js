@@ -9,7 +9,7 @@ import { buildScene3d, checkScene3d, drawScene3d, planScene3d, poseAt } from '..
 import { frontOf } from '../src/kits3d/front.js';
 import { drawnOf, nodesOf } from '../src/scene3d/stand.js';
 import { between, both, sides, told } from '../src/kits3d/shape.js';
-import { drawnFace, frontOfDrawn, skinOf, standsOut } from './kits3d-faces.js';
+import { drawnFace, frontOfDrawn, skinOf, spotsOf, standsOut, tearsIn } from './kits3d-faces.js';
 
 const RUNS = { seed: Number(process.env.FC_SEED ?? 20261223), numRuns: Number(process.env.FC_RUNS ?? 40) };
 const near = (a, b, by, why = '') => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b} ${why}`);
@@ -44,6 +44,7 @@ test('what a person cannot be is told in words', () => {
   assert.match(refused({ height: 2 }), /has no "height": it takes hair and colours/);
   assert.match(refused({ colours: { hat: '#000000' } }), /"hat" is not/); assert.match(refused({ colours: { skin: 'brown' } }), /six hex digits/); assert.match(refused({ colours: [] }), /by name/);
   for (const v of [null, 3, []]) assert.match(refused(v), /takes an object/);
+  assert.match(refused({ hair: ['bob'] }), /must be one of/); { let asked = 0; assert.equal(person({ colours: { get skin() { asked++; return asked > 1 ? 'x' : '#112233'; } } }).paints.skin.colour, '#112233', 'read once'); }
   assert.match(refused({ hair: 'constructor' }), /must be one of/); assert.match(refused({ colours: { constructor: '#000000' } }), /is not/);
 });
 
@@ -83,10 +84,74 @@ test('whatever the face does, its brows and its lips lie on it: never in the ski
   }), { ...RUNS, numRuns: Math.min(RUNS.numRuns, 25) });
 });
 
-test('tears run down the cheeks and are not there before', () => {
-  const at = (t) => { const { plan, models } = film([{ at: 0, mood: 'crying' }], { cast: { idle: 0 } }), built = buildScene3d(plan, models), drawn = drawScene3d(built, t), drop = built.objects.filter((o) => o.paint.endsWith('/wet')).map((o) => drawn.at[o.name]).filter(Boolean); return drop.map((m) => ({ big: Math.hypot(m[0], m[1], m[2]), y: m[10] })); };
-  const lowest = (t) => Math.min(...at(t).filter((d) => d.big > 0.005).map((d) => d.y));
-  assert.ok(lowest(4) < lowest(1.6) - 0.02, `${lowest(4)} against ${lowest(1.6)}`);
+/** Someone crying from .2 s and then what comes after, still but for that. */
+const weeping = (after, more = {}) => { const { plan, models } = film([{ at: 0, look: 'ahead' }, { at: 0.2, mood: 'crying' }, ...after], { person: { hair: 'none' }, cast: { idle: 0, ...more } }), built = buildScene3d(plan, models); return (t) => tearsIn(built, drawScene3d(built, t)); };
+const dropOf = (wet) => wet.find((w) => w.drop && w.side === 0) ?? null;
+
+test('tears run down the cheeks from the eye, are not there before, and leave a wet line above them and none below', () => {
+  const at = weeping([]); assert.deepEqual(at(0.6), []);
+  const [early, late] = [at(1.7), at(4)]; assert.equal(late.filter((w) => w.drop).length, 2, 'one down each cheek'); assert.ok(dropOf(early).down < 0.04 && dropOf(late).down > dropOf(early).down + 0.03, `${dropOf(early).down} and then ${dropOf(late).down}`);
+  for (const wet of [early, late]) { const line = wet.filter((w) => !w.drop && w.side === 0); assert.ok(line.length > 1 && line.every((w) => w.down < dropOf(wet).down + 0.003), 'the line is where it has been'); }
+});
+
+test('whatever is felt after crying, tears fade where they are and never run up again, a quick feeling right after a slow one too', () => {
+  for (const next of PERSON_MOODS) for (const then of next === 'tired' || next === 'sad' ? [null, 'surprised', 'crying'] : [null]) {
+    const at = weeping([{ at: 2.6, mood: next }, ...(then ? [{ at: 2.8, mood: then }] : [])]); let was = dropOf(at(2.6)); assert.equal(was.shown, 1);
+    for (let f = 1; f < 45; f++) { const drop = dropOf(at(2.6 + f / 24)); if (was && drop) assert.ok(drop.down > was.down - 5e-4, `${next}, ${then}: ${(was.down - drop.down) * 1000} mm up at ${f}`); if (was && !drop) assert.ok(was.shown < 0.2, `${next}, ${then}: gone all at once from ${was.shown}`); was = drop; }
+    if (next !== 'crying' && then !== 'crying') assert.equal(was, null, `${next}: dry`);
+  }
+  const again = weeping([{ at: 4, mood: 'crying' }]); assert.ok(dropOf(again(5.6)).down < dropOf(again(3.9)).down - 0.03, 'new ones start at the eye'); assert.equal(dropOf(again(5.6)).shown, 1);
+});
+
+test('the wet line lies on the cheek whatever the face does, and so does the drop where it ends', () => {
+  for (const set of [{}, { grin: 1 }, { open: 1 }, { sag: 1 }, { squint: 1 }, { grin: 1, open: 0.85, squint: 0.7 }, readModel(person()).moods.of.crying.set]) {
+    const { plan, models } = film([{ at: 0, look: 'ahead' }], { person: { hair: 'none' }, cast: { idle: 0, set: { ...set, tears: 1, fall: 1 } } }), built = buildScene3d(plan, models), front = frontOfDrawn(skinOf(drawnFace(models.p, set), 'blush'));
+    const wet = tearsIn(built, drawScene3d(built, 0.9)); assert.equal(wet.length, 30);
+    for (const w of wet) near(w.at[2], front(w.at[0], w.at[1]), 1.2e-3, `${JSON.stringify(set)} ${w.drop ? 'the drop' : 'the line'} at ${w.down}`);
+  }
+});
+
+const DEG = 180 / Math.PI, { spot, row, named, place } = spotsOf(readModel(person({ hair: 'none' }))), nod = (p) => Math.atan2(p.turned[1][2], p.turned[1][1]) * DEG, roll = (p) => Math.atan2(p.turned[1][0], p.turned[1][1]) * DEG;
+test('each dial of the eyes does what its name says: lids shut, droop, slope and open wide, eyes turn, water stands', () => {
+  const lid = (set) => nod(spot('lash', set)), under = (set) => nod(spot('lid', set, 1)), rest = lid({});
+  near(lid({ lids: 0 }), rest + 50, 1, 'a blink shuts it'); near(lid({ droop: 1 }), rest + 21, 1, 'heavy'); near(lid({ droop: 2 }), rest + 50, 1, 'shut by what is felt'); near(lid({ wide: 1 }), rest - 24, 1, 'wide open'); assert.ok(under({ squint: 1 }) < under({}) - 15 && under({ lids: 0 }) < under({}) - 10, 'the lower one comes up');
+  assert.ok(roll(spot('lash', { slope: 1 })) > 10 && roll(spot('lash', { slope: 1 }, 1)) < -10 && roll(spot('lash', { slope: -1 })) < -10, 'the outer ends fall, or the inner ones');
+  near(Math.asin(spot('iris', { 'look x': 1 }).turned[2][0]) * DEG, 5 + 26, 5, 'to its left'); assert.ok(spot('iris', { 'look x': -1 }).turned[2][0] < -0.3 && spot('iris', { 'look y': 1 }).turned[2][1] > 0.3);
+  assert.ok(spot('wet').big[0] < 0.02 && spot('wet', { water: 1 }).big[0] > 1); const brow = row('brow').slice(0, 11).map((p) => p.at[0]); near(spot('white').at[0], (Math.min(...brow) + Math.max(...brow)) / 2, 0.5, 'an eye is under its brow');
+  assert.notEqual(person({ colours: { skin: '#5a3825' } }).paints.lid.colour, person({ colours: { skin: '#f0c8a8' } }).paints.lid.colour);
+});
+
+test('a mouth talks, opens and shows its teeth only in a wide smile, and what is in it stays in it', () => {
+  const lips = (set) => [row('lip', set)[6], row('lip', set, 1)[6]], gap = (set) => { const [up, low] = lips(set); return up.at[1] - low.at[1]; }, shut = gap({});
+  assert.ok(gap({ talk: 1 }) > shut + 1.5 && gap({ open: 1 }) > shut + 2.5); near(gap({ grin: 0.4 }), shut, 0.05, 'a small smile is shut'); assert.ok(gap({ grin: 1 }) > shut + 0.6);
+  for (const set of [{}, { talk: 1 }, { open: 1 }, { grin: 1 }]) { const [up, low] = lips(set); for (const [paint, i] of [['teeth', 4], ['inside', 5]]) { const { at } = row(paint, set)[i]; assert.ok(at[2] < up.at[2] && at[1] < up.at[1] && at[1] > low.at[1], `${paint} ${JSON.stringify(set)}`); } }
+  assert.ok(row('teeth')[4].big[1] < 0.1 && row('teeth', { grin: 1 })[4].big[1] > 0.5 && row('inside', { open: 1 })[5].big[1] > 2);
+});
+
+test('each dial of the body does what its name says: shoulders, back, breath, and a hand that opens', () => {
+  const high = (set) => named('shoulder left', set).at[1], eye = (set) => spot('white', set).at; assert.ok(high({ shrug: 1 }) > high({}) + 3 && high({ shrug: -1 }) < high({}) - 1);
+  assert.ok(eye({ sway: 1 })[0] > eye({})[0] + 3 && eye({ sway: -1 })[0] < eye({})[0] - 3); near(Math.atan2(spot('white', { twist: 1 }).turned[2][0], spot('white', { twist: 1 }).turned[2][2]) * DEG, 5 + 22, 5, 'round'); assert.ok(eye({ lean: 1 })[2] > eye({})[2] + 8 && eye({ slump: 1 })[1] < eye({})[1] - 1);
+  const chest = (set) => { const { points } = skinOf(drawnFace(person({ hair: 'none' }), set), 'top'); let most = 0; for (let i = 2; i < points.length; i += 3) most = Math.max(most, points[i]); return most; }; assert.ok(chest({ breath: 1 }) > chest({}) + 0.006, 'breathing in');
+  const { nodes } = readModel(person()), hand = nodes.findIndex((n) => n.name === 'hand left'), palm = (set) => place(nodes.findIndex((n) => n.parent === hand), set).turned[2]; near(Math.acos(palm({}).reduce((sum, v, i) => sum + v * palm({ 'hand left': 1 })[i], 0)) * DEG, 72, 0.5, 'its palm turns');
+});
+
+test('what goes on after a feeling has come: a laugh bounces, sobs catch, lips tremble, relief shuts the eyes for a moment', () => {
+  const over = (mood, dial, from = 0, to = 8) => { const { plan } = film([{ at: 0, mood }]); return Array.from({ length: (to - from) * 24 }, (_, f) => poseAt(plan, from + f / 24).cast.ana.dials[dial]); }, turns = (all) => { const v = all.filter((x, i) => x !== all[i - 1]); return v.slice(2).filter((x, i) => (x - v[i + 1]) * (v[i + 1] - v[i]) < 0).length; };
+  assert.ok(turns(over('laughing', 'heave', 0, 3)) >= 10); assert.ok(turns(over('crying', 'heave')) >= 7); for (const mood of ['hurt', 'afraid']) assert.ok(turns(over(mood, 'quiver', 0, 4)) >= 7, mood);
+  const lids = over('relieved', 'droop'); assert.ok(Math.max(...lids) > 1.7); near(lids.at(-1), 0.45, 1e-9);
+  const { of } = readModel(person()).moods, glad = ['happy', 'hopeful', 'proud', 'curious', 'relieved', 'laughing']; for (const [name, { set }] of Object.entries(of)) assert.equal((set.grin ?? 0) > 0.3, glad.includes(name), `${name} smiles or does not`); for (const name of glad) assert.equal(of[name].set.frown ?? 0, 0);
+});
+
+test('no hair grows down over the face', () => {
+  const front = frontOfDrawn(skinOf(drawnFace(person({ hair: 'none' }), {}), 'blush'));
+  for (const hair of PERSON_HAIR.filter((h) => h !== 'none')) { const { points } = skinOf(drawnFace(person({ hair }), {}), 'hair'); for (let i = 0; i < points.length; i += 3) { const [x, y, z] = points.slice(i, i + 3); if (Math.abs(x) < 0.07 && y < 1.46 && y > 1.32 && z > 0) assert.ok(z < front(x, y), `${hair} at ${[x, y, z]}, the face at ${front(x, y)}`); } }
+});
+
+test('its feet are on what it walks and stands on, and not in it', () => {
+  const floor = { name: 'floor', size: [20, 0.02, 20], at: [0, -0.02, 0] }, box = { paints: { wood: '#9a6b43' }, parts: [{ box: [0.8, 0.3, 0.8], at: [0, 0.15, 0], paint: 'wood' }] }, models = { p: person(), box };
+  const said = (cast, props, acts) => { const plan = planScene3d({ seconds: 8, models, cast: [{ name: 'ana', model: 'p', ...cast }], props: [floor, ...props], acts: acts.map((a) => ({ who: 'ana', ...a })), shots: [{ at: 0, on: 'ana', follow: true }] }); return { stands: poseAt(plan, 0).cast.ana.at[1], sinks: checkScene3d(buildScene3d(plan, models), { metres: 1 }).findings.filter((f) => f.critic === 'sinks').map((f) => f.message) }; };
+  for (const to of [[2, 0, 0], [-2, 0, -2], [0, 0, 2], [1.5, 0, -1.5], [0.6, 0, 0.6]]) assert.deepEqual(said({}, [], [{ at: 0.5, to, by: 'walk' }, { at: 4.4, turn: 0 }]).sinks, [], `to ${to}`);
+  const onBox = said({ at: { on: 'box' } }, [{ name: 'box', model: 'box', at: [0, 0, 0] }], []); near(onBox.stands, 0.3, 1e-6, 'on the box'); assert.deepEqual(onBox.sinks, []);
 });
 
 test('where a skin is, felt from the front: a ball, and a ball that a dial moves', () => {
@@ -101,13 +166,22 @@ test('the small words for shapes: both sides, both ways, how far instead of wher
   assert.equal(between('#000000', '#ffffff', 0.5), '#808080'); assert.equal(between('#102030', '#ffffff', 0), '#102030');
 });
 
-test('a hat put on in words sits on any hair, and goes down with the head', () => {
+test('a hat put on in words sits on the hair, up on a bun, and goes down with the head', () => {
   const hat = { unit: 0.01, paints: { felt: '#445566' }, parts: [{ turned: [[0, 12], [10.5, 12], [11, 0], [17, -1], [17, 0], [11.6, 1.4], [11, 13], [0, 13]], paint: 'felt' }] };
   for (const hair of PERSON_HAIR) {
     const models = { p: person({ hair }), hat }, plan = planScene3d({ seconds: 6, models, cast: [{ name: 'ana', model: 'p' }], props: [{ name: 'hat', model: 'hat', at: { on: 'ana' } }], acts: [{ who: 'ana', at: 1, mood: 'sad' }], shots: [{ at: 0, on: 'ana' }] }), at = (t) => poseAt(plan, t).props.hat.at;
-    assert.ok(at(0)[1] > 1.48 && at(0)[1] < 1.63, `${hair}: ${at(0)[1]}`); assert.ok(at(5.5)[1] < at(0)[1] - 0.03 && at(5.5)[2] > at(0)[2] + 0.1, `${hair}: down and forward`);
+    assert.ok(hair === 'bun' ? at(0)[1] > 1.6 && at(0)[1] < 1.62 : at(0)[1] > 1.51 && at(0)[1] < 1.56, `${hair}: ${at(0)[1]}`); assert.ok(at(5.5)[1] < at(0)[1] - 0.03 && at(5.5)[2] > at(0)[2] + 0.1, `${hair}: down and forward`);
     assert.deepEqual(checkScene3d(buildScene3d(plan, models), { metres: 1 }).findings.map((f) => f.message), [], hair);
   }
+});
+
+test('what is put on the head in words stays there as a feeling takes the head down', () => {
+  const pin = { paints: { blue: '#3355cc' }, parts: [{ ball: 0.01, paint: 'blue' }] }, models = { p: person({ hair: 'none' }), pin };
+  models.p.paints.gold = { colour: '#d8b04a' }; models.p.parts.push({ name: 'head', parts: [{ ball: 1, at: [0, 28, 6], paint: 'gold' }] });
+  const plan = planScene3d({ seconds: 6, models, cast: [{ name: 'ana', model: 'p', idle: 0 }], props: [{ name: 'pin', model: 'pin', at: { on: 'ana', part: 'head', side: 'front', off: [0.05, -0.03] } }], acts: [{ who: 'ana', at: 1, mood: 'sad' }], shots: [{ at: 0, on: 'ana' }] }), built = buildScene3d(plan, models);
+  const from = (t) => { const drawn = drawScene3d(built, t), at = (paint) => drawn.at[built.objects.find((o) => o.paint.endsWith(`/${paint}`)).name].slice(9), eye = at('white'), gap = (paint) => Math.hypot(...at(paint).map((v, i) => v - eye[i])); return { gap: gap('blue'), own: gap('gold'), eye }; };
+  assert.ok(from(5.5).eye[1] < from(0.5).eye[1] - 0.03, 'the head goes down'); near(from(5.5).gap, from(0.5).gap, 1e-3, 'and what is on it with it');
+  assert.ok(Math.abs(from(5.5).own - from(0.5).own) > 0.03, 'a part of one\'s own named head does not, as the guide says: put it there in words');
 });
 
 test('the guide\'s own scene is planned with nothing to say, and what it says of a person is so', () => {

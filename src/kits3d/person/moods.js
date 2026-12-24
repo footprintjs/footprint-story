@@ -10,12 +10,16 @@ const ORDER = [
   { dials: ['nod', 'tip', 'jut'], after: 0.28, seconds: 0.6 },
   { dials: ['shrug'], after: 0.42, seconds: 0.7 },
   { dials: ['slump', 'lean', 'sway', 'twist'], after: 0.5, seconds: 0.9 },
+  // tears fade where they are; how far they had run goes back at once when they are gone, and so late that a quick mood after a slow one does not take it from under them
+  { dials: ['tears'], after: 0, seconds: 0.3 }, { dials: ['fall'], after: 1.35, seconds: 0.01 },
 ];
 const every = (from, step, count, make) => Array.from({ length: count }, (_, i) => make(+(from + i * step).toFixed(3), i)).flat();
 /** A laugh: the shoulders and the chest bounce, less and less. */
 const laughs = every(0.75, 0.36, 7, (after, i) => { const k = 1 - i * 0.1; return [{ after, seconds: 0.14, set: { heave: 0.9 * k } }, { after: after + 0.16, seconds: 0.18, set: { heave: -0.35 * k } }]; });
 /** Sobs: a breath caught in two short pulls, then let go. */
 const sobs = every(1.1, 1.7, 4, (after) => [{ after, seconds: 0.16, set: { heave: 0.7, shrug: 0.45 } }, { after: after + 0.24, seconds: 0.16, set: { heave: 1, shrug: 0.6 } }, { after: after + 0.55, seconds: 0.8, set: { heave: -0.3, shrug: 0 } }]);
+/** Tears: what is left of older ones is gone first, then new ones run from the eye. */
+const weeps = [{ after: 0.52, seconds: 0.01, set: { fall: 0 } }, { after: 0.55, seconds: 0.05, set: { tears: 1 } }, { after: 0.7, seconds: 2.6, set: { fall: 1 } }];
 const trembles = (from, count) => every(from, 0.2, count, (after, i) => [{ after, seconds: 0.18, set: { quiver: i % 2 ? 0.15 : 0.9 } }]);
 
 const mood = (set, more = {}) => ({ set, ...more });
@@ -31,7 +35,7 @@ const MOODS = { order: ORDER, of: {
   afraid: mood({ wide: 0.95, slope: 0.45, brows: 0.45, worry: 0.9, knit: 0.35, stretch: 0.9, open: 0.25, nod: 0.15, shrug: 1, lean: -0.7, breath: 0.7 }, { pace: 0.6, beats: trembles(1, 10) }),
   sad: mood({ droop: 0.4, slope: 0.85, worry: 1, frown: 1, pout: 0.4, sag: 0.8, nod: 0.6, shrug: -0.7, slump: 0.8 }, { pace: 1.9, beats: [{ after: 2.4, seconds: 0.9, set: { breath: 0.8 } }, { after: 3.4, seconds: 1.6, set: { breath: 0 } }] }),
   hurt: mood({ water: 1, slope: 0.7, squint: 0.35, worry: 1, knit: 0.35, press: 0.85, pout: 0.35, frown: 0.3, nod: 0.12, breath: 0.6, shrug: 0.3 }, { pace: 1.2, beats: trembles(1.3, 14) }),
-  crying: mood({ droop: 0.45, squint: 0.6, slope: 1, water: 1, worry: 1, knit: 0.55, frown: 0.7, open: 0.3, stretch: 0.55, sag: 0.4, nod: 0.45, slump: 0.7 }, { pace: 1.1, beats: [{ after: 0.7, seconds: 2.6, set: { tears: 1 } }, ...sobs] }),
+  crying: mood({ droop: 0.45, squint: 0.6, slope: 1, water: 1, worry: 1, knit: 0.55, frown: 0.7, open: 0.3, stretch: 0.55, sag: 0.4, nod: 0.45, slump: 0.7, fall: 1 }, { pace: 1.1, beats: [...weeps, ...sobs] }),
   relieved: mood({ droop: 0.45, slope: 0.4, brows: 0.35, worry: 0.6, grin: 0.44, open: 0.1, nod: 0.2, tip: 0.3, shrug: -0.9, slump: 0.35 }, { pace: 1.6, beats: [{ after: 0, seconds: 0.45, set: { breath: 1, shrug: 0.5 } }, { after: 0.5, seconds: 1.3, set: { breath: 0, shrug: -0.9 } }, { after: 0.45, seconds: 0.3, set: { droop: 1.9 } }, { after: 2, seconds: 0.5, set: { droop: 0.45 } }] }),
   laughing: mood({ grin: 1, open: 0.85, squint: 0.7, brows: 0.5, nod: -0.4, tip: 0.2, lean: -0.35, shrug: 0.3 }, { pace: 0.75, beats: laughs }),
   angry: mood({ squint: 0.4, slope: -1, brows: -0.8, knit: 1, frown: 0.4, press: 0.8, flare: 1, nod: 0.3, jut: 0.8, shrug: 0.45, lean: 0.55, breath: 0.7 }, { pace: 0.7 }),
@@ -43,5 +47,5 @@ const MOODS = { order: ORDER, of: {
 export const moodsOfPerson = () => MOODS;
 /** The names of what a person can feel. */
 export const PERSON_MOODS = Object.freeze(Object.keys(MOODS.of));
-/** Every dial that moods turn, and those of the breath, the sobs and the tears. */
-export const PERSON_DIALS = Object.freeze([...ORDER.flatMap((g) => g.dials), 'heave', 'tears']);
+/** Every dial that moods turn, and that of the laughs and the sobs. */
+export const PERSON_DIALS = Object.freeze([...ORDER.flatMap((g) => g.dials), 'heave']);

@@ -16,7 +16,7 @@ const plan = planScene3d({
 drawScene3d(buildScene3d(plan, models), 6);                                         // what any renderer draws
 ```
 
-**The person** is 1.6 m tall, and as tall as a cast member's `height` says. The other choices:
+**The person** is about 1.6 m tall with its hair, and as tall as a cast member's `height` says, hair and all. The other choices:
 
 - `hair`: `short`, `bob`, `bun`, `curls` or `none`.
 - `colours`: `skin`, `hair`, `eyes`, `lips`, `top`, `bottom`, `shoes`, each like `'#5f86a6'`. A cheek, a lid and the lips take theirs from the skin.
@@ -24,14 +24,20 @@ drawScene3d(buildScene3d(plan, models), 6);                                     
 **What it can feel** (`PERSON_MOODS`): calm, happy, hopeful, proud, curious, surprised, thinking, worried, afraid, sad, hurt,
 crying, relieved, laughing, angry, determined, tired, bored. Each is a `mood` act; `much: 0.5` is half of it. A feeling goes
 through the body as it does through people: the eyes first, then the brows, the mouth, the head, the shoulders, and the back
-last. Some go on: a laugh bounces, a sob catches, tears run, relief lets a breath go.
+last. Some go on: a laugh bounces, a sob catches, tears run, relief lets a breath go. Tears are two dials: `tears` is how much of
+them is there and `fall` how far down they have run. What is felt next lets them fade where they are.
 
 **To change it**, change the data. A feeling is dials and how far each goes: `ana.moods.of.shy = { set: { droop: 0.5, grin: 0.3, tip: 0.5, nod: 0.3 } }`
 is one more. `Object.keys(ana.dials)` are the dials, and a `set` act turns any of them alone: `{ who: 'ana', at: 2, set: { quirk: 1 } }`
 lifts one brow.
 
-**What it wears** can be a thing of its own, put there in words: a prop `{ name: 'hat', model: 'hat', at: { on: 'ana' } }` sits on any hair and goes
-with the head. Or add parts: one named `head` goes with the head, one named `hand left` with that hand.
+**What it wears** can be a thing of its own, put there in words: a prop `{ name: 'hat', model: 'hat', at: { on: 'ana' } }` sits on the hair (on
+a `bun` it sits up on the bun) and goes with the head, and `at: { on: 'ana', part: 'head', side: 'front', off: [0.05, -0.03] }` is a plaster on a cheek. A
+part you add to `ana.parts` goes with an arm or a leg by its name, as in any model (`arm left lower`, or `hand left` for the wrist), but not with the
+head: how this one bends its back and its head is in its own parts, and one named `head` would stay behind as it hangs down.
+
+**Close to a face**, give the shot `follow: true`. Sad, crying, angry and tired take the head some ten centimetres forward and down, and a camera
+that stays where it is loses the face.
 
 **What it is not.** One build and one set of clothes, and a face like a figure's in a drawn film and not like a photograph.
 A head bent far down goes into its collar a little.
