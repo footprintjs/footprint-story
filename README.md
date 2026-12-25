@@ -26,17 +26,17 @@ them on a canvas, StoryDeck plays them in a page.
 npm install footprint-story
 ```
 
-The chart entry points use your installation of `footprintjs` from `^14.11.0`, `^15.0.0` or `^16.0.0`.
+The chart entry points use your installation of `footprintjs` from `^14.11.0`, `^15.0.0`, `^16.0.0` or `^17.0.0`.
 To ask why a recorded value was written, install a matching reader from `^3.1.0` or `^4.0.0` before importing
 `footprint-story/record`.
 Both packages remain optional for captions, drawing and other features that use neither charts nor records.
 
 ```sh
-npm install 'footprintjs@16.0.0' 'foottrace@4.6.2'
+npm install 'footprintjs@17.0.0' 'foottrace@4.6.3'
 npm ls footprintjs foottrace --all
 ```
 
-The installed tests also cover FootPrintJS 15.0.0 with Foottrace 3.3.1 and 15.2.0 with Foottrace 4.0.0.
+The installed tests also cover FootPrintJS 15.0.0 with Foottrace 3.3.1, 15.2.0 with Foottrace 4.0.0 and 16.0.0 with Foottrace 4.6.2.
 
 If your project still uses Foottrace 2 or an older engine, keep your current Story version until you can
 upgrade the packages that read and write records together. Check that they share a single reader.
