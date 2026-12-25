@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.1 — read saved runs with FootPrintJS 17
+
+Chart and record consumers can supply FootPrintJS 17. The installed tests
+reopen a saved run with FootPrintJS 17.0.0 and Foottrace 4.6.3. No source
+code changes, and both peers remain optional for drawing and captions.
+
 ## 0.56.0 — what a real film asked for
 
 Found while making a film of five 3D scenes.
